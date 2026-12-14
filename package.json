@@ -13,7 +13,9 @@
     "db:demo": "node database/demo.js"
   },
   "nodemonConfig": {
-    "ignore": ["seed-data/**"]
+    "ignore": [
+      "seed-data/**"
+    ]
   },
   "jest": {
     "testEnvironment": "node"
@@ -27,7 +29,8 @@
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
     "multer": "^2.5.0",
-    "mysql2": "^3.26.6"
+    "mysql2": "^3.26.6",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "jest": "^30.5.2",

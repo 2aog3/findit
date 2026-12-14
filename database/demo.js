@@ -5,7 +5,7 @@ const mysql = require('mysql2/promise');
 const env = require('../src/config/env');
 const STRICT_MODE = require('../src/config/sql-mode');
 const { MAX_PHOTO_BYTES } = require('../src/config/multer');
-const { detectExtension, savePhoto, removePhoto } = require('../src/services/photo.service');
+const { cleanPhoto, savePhoto, removePhoto } = require('../src/services/photo.service');
 const demoItems = require('./demo-data');
 
 const PHOTO_DIR = path.join(__dirname, '../seed-data/whatsapp');
@@ -23,9 +23,12 @@ async function readPhotos(photoDir, items) {
   for (const { photo } of items) {
     const buffer = await fs.readFile(path.join(photoDir, photo)).catch(() => null);
     if (!buffer) problems.push(`${photo} is missing`);
-    else if (!detectExtension(buffer)) problems.push(`${photo} is not a JPEG, PNG or WebP image`);
     else if (buffer.length > MAX_PHOTO_BYTES) problems.push(`${photo} is over 2 MB`);
-    else photos.set(photo, buffer);
+    else {
+      const cleaned = await cleanPhoto(buffer);
+      if (cleaned) photos.set(photo, cleaned);
+      else problems.push(`${photo} is not a JPEG, PNG or WebP image`);
+    }
   }
   if (problems.length > 0) throw new Error(`Cannot load the photos from ${photoDir}:\n  ${problems.join('\n  ')}`);
   return photos;

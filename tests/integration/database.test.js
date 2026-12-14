@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
+const sharp = require('sharp');
 const env = require('../../src/config/env');
 const STRICT_MODE = require('../../src/config/sql-mode');
 const { BUILDING_NAMES, SPOTS, CATEGORIES, COLORS } = require('../../src/config/lists');
@@ -58,7 +59,6 @@ test('moves every old location to a building and spot, once', async () => {
 });
 
 describe('demo data', () => {
-  const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(32)]);
   let photoDir;
 
   const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
@@ -76,6 +76,9 @@ describe('demo data', () => {
 
   beforeAll(async () => {
     photoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'findit-demo-'));
+    const PNG = await sharp({
+      create: { width: 4, height: 2, channels: 3, background: '#2440a8' },
+    }).png().toBuffer();
     await Promise.all(demoItems.map((item) => fs.writeFile(path.join(photoDir, item.photo), PNG)));
   });
   beforeEach(cleanUp);

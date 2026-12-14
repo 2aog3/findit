@@ -294,7 +294,8 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 .card:hover { border-color: var(--primary); }
 .card:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
 
-.photo { aspect-ratio: 4 / 3; width: 100%; object-fit: cover; background: #e4e8ef; }
+/* The whole picture is shown, with a neutral background where it does not fill the frame. */
+.photo { aspect-ratio: 4 / 3; width: 100%; object-fit: contain; background: #e4e8ef; }
 .photo-none {
   display: grid;
   place-items: center;

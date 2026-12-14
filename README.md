@@ -8,7 +8,7 @@ Built around the German Jordanian University main campus: each report has a buil
 
 ## Stack
 
-Node.js, Express 5, MySQL/MariaDB (XAMPP), EJS, bcrypt, express-session (stored in MySQL), multer, Jest and Supertest.
+Node.js, Express 5, MySQL/MariaDB (XAMPP), EJS, bcrypt, express-session (stored in MySQL), multer, sharp (removes location data from photos), Jest and Supertest.
 
 The interface uses Atkinson Hyperlegible Next, included under the SIL Open Font License (`src/public/fonts/LICENSE.txt`).
 

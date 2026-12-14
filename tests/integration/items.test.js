@@ -1,6 +1,8 @@
 const fs = require('fs/promises');
 const bcrypt = require('bcrypt');
 const request = require('supertest');
+const sharp = require('sharp');
+const path = require('path');
 const app = require('../../src/app');
 const pool = require('../../src/config/db');
 const { sessionStore } = require('../../src/config/session');
@@ -8,8 +10,12 @@ const { loginAttempts } = require('../../src/config/rate-limit');
 const { UPLOAD_DIR } = require('../../src/config/multer');
 
 const PASSWORD = 'password123';
-const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(32)]);
-const JPEG = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.alloc(32)]);
+// Small real images, made before the tests run.
+const picture = (width = 4, height = 2) => sharp({
+  create: { width, height, channels: 3, background: '#2440a8' },
+});
+let PNG;
+let JPEG;
 
 const FIELDS = {
   type: 'found',
@@ -78,6 +84,8 @@ async function cleanUp() {
 }
 
 beforeAll(async () => {
+  PNG = await picture().png().toBuffer();
+  JPEG = await picture().jpeg().toBuffer();
   await cleanUp();
   await loginAttempts.resetAll();
   owner = await signIn('owner');
@@ -126,11 +134,12 @@ describe('reporting an item', () => {
   });
 
   test.each([
-    ['a file over 2 MB', [[Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), 'big.png']], '2 MB or smaller'],
-    ['a text file renamed to .jpg', [[Buffer.from('not an image'), 'fake.jpg']], 'JPEG, PNG or WebP'],
-    ['two files', [[PNG, 'a.png'], [PNG, 'b.png']], 'Attach one photo'],
+    ['a file over 2 MB', () => [[Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), 'big.png']], '2 MB or smaller'],
+    ['a text file renamed to .jpg', () => [[Buffer.from('not an image'), 'fake.jpg']], 'JPEG, PNG or WebP'],
+    ['a damaged image', () => [[PNG.subarray(0, 40), 'broken.png']], 'JPEG, PNG or WebP'],
+    ['two files', () => [[PNG, 'a.png'], [PNG, 'b.png']], 'Attach one photo'],
   ])('refuses %s, stores nothing and keeps the typed values', async (_, files, message) => {
-    const res = await postItem(owner, '/items', {}, files);
+    const res = await postItem(owner, '/items', {}, files());
 
     expect(res.headers.location).toBe('/items/new?type=found');
     const page = (await owner.get(res.headers.location)).text;
@@ -157,6 +166,60 @@ describe('reporting an item', () => {
     expect(res.status).toBe(403);
     expect(await countItems()).toBe(0);
     expect(await uploads()).toEqual([]);
+  });
+});
+
+describe('photo metadata', () => {
+  // 0x8825 is the EXIF tag that points to the GPS block.
+  const hasGpsTag = (exif) => exif.includes(Buffer.from([0x25, 0x88]))
+    || exif.includes(Buffer.from([0x88, 0x25]));
+
+  // A photo as a phone would send it: with a position and a camera name.
+  const phonePhoto = (format) => picture(8, 4)
+    .withExif({
+      IFD0: { Model: 'SecretPhone' },
+      IFD3: {
+        GPSLatitudeRef: 'N', GPSLatitude: '31/1 46/1 0/1',
+        GPSLongitudeRef: 'E', GPSLongitude: '35/1 48/1 0/1',
+      },
+    })
+    .toFormat(format)
+    .toBuffer();
+
+  const savedFile = async (id) => fs.readFile(path.join(UPLOAD_DIR, (await findItem(id)).photo_path));
+
+  test.each([['jpeg', 'a.jpg'], ['png', 'a.png'], ['webp', 'a.webp']])(
+    'a %s photo with GPS data is saved without it',
+    async (format, filename) => {
+      const upload = await phonePhoto(format);
+      expect(hasGpsTag((await sharp(upload).metadata()).exif)).toBe(true);
+
+      const id = await createItem(owner, {}, [[upload, filename]]);
+
+      const saved = await savedFile(id);
+      const metadata = await sharp(saved).metadata();
+      expect(metadata.format).toBe(format);
+      expect(metadata.exif).toBeUndefined();
+      expect(metadata.xmp).toBeUndefined();
+      expect(saved.includes('SecretPhone')).toBe(false);
+    },
+  );
+
+  test('a photo replaced while editing is cleaned too', async () => {
+    const id = await createItem(owner);
+
+    await postItem(owner, `/items/${id}`, {}, [[await phonePhoto('jpeg'), 'b.jpg']]);
+
+    expect((await sharp(await savedFile(id)).metadata()).exif).toBeUndefined();
+  });
+
+  test('a sideways photo stays the right way up', async () => {
+    // Orientation 6 means: turn a quarter to the right when showing.
+    const sideways = await picture(8, 4).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+
+    const id = await createItem(owner, {}, [[sideways, 'a.jpg']]);
+
+    expect(await sharp(await savedFile(id)).metadata()).toMatchObject({ width: 4, height: 8 });
   });
 });
 

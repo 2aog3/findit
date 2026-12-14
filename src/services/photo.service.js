@@ -1,7 +1,11 @@
 const crypto = require('crypto');
 const fs = require('fs/promises');
 const path = require('path');
+const sharp = require('sharp');
 const { UPLOAD_DIR } = require('../config/multer');
+
+// A small file can unpack into a huge image, so the pixel count is limited too.
+const MAX_PIXELS = 50_000_000;
 
 // The first bytes of a file say what it really is. The name and the content type
 // sent by the browser can be anything, so neither is trusted.
@@ -14,11 +18,32 @@ function detectExtension(buffer) {
   return null;
 }
 
-// Returns the new file name. The server picks it, never the user.
-async function savePhoto(buffer) {
-  const fileName = `${crypto.randomBytes(16).toString('hex')}.${detectExtension(buffer)}`;
+// Re-encodes the picture, so that only the pixels are kept. Phone photos carry
+// EXIF data such as the GPS position; sharp writes none of it unless asked to.
+// Returns null if the file is not a readable JPEG, PNG or WebP image.
+async function cleanPhoto(buffer) {
+  const extension = detectExtension(buffer);
+  if (!extension) return null;
+
+  try {
+    const data = await sharp(buffer, { limitInputPixels: MAX_PIXELS })
+      // The rotation is stored in the EXIF data, so apply it before that is lost.
+      .autoOrient()
+      .toFormat(extension === 'jpg' ? 'jpeg' : extension, extension === 'png' ? {} : { quality: 85 })
+      .toBuffer();
+    return { data, extension };
+  } catch {
+    // Damaged, or too many pixels.
+    return null;
+  }
+}
+
+// Takes the result of cleanPhoto, so an untouched upload cannot be saved by
+// mistake. Returns the new file name: the server picks it, never the user.
+async function savePhoto({ data, extension }) {
+  const fileName = `${crypto.randomBytes(16).toString('hex')}.${extension}`;
   await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOAD_DIR, fileName), buffer);
+  await fs.writeFile(path.join(UPLOAD_DIR, fileName), data);
   return fileName;
 }
 
@@ -33,4 +58,6 @@ async function removePhoto(fileName) {
   }
 }
 
-module.exports = { detectExtension, savePhoto, removePhoto };
+module.exports = {
+  detectExtension, cleanPhoto, savePhoto, removePhoto,
+};

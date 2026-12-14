@@ -1,5 +1,5 @@
 const itemModel = require('../models/item.model');
-const { savePhoto, removePhoto, detectExtension } = require('../services/photo.service');
+const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
 const { validateItem, parseSearch, today } = require('../validators/item.validator');
 const { UPLOAD_DIR } = require('../config/multer');
 const { TYPES } = require('../config/lists');
@@ -7,14 +7,16 @@ const { canSee, notFoundError } = require('../middleware/item');
 
 const PER_PAGE = 12;
 
-// Form errors, including the ones about the photo.
-function checkForm(req) {
+// Form errors, including the ones about the photo, and the photo ready to save.
+async function checkForm(req) {
   const { values, errors } = validateItem(req.body);
+  let photo = null;
   if (req.uploadError) errors.push(req.uploadError);
-  else if (req.file && !detectExtension(req.file.buffer)) {
-    errors.push('The photo must be a JPEG, PNG or WebP image.');
+  else if (req.file) {
+    photo = await cleanPhoto(req.file.buffer);
+    if (!photo) errors.push('The photo must be a JPEG, PNG or WebP image.');
   }
-  return { values, errors };
+  return { values, errors, photo };
 }
 
 async function showSearch(req, res) {
@@ -51,13 +53,13 @@ async function create(req, res) {
   const type = TYPES.includes(req.body.type) ? req.body.type : null;
   if (!type) throw Object.assign(new Error('Unknown item type'), { status: 400 });
 
-  const { values, errors } = checkForm(req);
+  const { values, errors, photo } = await checkForm(req);
   if (errors.length > 0) {
     req.flash({ errors, old: values });
     return res.redirect(`/items/new?type=${type}`);
   }
 
-  const photoPath = req.file ? await savePhoto(req.file.buffer) : null;
+  const photoPath = photo ? await savePhoto(photo) : null;
   let id;
   try {
     id = await itemModel.create({ ...values, type, userId: req.user.id, photoPath });
@@ -91,13 +93,13 @@ function showEdit(req, res) {
 
 async function update(req, res) {
   const { item } = req;
-  const { values, errors } = checkForm(req);
+  const { values, errors, photo } = await checkForm(req);
   if (errors.length > 0) {
     req.flash({ errors, old: values });
     return res.redirect(`/items/${item.id}/edit`);
   }
 
-  const newPhoto = req.file ? await savePhoto(req.file.buffer) : null;
+  const newPhoto = photo ? await savePhoto(photo) : null;
   let photoPath = item.photo_path;
   if (newPhoto) photoPath = newPhoto;
   else if (req.body.remove_photo) photoPath = null;
