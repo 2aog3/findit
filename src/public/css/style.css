@@ -48,3 +48,60 @@ a { color: var(--brand); }
   text-align: center;
   font-size: 0.85rem;
 }
+
+.site-nav {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  margin-left: auto;
+}
+
+.site-nav a { color: #fff; }
+
+.site-nav form { margin: 0; }
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.form {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 24rem;
+}
+
+.form input {
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid #b8c0ca;
+  border-radius: 4px;
+}
+
+.form button {
+  margin-top: 0.75rem;
+  padding: 0.6rem;
+  font: inherit;
+  color: #fff;
+  background: var(--brand);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.flash {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+}
+
+ul.flash { list-style: none; }
+
+.flash-success { background: #e3f4e6; }
+
+.flash-error { background: #fbe4e4; }

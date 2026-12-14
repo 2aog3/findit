@@ -1,0 +1,10 @@
+<% if (locals.flash?.success) { %>
+  <p class="flash flash-success" role="status"><%= flash.success %></p>
+<% } %>
+<% if (locals.flash?.errors) { %>
+  <ul class="flash flash-error" role="alert">
+    <% flash.errors.forEach((message) => { %>
+      <li><%= message %></li>
+    <% }) %>
+  </ul>
+<% } %>

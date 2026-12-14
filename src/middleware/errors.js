@@ -1,6 +1,7 @@
 const MESSAGES = {
   403: 'You are not allowed to do that.',
   404: 'We could not find that page.',
+  429: 'Too many failed login attempts. Try again in 15 minutes.',
   500: 'Something went wrong on our side.',
 };
 

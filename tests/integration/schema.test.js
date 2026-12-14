@@ -10,13 +10,13 @@ describe('database schema', () => {
     expect(rows[0].name).toBe('findit_test');
   });
 
-  test('the five tables exist', async () => {
+  test('the tables exist', async () => {
     const [rows] = await pool.query(
       'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE()',
     );
 
     expect(rows.map((row) => row.name).sort()).toEqual(
-      ['claims', 'items', 'notifications', 'reports', 'users'],
+      ['claims', 'items', 'notifications', 'reports', 'sessions', 'users'],
     );
   });
 

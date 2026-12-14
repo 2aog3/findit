@@ -1,5 +1,12 @@
 const request = require('supertest');
 const app = require('../../src/app');
+const pool = require('../../src/config/db');
+const { sessionStore } = require('../../src/config/session');
+
+afterAll(async () => {
+  await sessionStore.close();
+  await pool.end();
+});
 
 describe('app', () => {
   test('home page returns 200', async () => {

@@ -15,6 +15,7 @@ function required(name, { allowEmpty = false } = {}) {
 
 module.exports = {
   port: Number(process.env.PORT) || 3000,
+  sessionSecret: required('SESSION_SECRET'),
   db: {
     host: required('DB_HOST'),
     port: Number(required('DB_PORT')),

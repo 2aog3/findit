@@ -6,6 +6,7 @@ const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
 const env = require('../src/config/env');
 const STRICT_MODE = require('../src/config/sql-mode');
+const { BCRYPT_COST } = require('../src/config/security');
 
 const TEST_DATABASE = `${env.db.database}_test`;
 
@@ -34,7 +35,7 @@ async function createAdmin(connection) {
 
   await connection.execute(
     "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
-    ['Admin', email, await bcrypt.hash(password, 12)],
+    ['Admin', email, await bcrypt.hash(password, BCRYPT_COST)],
   );
   console.log(`Admin ${email} created.`);
 }
