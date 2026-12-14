@@ -1,16 +1,16 @@
 const pool = require('../config/db');
 
-const COLUMNS = `id, user_id, type, title, category, color, building, spot, room,
+const COLUMNS = `id, user_id, type, title, category, color, campus, building, spot, room,
   event_date, description, photo_path, status, is_hidden, created_at`;
 
 async function create(item) {
   const [result] = await pool.execute(
     `INSERT INTO items
-       (user_id, type, title, category, color, building, spot, room, event_date, description,
+       (user_id, type, title, category, color, campus, building, spot, room, event_date, description,
         photo_path)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [item.userId, item.type, item.title, item.category, item.color, item.building,
-      item.spot, item.room || null, item.event_date, item.description, item.photoPath],
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [item.userId, item.type, item.title, item.category, item.color, item.campus,
+      item.building, item.spot, item.room || null, item.event_date, item.description, item.photoPath],
   );
   return result.insertId;
 }
@@ -31,11 +31,12 @@ async function findById(id) {
 async function update(id, ownerId, item) {
   const [result] = await pool.execute(
     `UPDATE items
-     SET title = ?, category = ?, color = ?, building = ?, spot = ?, room = ?,
+     SET title = ?, category = ?, color = ?, campus = ?, building = ?, spot = ?,
+         room = ?,
          event_date = ?, description = ?, photo_path = ?
      WHERE id = ? AND user_id = ? AND status = 'open'`,
-    [item.title, item.category, item.color, item.building, item.spot, item.room || null,
-      item.event_date, item.description, item.photoPath, id, ownerId],
+    [item.title, item.category, item.color, item.campus, item.building, item.spot,
+      item.room || null, item.event_date, item.description, item.photoPath, id, ownerId],
   );
   return result.affectedRows === 1;
 }
@@ -66,6 +67,7 @@ function buildWhere(filters) {
   if (filters.type) add('type = ?', filters.type);
   if (filters.category) add('category = ?', filters.category);
   if (filters.color) add('color = ?', filters.color);
+  if (filters.campus) add('campus = ?', filters.campus);
   if (filters.building) add('building = ?', filters.building);
   if (filters.spot) add('spot = ?', filters.spot);
   if (filters.room) add('room = ?', filters.room);

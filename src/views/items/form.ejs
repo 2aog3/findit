@@ -5,7 +5,7 @@
   <p><%= capitalize(other) %> something instead? <a href="/items/new?type=<%= other %>">Report a <%= other %> item</a></p>
 <% } %>
 
-<form class="panel form" method="post" enctype="multipart/form-data"
+<form class="panel form" method="post" enctype="multipart/form-data" data-campus-fields
   action="<%= item ? `/items/${item.id}` : '/items' %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
   <% if (!item) { %><input type="hidden" name="type" value="<%= type %>"><% } %>
@@ -41,12 +41,18 @@
   </div>
 
   <div class="field">
+    <label for="campus">Campus</label>
+    <select id="campus" name="campus" required>
+      <option value="">Choose one</option>
+      <%- include('../partials/campus-options', { value: values.campus }) %>
+    </select>
+  </div>
+
+  <div class="field">
     <label for="building">Building</label>
     <select id="building" name="building" required>
       <option value="">Choose one</option>
-      <% lists.BUILDING_NAMES.forEach((name) => { %>
-        <option value="<%= name %>" <%= values.building === name ? 'selected' : '' %>><%= buildingLabel(name) %></option>
-      <% }) %>
+      <%- include('../partials/place-options', { kind: 'building', value: values.building, campus: values.campus }) %>
     </select>
   </div>
 
@@ -55,15 +61,13 @@
       <label for="spot">Spot</label>
       <select id="spot" name="spot" required>
         <option value="">Choose one</option>
-        <% lists.SPOTS.forEach((spot) => { %>
-          <option value="<%= spot %>" <%= values.spot === spot ? 'selected' : '' %>><%= spotOptionLabel(spot) %></option>
-        <% }) %>
+        <%- include('../partials/place-options', { kind: 'spot', value: values.spot, campus: values.campus }) %>
       </select>
     </div>
     <div class="field">
       <label for="room">Room (optional)</label>
       <input id="room" name="room" maxlength="4" autocomplete="off" autocapitalize="characters" value="<%= values.room %>" aria-describedby="room-hint">
-      <p class="hint" id="room-hint">Building letter and 3 digits, such as H204.</p>
+      <p class="hint" id="room-hint">Main Campus only: building letter and 3 digits, such as H204.</p>
     </div>
   </div>
 
@@ -87,4 +91,5 @@
     <a href="<%= item ? `/items/${item.id}` : '/' %>">Cancel</a>
   </div>
 </form>
+<script src="/js/location-fields.js" defer></script>
 <%- include('../partials/footer') %>

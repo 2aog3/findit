@@ -1,5 +1,7 @@
 const lists = require('./lists');
-const { buildingLabel, spotLabel, spotOptionLabel, placeText } = require('./locations');
+const {
+  findBuilding, campusLabel, buildingLabel, spotLabel, spotOptionLabel, placeText,
+} = require('./locations');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -13,5 +15,6 @@ const capitalize = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
 // Available in every view.
 module.exports = {
-  lists, formatDate, capitalize, buildingLabel, spotLabel, spotOptionLabel, placeText,
+  lists, formatDate, capitalize, findBuilding, campusLabel, buildingLabel, spotLabel,
+  spotOptionLabel, placeText,
 };

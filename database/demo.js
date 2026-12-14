@@ -21,6 +21,8 @@ async function readPhotos(photoDir, items) {
   const photos = new Map();
   const problems = [];
   for (const { photo } of items) {
+    // Some items have no photo.
+    if (!photo) continue;
     const buffer = await fs.readFile(path.join(photoDir, photo)).catch(() => null);
     if (!buffer) problems.push(`${photo} is missing`);
     else if (buffer.length > MAX_PHOTO_BYTES) problems.push(`${photo} is over 2 MB`);
@@ -48,6 +50,7 @@ async function findOrCreateUser(connection, { name, email }) {
 async function loadDemo(connection, { photoDir = PHOTO_DIR, items = demoItems } = {}) {
   const photos = await readPhotos(photoDir, items);
   const saved = [];
+  let added = 0;
 
   await connection.beginTransaction();
   try {
@@ -65,19 +68,20 @@ async function loadDemo(connection, { photoDir = PHOTO_DIR, items = demoItems } 
       );
       if (existing.length > 0) continue;
 
-      const photoPath = await savePhoto(photos.get(item.photo));
-      saved.push(photoPath);
+      const photoPath = item.photo ? await savePhoto(photos.get(item.photo)) : null;
+      if (photoPath) saved.push(photoPath);
+      added += 1;
       // created_at follows the item's date, so "newest first" looks natural.
       await connection.execute(
-        `INSERT INTO items (user_id, type, title, category, color, building, spot, room,
+        `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, room,
            event_date, description, photo_path, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, item.type, item.title, item.category, item.color, item.building, item.spot,
-          item.room, item.event_date, item.description, photoPath, `${item.event_date} 12:00:00`],
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [userId, item.type, item.title, item.category, item.color, item.campus,
+          item.building, item.spot, item.room, item.event_date, item.description, photoPath, `${item.event_date} 12:00:00`],
       );
     }
     await connection.commit();
-    return saved.length;
+    return added;
   } catch (error) {
     await connection.rollback();
     await Promise.all(saved.map(removePhoto));

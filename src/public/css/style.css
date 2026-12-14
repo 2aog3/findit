@@ -83,6 +83,9 @@ img { max-width: 100%; display: block; }
 
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
+/* "display" rules below would otherwise override the hidden attribute. */
+[hidden] { display: none !important; }
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -55,6 +55,25 @@ test('moves every old location to a building and spot, once', async () => {
     expect(BUILDING_NAMES).toContain(row.building);
     expect(SPOTS).toContain(row.spot);
   });
+  rows.forEach((row) => expect(row.campus).toBe('Main Campus'));
+  await connection.query('DROP TEMPORARY TABLE items');
+});
+
+test('the old Jabal Amman building becomes its own campus', async () => {
+  await connection.query(`CREATE TEMPORARY TABLE items (
+    color VARCHAR(30), building VARCHAR(50) NOT NULL, spot VARCHAR(30) NOT NULL)`);
+  await connection.query(`INSERT INTO items (building, spot) VALUES
+    ('Jabal Amman Campus', 'Classroom'), ('Jabal Amman Campus', 'Bus'), ('Building H', 'Bus')`);
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  const [rows] = await connection.query('SELECT campus, building, spot FROM items');
+  expect(rows.map((row) => [row.campus, row.building, row.spot])).toEqual([
+    ['Jabal Amman Campus', 'Other', 'Classroom'],
+    ['Jabal Amman Campus', 'Other', 'Other'],
+    ['Main Campus', 'Building H', 'Bus'],
+  ]);
   await connection.query('DROP TEMPORARY TABLE items');
 });
 
@@ -79,7 +98,8 @@ describe('demo data', () => {
     const PNG = await sharp({
       create: { width: 4, height: 2, channels: 3, background: '#2440a8' },
     }).png().toBuffer();
-    await Promise.all(demoItems.map((item) => fs.writeFile(path.join(photoDir, item.photo), PNG)));
+    await Promise.all(demoItems.filter((item) => item.photo)
+      .map((item) => fs.writeFile(path.join(photoDir, item.photo), PNG)));
   });
   beforeEach(cleanUp);
   afterAll(async () => {
@@ -104,7 +124,7 @@ describe('demo data', () => {
     expect(rows).toHaveLength(demoItems.length);
     expect(new Set(rows.map((row) => row.email)).size).toBe(DEMO_USERS.length);
     const files = await uploads();
-    expect(files.sort()).toEqual(rows.map((row) => row.photo_path).sort());
+    expect(files.sort()).toEqual(rows.map((row) => row.photo_path).filter(Boolean).sort());
     expect(files.every((file) => /^[0-9a-f]{32}\.png$/.test(file))).toBe(true);
     expect(await bcrypt.compare('!', rows[0].password_hash)).toBe(false);
   });
@@ -114,8 +134,8 @@ describe('demo data', () => {
       "INSERT INTO users (name, email, password_hash) VALUES ('Demo Student', 'demo@findit.local', '!')",
     );
     await connection.query(
-      `INSERT INTO items (user_id, type, title, category, color, building, spot, event_date, description)
-       VALUES (?, 'lost', 'Old sample', 'Other', 'Other', 'Other', 'Other', '2026-01-01', 'x')`,
+      `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, event_date, description)
+       VALUES (?, 'lost', 'Old sample', 'Other', 'Other', 'Main Campus', 'Other', 'Other', '2026-01-01', 'x')`,
       [insertId],
     );
 

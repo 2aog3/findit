@@ -1,12 +1,29 @@
 const readSql = require('./read-sql');
 
+async function column(connection, name) {
+  // The name is one of our own constants, never user input.
+  const [rows] = await connection.query(`SHOW COLUMNS FROM items LIKE '${name}'`);
+  return rows[0];
+}
+
 // Brings an older database up to date. schema.sql creates missing tables but
 // never changes existing ones. The connection needs multipleStatements.
 async function migrate(connection) {
-  const [oldColumn] = await connection.query("SHOW COLUMNS FROM items LIKE 'location'");
-  if (oldColumn.length === 0) return false;
-  await connection.query(readSql('migrations/001_gju_locations.sql'));
-  return true;
+  let changed = false;
+
+  if (await column(connection, 'location')) {
+    await connection.query(readSql('migrations/001_gju_locations.sql'));
+    changed = true;
+  }
+
+  // The campus column keeps its default only while 002 is unfinished.
+  const campus = await column(connection, 'campus');
+  if (!campus || campus.Default !== null) {
+    await connection.query(readSql('migrations/002_campus.sql'));
+    changed = true;
+  }
+
+  return changed;
 }
 
 module.exports = migrate;

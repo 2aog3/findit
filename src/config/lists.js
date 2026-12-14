@@ -5,10 +5,10 @@
 // (Provisional: the exact name is still to be confirmed.)
 const CAFETERIA_NAME = 'Alee Cafeteria';
 
-// GJU buildings. "name" is stored on an item; "detail" is only shown, so it can
+// GJU Main Campus buildings. "name" is stored on an item; "detail" is only shown, so it can
 // change freely. "letter" is the first character of the building's room numbers.
 // "cafeteria" replaces the word "Cafeteria" for that building's cafeteria.
-const BUILDINGS = [
+const MAIN_BUILDINGS = [
   { name: 'Building A', detail: 'Presidency, IT Center', letter: 'A' },
   { name: 'Building B', letter: 'B' },
   { name: 'Building C', detail: `Labs, Classrooms, ${CAFETERIA_NAME}`, letter: 'C', cafeteria: CAFETERIA_NAME },
@@ -31,9 +31,37 @@ const BUILDINGS = [
   { name: 'Bus Station' },
   { name: 'Campus Gates' },
   { name: 'Outdoor Areas' },
-  { name: 'Jabal Amman Campus' },
   { name: 'Other' },
 ];
+
+// Each campus has its own buildings and spots. "shortName" is put in front of
+// the place on item cards; Main Campus needs none.
+const CAMPUSES = [
+  {
+    name: 'Main Campus',
+    label: 'Main Campus (Mushaqar)',
+    buildings: MAIN_BUILDINGS,
+    spots: [
+      'Classroom', 'Lab', 'Corridor', 'Cafeteria', 'Restroom', 'Auditorium',
+      'Library hall', 'Office', 'Prayer room', 'Outdoor / yard', 'Parking', 'Bus', 'Other',
+    ],
+  },
+  {
+    name: 'Jabal Amman Campus',
+    label: 'Jabal Amman Campus',
+    shortName: 'Jabal Amman',
+    buildings: [
+      { name: 'Darat Othman Bdeir' },
+      { name: 'Darat Ibrahim Hashem' },
+      { name: 'Beit Al Sabbagh' },
+      { name: 'Other' },
+    ],
+    spots: ['Studio', 'Classroom', 'Courtyard', 'German Lounge', 'Office', 'Restroom', 'Other'],
+  },
+];
+
+// Every value once, for the search filters.
+const unique = (values) => [...new Set(values)];
 
 module.exports = {
   TYPES: ['lost', 'found'],
@@ -47,10 +75,8 @@ module.exports = {
     'Gold', 'Silver', 'Pink', 'Multicolor', 'Other',
   ],
   CAFETERIA_NAME,
-  BUILDINGS,
-  BUILDING_NAMES: BUILDINGS.map((building) => building.name),
-  SPOTS: [
-    'Classroom', 'Lab', 'Corridor', 'Cafeteria', 'Restroom', 'Auditorium',
-    'Library hall', 'Office', 'Prayer room', 'Outdoor / yard', 'Parking', 'Bus', 'Other',
-  ],
+  CAMPUSES,
+  CAMPUS_NAMES: CAMPUSES.map((campus) => campus.name),
+  BUILDING_NAMES: unique(CAMPUSES.flatMap((campus) => campus.buildings.map((building) => building.name))),
+  SPOTS: unique(CAMPUSES.flatMap((campus) => campus.spots)),
 };

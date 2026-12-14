@@ -1,0 +1,12 @@
+<%# Building or spot options, grouped by campus. kind is 'building' or 'spot'. %>
+<% const namesOf = (c) => (kind === 'building' ? c.buildings.map((b) => b.name) : c.spots); %>
+<%# A value such as "Other" is in both groups; only one may be selected. %>
+<% const chosen = campus || lists.CAMPUSES.find((c) => namesOf(c).includes(value))?.name; %>
+<% lists.CAMPUSES.forEach((group) => { %>
+  <optgroup label="<%= group.label %>" data-campus="<%= group.name %>">
+    <% namesOf(group).forEach((name) => { %>
+      <option value="<%= name %>" <%= value === name && chosen === group.name ? 'selected' : '' %>
+        <%= kind === 'building' && findBuilding(name, group.name).letter ? 'data-rooms=1' : '' %>><%= kind === 'building' ? buildingLabel(name) : spotOptionLabel(name) %></option>
+    <% }) %>
+  </optgroup>
+<% }) %>

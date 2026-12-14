@@ -22,6 +22,7 @@ const FIELDS = {
   title: 'Black backpack',
   category: 'Bags',
   color: 'Black',
+  campus: 'Main Campus',
   building: 'Building H',
   spot: 'Corridor',
   room: '',
@@ -224,6 +225,56 @@ describe('photo metadata', () => {
 });
 
 describe('location', () => {
+  const JABAL = { campus: 'Jabal Amman Campus', building: 'Beit Al Sabbagh', spot: 'Studio' };
+
+  test('a Jabal Amman item shows its campus and can be filtered', async () => {
+    const jabal = await createItem(owner, JABAL);
+    const main = await createItem(owner);
+
+    expect((await other.get('/items')).text).toContain('Jabal Amman · Beit Al Sabbagh · Studio');
+    expect((await other.get(`/items/${main}`)).text).toContain('Main Campus (Mushaqar)');
+
+    const inJabal = (await other.get('/items?campus=Jabal+Amman+Campus')).text;
+    expect(inJabal).toContain(`href="/items/${jabal}"`);
+    expect(inJabal).not.toContain(`href="/items/${main}"`);
+    const inMain = (await other.get('/items?campus=Main+Campus')).text;
+    expect(inMain).toContain(`href="/items/${main}"`);
+    expect(inMain).not.toContain(`href="/items/${jabal}"`);
+  });
+
+  // What a browser without JavaScript can send: nothing stops a mixed choice.
+  test.each([
+    [{ ...JABAL, building: 'Building H' }, 'Building H is not on Jabal Amman Campus.'],
+    [{ ...JABAL, spot: 'Bus' }, 'Jabal Amman Campus has no &#34;Bus&#34; spot.'],
+    [{ ...JABAL, room: 'H204' }, 'Beit Al Sabbagh has no numbered rooms.'],
+  ])('a mixed choice saves nothing: %#', async (fields, message) => {
+    const res = await postItem(owner, '/items', fields);
+
+    expect((await owner.get(res.headers.location)).text).toContain(message);
+    expect(await countItems()).toBe(0);
+  });
+
+  test('both forms group the options by campus, and edit selects only one', async () => {
+    const id = await createItem(owner, { ...JABAL, building: 'Other', spot: 'Other' });
+
+    for (const url of ['/items/new', '/items', `/items/${id}/edit`]) {
+      const { text } = await owner.get(url);
+      expect(text).toContain('<optgroup label="Jabal Amman Campus"');
+      expect(text).toContain('/js/location-fields.js');
+    }
+    const edit = (await owner.get(`/items/${id}/edit`)).text;
+    expect(edit.match(/value="Other" selected/g)).toHaveLength(2); // one building and one spot
+    expect((await request(app).get('/js/location-fields.js')).status).toBe(200);
+  });
+
+  test('moving an item to the other campus updates all three fields', async () => {
+    const id = await createItem(owner, { room: 'H204' });
+
+    await postItem(owner, `/items/${id}`, { ...JABAL, room: '' });
+
+    expect(await findItem(id)).toMatchObject({ ...JABAL, room: null });
+  });
+
   test('cards and the item page show building, room and spot', async () => {
     const id = await createItem(owner, { room: 'h204' });
 

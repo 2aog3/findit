@@ -1,7 +1,17 @@
-// How a building, spot and room are written on screen.
-const { BUILDINGS, CAFETERIA_NAME } = require('./lists');
+// How a campus, building, spot and room are looked up and written on screen.
+const { CAMPUSES, CAFETERIA_NAME } = require('./lists');
 
-const findBuilding = (name) => BUILDINGS.find((building) => building.name === name);
+const BUILDINGS = CAMPUSES.flatMap((campus) => campus.buildings);
+
+const findCampus = (name) => CAMPUSES.find((campus) => campus.name === name);
+
+// The first building with this name, on one campus or on any.
+function findBuilding(name, campus) {
+  const buildings = campus ? findCampus(campus)?.buildings || [] : BUILDINGS;
+  return buildings.find((building) => building.name === name);
+}
+
+const campusLabel = (name) => findCampus(name)?.label || name;
 
 // "Building L (Library)"
 function buildingLabel(name) {
@@ -21,9 +31,14 @@ function spotOptionLabel(spot) {
   return `${spot} (${CAFETERIA_NAME} in ${letters.join(' and ')})`;
 }
 
-// "Building H · Room H204 · Corridor"
-function placeText({ building, spot, room }) {
-  return [building, room && `Room ${room}`, spotLabel(building, spot)].filter(Boolean).join(' · ');
+// "Building H · Room H204 · Corridor", or "Jabal Amman · Beit Al Sabbagh · Studio"
+function placeText({
+  campus, building, spot, room,
+}) {
+  return [findCampus(campus)?.shortName, building, room && `Room ${room}`, spotLabel(building, spot)]
+    .filter(Boolean).join(' · ');
 }
 
-module.exports = { findBuilding, buildingLabel, spotLabel, spotOptionLabel, placeText };
+module.exports = {
+  findCampus, findBuilding, campusLabel, buildingLabel, spotLabel, spotOptionLabel, placeText,
+};

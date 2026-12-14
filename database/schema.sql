@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS items (
   title       VARCHAR(120) NOT NULL,
   category    VARCHAR(50) NOT NULL,
   color       VARCHAR(30) NOT NULL,
+  campus      VARCHAR(30) NOT NULL,
   building    VARCHAR(50) NOT NULL,
   spot        VARCHAR(30) NOT NULL,
   room        CHAR(4) NULL,

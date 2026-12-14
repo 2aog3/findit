@@ -1,7 +1,7 @@
 const {
-  TYPES, STATUSES, CATEGORIES, COLORS, BUILDING_NAMES, SPOTS,
+  TYPES, STATUSES, CATEGORIES, COLORS, CAMPUS_NAMES, BUILDING_NAMES, SPOTS,
 } = require('../config/lists');
-const { findBuilding } = require('../config/locations');
+const { findCampus, findBuilding } = require('../config/locations');
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
@@ -33,11 +33,11 @@ function isRealDate(value) {
 }
 
 // The room is optional. Returns what is wrong with it, or null.
-function roomError(room, buildingName) {
+function roomError(room, buildingName, campusName) {
   if (!room) return null;
   if (!ROOM_PATTERN.test(room)) return 'Room must be a building letter and 3 digits, such as H204.';
-  const building = findBuilding(buildingName);
-  // Without a valid building there is nothing to compare with.
+  const building = findBuilding(buildingName, campusName);
+  // Without a valid campus and building there is nothing to compare with.
   if (!building) return null;
   if (!building.letter) return `${building.name} has no numbered rooms. Leave Room empty.`;
   if (room[0] !== building.letter) return `Rooms in ${building.name} start with ${building.letter}.`;
@@ -50,6 +50,7 @@ function validateItem(body = {}) {
     title: text(body.title),
     category: text(body.category),
     color: text(body.color),
+    campus: text(body.campus),
     building: text(body.building),
     spot: text(body.spot),
     room: text(body.room).toUpperCase(),
@@ -64,9 +65,21 @@ function validateItem(body = {}) {
 
   if (!CATEGORIES.includes(values.category)) errors.push('Choose a category.');
   if (!COLORS.includes(values.color)) errors.push('Choose a color.');
+  // The building and spot must belong to the chosen campus.
+  const campus = findCampus(values.campus);
+  if (!campus) errors.push('Choose a campus.');
+
   if (!BUILDING_NAMES.includes(values.building)) errors.push('Choose a building.');
+  else if (campus && !findBuilding(values.building, campus.name)) {
+    errors.push(`${values.building} is not on ${campus.name}.`);
+  }
+
   if (!SPOTS.includes(values.spot)) errors.push('Choose a spot.');
-  const badRoom = roomError(values.room, values.building);
+  else if (campus && !campus.spots.includes(values.spot)) {
+    errors.push(`${campus.name} has no "${values.spot}" spot.`);
+  }
+
+  const badRoom = roomError(values.room, values.building, campus?.name);
   if (badRoom) errors.push(badRoom);
 
   if (!isRealDate(values.event_date) || values.event_date < EARLIEST_DATE) {
@@ -93,6 +106,7 @@ function parseSearch(query = {}) {
     type: oneOf(TYPES, text(query.type)),
     category: oneOf(CATEGORIES, text(query.category)),
     color: oneOf(COLORS, text(query.color)),
+    campus: oneOf(CAMPUS_NAMES, text(query.campus)),
     building: oneOf(BUILDING_NAMES, text(query.building)),
     spot: oneOf(SPOTS, text(query.spot)),
     room: ROOM_PATTERN.test(text(query.room).toUpperCase()) ? text(query.room).toUpperCase() : '',

@@ -2,7 +2,14 @@
 // wording and hold no personal details. "photo" names a file in
 // seed-data/whatsapp/, which is git-ignored: the photos are never committed.
 const item = (type, title, category, color, building, spot, room, date, description, photo) => ({
-  type, title, category, color, building, spot, room, event_date: date, description, photo,
+  type, title, category, color, campus: 'Main Campus', building, spot, room,
+  event_date: date, description, photo,
+});
+
+// Made up, without photos, so that the second campus is not empty in a demo.
+const jabal = (type, title, category, color, building, spot, date, description) => ({
+  ...item(type, title, category, color, building, spot, null, date, description, null),
+  campus: 'Jabal Amman Campus',
 });
 
 module.exports = [
@@ -34,4 +41,9 @@ module.exports = [
     '2026-08-06', 'Thin gold frame with angled lenses.', '00003297-PHOTO-2026-08-09-13-54-56.jpg'),
   item('lost', 'Heart-shaped earring', 'Accessories', 'Gold', 'Other', 'Other', null,
     '2026-05-12', 'A small gold earring in the shape of a heart.', '00003135-PHOTO-2026-05-12-21-06-32.jpg'),
+  // New items go at the end: the order decides which demo user owns each one.
+  jabal('found', 'Green sketchbook', 'Books & Stationery', 'Green', 'Darat Othman Bdeir', 'Studio',
+    '2026-11-24', 'Left on a drawing table after a studio session.'),
+  jabal('lost', 'Gray scarf', 'Clothing', 'Gray', 'Beit Al Sabbagh', 'German Lounge',
+    '2026-12-01', 'A plain knitted scarf.'),
 ];

@@ -12,6 +12,7 @@
     <dl class="facts">
       <dt>Category</dt><dd><%= item.category %></dd>
       <dt>Color</dt><dd><%= item.color %></dd>
+      <dt>Campus</dt><dd><%= campusLabel(item.campus) %></dd>
       <dt>Building</dt><dd><%= buildingLabel(item.building) %></dd>
       <% if (item.room) { %><dt>Room</dt><dd><%= item.room %></dd><% } %>
       <dt>Spot</dt><dd><%= spotLabel(item.building, item.spot) %></dd>

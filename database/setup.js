@@ -17,7 +17,7 @@ async function createDatabase(connection, name, reset) {
   await connection.query(`CREATE DATABASE IF NOT EXISTS \`${name}\` CHARACTER SET utf8mb4`);
   await connection.query(`USE \`${name}\``);
   await connection.query(readSql('schema.sql'));
-  if (await migrate(connection)) console.log(`Database ${name}: locations upgraded.`);
+  if (await migrate(connection)) console.log(`Database ${name}: upgraded.`);
   console.log(`Database ${name} is ready.`);
 }
 
