@@ -1,0 +1,67 @@
+-- Source of truth for the tables. Run with: npm run db:setup
+
+CREATE TABLE IF NOT EXISTS users (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name          VARCHAR(100) NOT NULL,
+  email         VARCHAR(150) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role          ENUM('student', 'admin') NOT NULL DEFAULT 'student',
+  is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS items (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT UNSIGNED NOT NULL,
+  type        ENUM('lost', 'found') NOT NULL,
+  title       VARCHAR(120) NOT NULL,
+  category    VARCHAR(50) NOT NULL,
+  color       VARCHAR(30) NOT NULL,
+  location    VARCHAR(100) NOT NULL,
+  event_date  DATE NOT NULL,
+  description TEXT NOT NULL,
+  photo_path  VARCHAR(255) NULL,
+  status      ENUM('open', 'claimed', 'returned') NOT NULL DEFAULT 'open',
+  is_hidden   BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_items_search (type, status, category),
+  INDEX idx_items_user (user_id),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS claims (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  item_id     INT UNSIGNED NOT NULL,
+  claimant_id INT UNSIGNED NOT NULL,
+  proof       TEXT NOT NULL,
+  status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  decided_at  TIMESTAMP NULL DEFAULT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_claims_item_claimant (item_id, claimant_id),
+  FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
+  FOREIGN KEY (claimant_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NOT NULL,
+  item_id    INT UNSIGNED NULL,
+  type       ENUM('new_claim', 'claim_approved', 'claim_rejected', 'match') NOT NULL,
+  message    VARCHAR(255) NOT NULL,
+  is_read    BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS reports (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  item_id     INT UNSIGNED NOT NULL,
+  reporter_id INT UNSIGNED NOT NULL,
+  reason      VARCHAR(255) NOT NULL,
+  status      ENUM('pending', 'dismissed', 'actioned') NOT NULL DEFAULT 'pending',
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_reports_item_reporter (item_id, reporter_id),
+  FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
+  FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

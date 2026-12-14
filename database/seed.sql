@@ -1,0 +1,1 @@
+-- Demo data is added in Phase 6. The admin account is created by setup.js.
