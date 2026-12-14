@@ -29,10 +29,16 @@ test('each campus has its own buildings and spots', () => {
 
 test('rooms start with the building letter, or SI in Jabal Amman', () => {
   expect(prefixes(main).filter(Boolean).join('')).toBe('ABCDEFGHLMS');
-  expect(prefixes(jabal)).toEqual(['SI', 'SI', 'SI', undefined]);
+  expect(prefixes(jabal)).toEqual(['SI', 'SI', undefined, undefined]);
 });
 
-test('Jabal Amman sections are shown as parts of SI', () => {
+test('only the SI sections are shown as parts of SI', () => {
+  expect(jabal.buildings.map((building) => buildingLabel(building.name))).toEqual(
+    ['SI · Darat Othman Bdeir', 'SI · Darat Ibrahim Hashem', 'Beit Al Sabbagh', 'Other'],
+  );
+});
+
+test('a section label is looked up by name', () => {
   expect(buildingLabel('Darat Ibrahim Hashem')).toBe('SI · Darat Ibrahim Hashem');
   expect(buildingLabel('Other')).toBe('Other');
 });
@@ -66,7 +72,7 @@ test('place text leaves out a missing room', () => {
 test('Jabal Amman places name the campus', () => {
   expect(placeText({
     campus: 'Jabal Amman Campus', building: 'Beit Al Sabbagh', room: null, spot: 'Studio',
-  })).toBe('Jabal Amman · SI · Beit Al Sabbagh · Studio');
+  })).toBe('Jabal Amman · Beit Al Sabbagh · Studio');
   expect(placeText({
     campus: 'Jabal Amman Campus', building: 'Darat Ibrahim Hashem', room: 'SI005', spot: 'Cafeteria',
   })).toBe(`Jabal Amman · SI · Darat Ibrahim Hashem · Room SI005 · Cafeteria (${JABAL_CAFETERIA_NAME})`);

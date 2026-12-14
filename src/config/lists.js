@@ -36,9 +36,10 @@ const MAIN_BUILDINGS = [
   { name: 'Other' },
 ];
 
-// The Jabal Amman Campus is a single building, "SI", split into named sections.
-// "code" is shown before a section's name and starts its room numbers, such as
-// SI202: floor 2, room 02. Any section can have any SI room.
+// The Jabal Amman Campus has a main building, "SI", split into named sections,
+// and Beit Al Sabbagh, a separate building facing it. "code" is shown before an
+// SI section's name and starts its room numbers, such as SI202: floor 2, room 02.
+// Either section can have any SI room.
 const inSI = (name, extra) => ({ name, code: 'SI', ...extra });
 
 // Each campus has its own buildings and spots. "shortName" is put in front of
@@ -60,7 +61,7 @@ const CAMPUSES = [
     buildings: [
       inSI('Darat Othman Bdeir'),
       inSI('Darat Ibrahim Hashem', { cafeteria: `Cafeteria (${JABAL_CAFETERIA_NAME})` }),
-      inSI('Beit Al Sabbagh'),
+      { name: 'Beit Al Sabbagh' },
       { name: 'Other' },
     ],
     spots: ['Studio', 'Classroom', 'Courtyard', 'German Lounge', 'Cafeteria', 'Office', 'Restroom', 'Other'],

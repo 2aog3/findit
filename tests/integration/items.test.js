@@ -231,7 +231,7 @@ describe('location', () => {
     const jabal = await createItem(owner, JABAL);
     const main = await createItem(owner);
 
-    expect((await other.get('/items')).text).toContain('Jabal Amman · SI · Beit Al Sabbagh · Studio');
+    expect((await other.get('/items')).text).toContain('Jabal Amman · Beit Al Sabbagh · Studio');
     expect((await other.get(`/items/${main}`)).text).toContain('Main Campus (Mushaqar)');
 
     const inJabal = (await other.get('/items?campus=Jabal+Amman+Campus')).text;
@@ -258,7 +258,7 @@ describe('location', () => {
   test.each([
     [{ ...JABAL, building: 'Building H' }, 'Building H is not on Jabal Amman Campus.'],
     [{ ...JABAL, spot: 'Bus' }, 'Jabal Amman Campus has no &#34;Bus&#34; spot.'],
-    [{ ...JABAL, room: 'H204' }, 'Rooms in Beit Al Sabbagh start with SI.'],
+    [{ ...JABAL, room: 'SI202' }, 'Beit Al Sabbagh has no numbered rooms.'],
   ])('a mixed choice saves nothing: %#', async (fields, message) => {
     const res = await postItem(owner, '/items', fields);
 

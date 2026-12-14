@@ -57,7 +57,7 @@ describe('validateItem', () => {
     ...valid, campus: 'Jabal Amman Campus', building: 'Beit Al Sabbagh', spot: 'Studio',
   };
 
-  test.each(['Darat Othman Bdeir', 'Darat Ibrahim Hashem', 'Beit Al Sabbagh'])(
+  test.each(['Darat Othman Bdeir', 'Darat Ibrahim Hashem'])(
     'accepts SI rooms, ground floor included, in %s',
     (building) => {
       expect(validateItem({ ...jabal, building, room: 'si202' }))
@@ -83,7 +83,8 @@ describe('validateItem', () => {
     [{ ...valid, building: 'Darat Othman Bdeir' }, 'Darat Othman Bdeir is not on Main Campus.'],
     [{ ...jabal, spot: 'Lab' }, 'Jabal Amman Campus has no "Lab" spot.'],
     [{ ...valid, spot: 'German Lounge' }, 'Main Campus has no "German Lounge" spot.'],
-    [{ ...jabal, room: 'H204' }, 'Rooms in Beit Al Sabbagh start with SI.'],
+    [{ ...jabal, room: 'SI202' }, 'Beit Al Sabbagh has no numbered rooms. Leave Room empty.'],
+    [{ ...jabal, building: 'Darat Othman Bdeir', room: 'H204' }, 'Rooms in Darat Othman Bdeir start with SI.'],
     [{ ...jabal, building: 'Other', room: 'SI202' }, 'Other has no numbered rooms. Leave Room empty.'],
   ])('refuses a combination that does not fit: %#', (body, message) => {
     expect(validateItem(body).errors).toEqual([message]);
