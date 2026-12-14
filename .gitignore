@@ -5,3 +5,6 @@ coverage/
 uploads/*
 !uploads/.gitkeep
 *.log
+
+# Real WhatsApp export used to write demo data. Never commit it.
+seed-data/
