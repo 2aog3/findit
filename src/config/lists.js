@@ -1,12 +1,14 @@
 // The fixed lists used by the forms, the validator and the search filters.
 
-// The only place the cafeteria brand is written. To rename it, change this line:
+// The only place the cafeteria names are written. To rename one, change its line:
 // items store the spot as "Cafeteria", so no data needs updating.
-// (Provisional: the exact name is still to be confirmed.)
+// (The Main Campus name is provisional: the exact name is still to be confirmed.)
 const CAFETERIA_NAME = 'Alee Cafeteria';
+const JABAL_CAFETERIA_NAME = "Dar Ni'meh";
 
 // GJU Main Campus buildings. "name" is stored on an item; "detail" is only shown, so it can
-// change freely. "letter" is the first character of the building's room numbers.
+// change freely. "letter" is the first character of the building's room numbers,
+// such as H202: Building H, floor 2, room 02. The ground floor is 0 (D013).
 // "cafeteria" replaces the word "Cafeteria" for that building's cafeteria.
 const MAIN_BUILDINGS = [
   { name: 'Building A', detail: 'Presidency, IT Center', letter: 'A' },
@@ -34,6 +36,11 @@ const MAIN_BUILDINGS = [
   { name: 'Other' },
 ];
 
+// The Jabal Amman Campus is a single building, "SI", split into named sections.
+// "code" is shown before a section's name and starts its room numbers, such as
+// SI202: floor 2, room 02. Any section can have any SI room.
+const inSI = (name, extra) => ({ name, code: 'SI', ...extra });
+
 // Each campus has its own buildings and spots. "shortName" is put in front of
 // the place on item cards; Main Campus needs none.
 const CAMPUSES = [
@@ -51,12 +58,12 @@ const CAMPUSES = [
     label: 'Jabal Amman Campus',
     shortName: 'Jabal Amman',
     buildings: [
-      { name: 'Darat Othman Bdeir' },
-      { name: 'Darat Ibrahim Hashem' },
-      { name: 'Beit Al Sabbagh' },
+      inSI('Darat Othman Bdeir'),
+      inSI('Darat Ibrahim Hashem', { cafeteria: `Cafeteria (${JABAL_CAFETERIA_NAME})` }),
+      inSI('Beit Al Sabbagh'),
       { name: 'Other' },
     ],
-    spots: ['Studio', 'Classroom', 'Courtyard', 'German Lounge', 'Office', 'Restroom', 'Other'],
+    spots: ['Studio', 'Classroom', 'Courtyard', 'German Lounge', 'Cafeteria', 'Office', 'Restroom', 'Other'],
   },
 ];
 
@@ -75,6 +82,7 @@ module.exports = {
     'Gold', 'Silver', 'Pink', 'Multicolor', 'Other',
   ],
   CAFETERIA_NAME,
+  JABAL_CAFETERIA_NAME,
   CAMPUSES,
   CAMPUS_NAMES: CAMPUSES.map((campus) => campus.name),
   BUILDING_NAMES: unique(CAMPUSES.flatMap((campus) => campus.buildings.map((building) => building.name))),

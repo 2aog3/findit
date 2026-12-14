@@ -30,11 +30,12 @@ describe('validateItem', () => {
     ['campus', 'Madaba', 'Choose a campus.'],
     ['building', 'Moon', 'Choose a building.'],
     ['spot', 'Roof', 'Choose a spot.'],
-    ['room', 'H20', 'Room must be a building letter and 3 digits, such as H204.'],
-    ['room', 'H2045', 'Room must be a building letter and 3 digits, such as H204.'],
-    ['room', 'H 204', 'Room must be a building letter and 3 digits, such as H204.'],
-    ['room', '204', 'Room must be a building letter and 3 digits, such as H204.'],
+    ['room', 'H20', 'Room must be a building letter or SI, then 3 digits, such as H202 or SI202.'],
+    ['room', 'H2045', 'Room must be a building letter or SI, then 3 digits, such as H202 or SI202.'],
+    ['room', 'H 204', 'Room must be a building letter or SI, then 3 digits, such as H202 or SI202.'],
+    ['room', '204', 'Room must be a building letter or SI, then 3 digits, such as H202 or SI202.'],
     ['room', 'L205', 'Rooms in Building H start with H.'],
+    ['room', 'SI202', 'Rooms in Building H start with H.'],
     ['event_date', '2026-02-30', 'Enter a valid date.'],
     ['event_date', '0000-01-01', 'Enter a valid date.'],
     ['event_date', '05/10/2026', 'Enter a valid date.'],
@@ -56,6 +57,21 @@ describe('validateItem', () => {
     ...valid, campus: 'Jabal Amman Campus', building: 'Beit Al Sabbagh', spot: 'Studio',
   };
 
+  test.each(['Darat Othman Bdeir', 'Darat Ibrahim Hashem', 'Beit Al Sabbagh'])(
+    'accepts SI rooms, ground floor included, in %s',
+    (building) => {
+      expect(validateItem({ ...jabal, building, room: 'si202' }))
+        .toMatchObject({ errors: [], values: { room: 'SI202' } });
+      expect(validateItem({ ...jabal, building, room: 'SI005' }).errors).toEqual([]);
+    },
+  );
+
+  test('accepts a Main Campus ground floor room and the Jabal Amman cafeteria', () => {
+    expect(validateItem({ ...valid, building: 'Building D', room: 'D013' }).errors).toEqual([]);
+    expect(validateItem({ ...jabal, building: 'Darat Ibrahim Hashem', spot: 'Cafeteria' }).errors)
+      .toEqual([]);
+  });
+
   test('accepts a Jabal Amman building and spot', () => {
     expect(validateItem(jabal).errors).toEqual([]);
     // "Other" exists on both campuses.
@@ -65,10 +81,10 @@ describe('validateItem', () => {
   test.each([
     [{ ...jabal, building: 'Building H' }, 'Building H is not on Jabal Amman Campus.'],
     [{ ...valid, building: 'Darat Othman Bdeir' }, 'Darat Othman Bdeir is not on Main Campus.'],
-    [{ ...jabal, spot: 'Cafeteria' }, 'Jabal Amman Campus has no "Cafeteria" spot.'],
+    [{ ...jabal, spot: 'Lab' }, 'Jabal Amman Campus has no "Lab" spot.'],
     [{ ...valid, spot: 'German Lounge' }, 'Main Campus has no "German Lounge" spot.'],
-    [{ ...jabal, room: 'H204' }, 'Beit Al Sabbagh has no numbered rooms. Leave Room empty.'],
-    [{ ...jabal, building: 'Other', room: 'H204' }, 'Other has no numbered rooms. Leave Room empty.'],
+    [{ ...jabal, room: 'H204' }, 'Rooms in Beit Al Sabbagh start with SI.'],
+    [{ ...jabal, building: 'Other', room: 'SI202' }, 'Other has no numbered rooms. Leave Room empty.'],
   ])('refuses a combination that does not fit: %#', (body, message) => {
     expect(validateItem(body).errors).toEqual([message]);
   });
@@ -94,6 +110,7 @@ describe('parseSearch', () => {
       campus: 'Main Campus', building: 'Building H', spot: 'Lab', room: 'H204',
     });
     expect(parseSearch({ campus: 'Madaba' }).campus).toBe('');
+    expect(parseSearch({ room: 'si202' }).room).toBe('SI202');
     expect(parseSearch({ building: 'Moon', spot: 'Roof', room: 'H2' }))
       .toMatchObject({ building: '', spot: '', room: '' });
   });

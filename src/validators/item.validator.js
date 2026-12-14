@@ -1,13 +1,14 @@
 const {
   TYPES, STATUSES, CATEGORIES, COLORS, CAMPUS_NAMES, BUILDING_NAMES, SPOTS,
 } = require('../config/lists');
-const { findCampus, findBuilding } = require('../config/locations');
+const { findCampus, findBuilding, roomPrefix } = require('../config/locations');
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
 const EARLIEST_DATE = '2000-01-01';
-// A building letter and 3 digits, such as H204.
-const ROOM_PATTERN = /^[A-Z]\d{3}$/;
+// A building letter (Main Campus) or SI (Jabal Amman), then the floor and a
+// 2-digit room: H202, D013, SI005.
+const ROOM_PATTERN = /^(?:[A-Z]|SI)\d{3}$/;
 
 // A field can arrive missing, or as an array if it is sent twice.
 function text(value) {
@@ -35,12 +36,14 @@ function isRealDate(value) {
 // The room is optional. Returns what is wrong with it, or null.
 function roomError(room, buildingName, campusName) {
   if (!room) return null;
-  if (!ROOM_PATTERN.test(room)) return 'Room must be a building letter and 3 digits, such as H204.';
+  if (!ROOM_PATTERN.test(room)) return 'Room must be a building letter or SI, then 3 digits, such as H202 or SI202.';
   const building = findBuilding(buildingName, campusName);
   // Without a valid campus and building there is nothing to compare with.
   if (!building) return null;
-  if (!building.letter) return `${building.name} has no numbered rooms. Leave Room empty.`;
-  if (room[0] !== building.letter) return `Rooms in ${building.name} start with ${building.letter}.`;
+  const prefix = roomPrefix(building);
+  if (!prefix) return `${building.name} has no numbered rooms. Leave Room empty.`;
+  // Everything before the 3 digits.
+  if (room.slice(0, -3) !== prefix) return `Rooms in ${building.name} start with ${prefix}.`;
   return null;
 }
 

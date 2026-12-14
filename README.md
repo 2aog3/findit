@@ -2,7 +2,7 @@
 
 A web app where students report lost and found items, get suggested matches and claim what is theirs. CS342 Software Engineering course project.
 
-Built around the German Jordanian University: each report has a campus (Mushaqar or Jabal Amman), a building, a spot and, on the main campus, an optional room.
+Built around the German Jordanian University: each report has a campus (Mushaqar or Jabal Amman), a building, a spot and, an optional room.
 
 **Status:** Phase 3 of 6. Students can register, report lost and found items with a photo, edit or delete their own, and search all reports. Matches and claims come next.
 

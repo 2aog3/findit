@@ -1,12 +1,12 @@
 const {
-  CAMPUSES, BUILDING_NAMES, CAFETERIA_NAME, SPOTS,
+  CAMPUSES, BUILDING_NAMES, CAFETERIA_NAME, JABAL_CAFETERIA_NAME, SPOTS,
 } = require('../../src/config/lists');
 const {
-  buildingLabel, spotLabel, spotOptionLabel, placeText,
+  roomPrefix, buildingLabel, spotLabel, spotOptionLabel, placeText,
 } = require('../../src/config/locations');
 
 const [main, jabal] = CAMPUSES;
-const letters = (campus) => campus.buildings.map((building) => building.letter).filter(Boolean).join('');
+const prefixes = (campus) => campus.buildings.map(roomPrefix);
 
 test('names are unique on each campus and fit the columns', () => {
   CAMPUSES.forEach((campus) => {
@@ -22,14 +22,19 @@ test('each campus has its own buildings and spots', () => {
   expect(jabal.buildings.map((building) => building.name))
     .toEqual(['Darat Othman Bdeir', 'Darat Ibrahim Hashem', 'Beit Al Sabbagh', 'Other']);
   expect(jabal.spots)
-    .toEqual(['Studio', 'Classroom', 'Courtyard', 'German Lounge', 'Office', 'Restroom', 'Other']);
+    .toEqual(['Studio', 'Classroom', 'Courtyard', 'German Lounge', 'Cafeteria', 'Office', 'Restroom', 'Other']);
   expect(main.buildings.map((building) => building.name)).not.toContain('Jabal Amman Campus');
   expect(main.spots).not.toContain('Studio');
 });
 
-test('only lettered Main Campus buildings have rooms', () => {
-  expect(letters(main)).toBe('ABCDEFGHLMS');
-  expect(letters(jabal)).toBe('');
+test('rooms start with the building letter, or SI in Jabal Amman', () => {
+  expect(prefixes(main).filter(Boolean).join('')).toBe('ABCDEFGHLMS');
+  expect(prefixes(jabal)).toEqual(['SI', 'SI', 'SI', undefined]);
+});
+
+test('Jabal Amman sections are shown as parts of SI', () => {
+  expect(buildingLabel('Darat Ibrahim Hashem')).toBe('SI · Darat Ibrahim Hashem');
+  expect(buildingLabel('Other')).toBe('Other');
 });
 
 test('labels include the descriptions', () => {
@@ -42,7 +47,14 @@ test('the cafeteria is named only in Buildings C and H', () => {
   expect(spotLabel('Building C', 'Cafeteria')).toBe(CAFETERIA_NAME);
   expect(spotLabel('Building H', 'Cafeteria')).toBe(CAFETERIA_NAME);
   expect(spotLabel('Bin Alameed Café', 'Cafeteria')).toBe('Cafeteria');
-  expect(spotOptionLabel('Cafeteria')).toBe(`Cafeteria (${CAFETERIA_NAME} in C and H)`);
+  expect(spotOptionLabel('Cafeteria', main.name)).toBe(`Cafeteria (${CAFETERIA_NAME} in C and H)`);
+});
+
+test('the Jabal Amman cafeteria is in Darat Ibrahim Hashem', () => {
+  const shown = `Cafeteria (${JABAL_CAFETERIA_NAME})`;
+  expect(spotLabel('Darat Ibrahim Hashem', 'Cafeteria')).toBe(shown);
+  expect(spotLabel('Beit Al Sabbagh', 'Cafeteria')).toBe('Cafeteria');
+  expect(spotOptionLabel('Cafeteria', jabal.name)).toBe(shown);
 });
 
 test('place text leaves out a missing room', () => {
@@ -54,5 +66,8 @@ test('place text leaves out a missing room', () => {
 test('Jabal Amman places name the campus', () => {
   expect(placeText({
     campus: 'Jabal Amman Campus', building: 'Beit Al Sabbagh', room: null, spot: 'Studio',
-  })).toBe('Jabal Amman · Beit Al Sabbagh · Studio');
+  })).toBe('Jabal Amman · SI · Beit Al Sabbagh · Studio');
+  expect(placeText({
+    campus: 'Jabal Amman Campus', building: 'Darat Ibrahim Hashem', room: 'SI005', spot: 'Cafeteria',
+  })).toBe(`Jabal Amman · SI · Darat Ibrahim Hashem · Room SI005 · Cafeteria (${JABAL_CAFETERIA_NAME})`);
 });

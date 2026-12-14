@@ -59,9 +59,23 @@ test('moves every old location to a building and spot, once', async () => {
   await connection.query('DROP TEMPORARY TABLE items');
 });
 
+test('an older room column is widened for SI rooms', async () => {
+  await connection.query(`CREATE TEMPORARY TABLE items (
+    campus VARCHAR(30) NOT NULL, room CHAR(4) NULL)`);
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  await connection.query("INSERT INTO items VALUES ('Jabal Amman Campus', 'SI202')");
+  const [[row]] = await connection.query('SELECT room FROM items');
+  expect(row.room).toBe('SI202');
+  await connection.query('DROP TEMPORARY TABLE items');
+});
+
 test('the old Jabal Amman building becomes its own campus', async () => {
   await connection.query(`CREATE TEMPORARY TABLE items (
-    color VARCHAR(30), building VARCHAR(50) NOT NULL, spot VARCHAR(30) NOT NULL)`);
+    color VARCHAR(30), building VARCHAR(50) NOT NULL, spot VARCHAR(30) NOT NULL,
+    room CHAR(4) NULL)`);
   await connection.query(`INSERT INTO items (building, spot) VALUES
     ('Jabal Amman Campus', 'Classroom'), ('Jabal Amman Campus', 'Bus'), ('Building H', 'Bus')`);
 

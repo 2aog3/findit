@@ -23,6 +23,12 @@ async function migrate(connection) {
     changed = true;
   }
 
+  // Jabal Amman rooms such as SI202 are one character longer than H202.
+  if ((await column(connection, 'room')).Type === 'char(4)') {
+    await connection.query(readSql('migrations/003_longer_room.sql'));
+    changed = true;
+  }
+
   return changed;
 }
 

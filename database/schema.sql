@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS items (
   campus      VARCHAR(30) NOT NULL,
   building    VARCHAR(50) NOT NULL,
   spot        VARCHAR(30) NOT NULL,
-  room        CHAR(4) NULL,
+  room        VARCHAR(5) NULL,
   event_date  DATE NOT NULL,
   description TEXT NOT NULL,
   photo_path  VARCHAR(255) NULL,
