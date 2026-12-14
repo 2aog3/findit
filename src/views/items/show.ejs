@@ -12,7 +12,9 @@
     <dl class="facts">
       <dt>Category</dt><dd><%= item.category %></dd>
       <dt>Color</dt><dd><%= item.color %></dd>
-      <dt>Location</dt><dd><%= item.location %></dd>
+      <dt>Building</dt><dd><%= buildingLabel(item.building) %></dd>
+      <% if (item.room) { %><dt>Room</dt><dd><%= item.room %></dd><% } %>
+      <dt>Spot</dt><dd><%= spotLabel(item.building, item.spot) %></dd>
       <dt>Date <%= item.type %></dt><dd><%= formatDate(item.event_date) %></dd>
       <dt>Reported by</dt><dd><%= item.reporter_name %></dd>
     </dl>

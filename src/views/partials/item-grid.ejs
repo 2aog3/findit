@@ -10,7 +10,8 @@
       <div class="card-body">
         <%- include('badges', { item }) %>
         <h<%= level %>><a href="/items/<%= item.id %>"><%= item.title %></a></h<%= level %>>
-        <p><%= item.category %> in <%= item.location %></p>
+        <p><%= item.category %></p>
+        <p><%= placeText(item) %></p>
         <p><%= capitalize(item.type) %> on <%= formatDate(item.event_date) %></p>
       </div>
     </li>

@@ -1,20 +1,14 @@
 // Creates the dev and test databases, their tables and the admin account.
 // Safe to run again. "npm run db:setup -- --reset" drops both databases first.
-const fs = require('fs');
-const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
 const env = require('../src/config/env');
 const STRICT_MODE = require('../src/config/sql-mode');
 const { BCRYPT_COST } = require('../src/config/security');
+const readSql = require('./read-sql');
+const migrate = require('./migrate');
 
 const TEST_DATABASE = `${env.db.database}_test`;
-
-function readSql(file) {
-  const sql = fs.readFileSync(path.join(__dirname, file), 'utf8');
-  // The server rejects a query made of comments only.
-  return sql.replace(/^\s*--.*$/gm, '').trim();
-}
 
 async function createDatabase(connection, name, reset) {
   // Database names cannot be ? placeholders, so check the name before using it.
@@ -23,6 +17,7 @@ async function createDatabase(connection, name, reset) {
   await connection.query(`CREATE DATABASE IF NOT EXISTS \`${name}\` CHARACTER SET utf8mb4`);
   await connection.query(`USE \`${name}\``);
   await connection.query(readSql('schema.sql'));
+  if (await migrate(connection)) console.log(`Database ${name}: locations upgraded.`);
   console.log(`Database ${name} is ready.`);
 }
 

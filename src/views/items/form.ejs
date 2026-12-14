@@ -23,7 +23,7 @@
   </div>
 
   <div class="field-row">
-    <% [['category', 'Category', lists.CATEGORIES], ['color', 'Color', lists.COLORS], ['location', 'Location', lists.LOCATIONS]].forEach(([name, label, options]) => { %>
+    <% [['category', 'Category', lists.CATEGORIES], ['color', 'Color', lists.COLORS]].forEach(([name, label, options]) => { %>
       <div class="field">
         <label for="<%= name %>"><%= label %></label>
         <select id="<%= name %>" name="<%= name %>" required>
@@ -37,6 +37,33 @@
     <div class="field">
       <label for="event_date">Date <%= type %></label>
       <input id="event_date" name="event_date" type="date" required min="2000-01-01" max="<%= today %>" value="<%= values.event_date %>">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="building">Building</label>
+    <select id="building" name="building" required>
+      <option value="">Choose one</option>
+      <% lists.BUILDING_NAMES.forEach((name) => { %>
+        <option value="<%= name %>" <%= values.building === name ? 'selected' : '' %>><%= buildingLabel(name) %></option>
+      <% }) %>
+    </select>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="spot">Spot</label>
+      <select id="spot" name="spot" required>
+        <option value="">Choose one</option>
+        <% lists.SPOTS.forEach((spot) => { %>
+          <option value="<%= spot %>" <%= values.spot === spot ? 'selected' : '' %>><%= spotOptionLabel(spot) %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="room">Room (optional)</label>
+      <input id="room" name="room" maxlength="4" autocomplete="off" autocapitalize="characters" value="<%= values.room %>" aria-describedby="room-hint">
+      <p class="hint" id="room-hint">Building letter and 3 digits, such as H204.</p>
     </div>
   </div>
 

@@ -4,7 +4,9 @@ const valid = {
   title: 'Black backpack',
   category: 'Bags',
   color: 'Black',
-  location: 'Library',
+  building: 'Building H',
+  spot: 'Corridor',
+  room: '',
   event_date: '2026-10-05',
   description: 'Left near the desks.',
 };
@@ -23,7 +25,13 @@ describe('validateItem', () => {
     ['title', ['a', 'b'], 'Enter a title.'],
     ['category', 'Cars', 'Choose a category.'],
     ['color', '', 'Choose a color.'],
-    ['location', 'Moon', 'Choose a location.'],
+    ['building', 'Moon', 'Choose a building.'],
+    ['spot', 'Roof', 'Choose a spot.'],
+    ['room', 'H20', 'Room must be a building letter and 3 digits, such as H204.'],
+    ['room', 'H2045', 'Room must be a building letter and 3 digits, such as H204.'],
+    ['room', 'H 204', 'Room must be a building letter and 3 digits, such as H204.'],
+    ['room', '204', 'Room must be a building letter and 3 digits, such as H204.'],
+    ['room', 'L205', 'Rooms in Building H start with H.'],
     ['event_date', '2026-02-30', 'Enter a valid date.'],
     ['event_date', '0000-01-01', 'Enter a valid date.'],
     ['event_date', '05/10/2026', 'Enter a valid date.'],
@@ -34,6 +42,19 @@ describe('validateItem', () => {
     expect(validateItem({ ...valid, [field]: value }).errors).toEqual([message]);
   });
 
+  test('uppercases the room', () => {
+    const { values, errors } = validateItem({ ...valid, room: ' h204 ' });
+
+    expect(errors).toEqual([]);
+    expect(values.room).toBe('H204');
+  });
+
+  test('refuses a room in a building without a letter', () => {
+    const { errors } = validateItem({ ...valid, building: 'Sports Hall', room: 'H204' });
+
+    expect(errors).toEqual(['Sports Hall has no numbered rooms. Leave Room empty.']);
+  });
+
   test('accepts today, and counts a line break as one character', () => {
     const description = `${'x'.repeat(1998)}\r\ny`;
 
@@ -42,6 +63,13 @@ describe('validateItem', () => {
 });
 
 describe('parseSearch', () => {
+  test('reads the location filters and ignores a badly formed room', () => {
+    expect(parseSearch({ building: 'Building H', spot: 'Lab', room: 'h204' }))
+      .toMatchObject({ building: 'Building H', spot: 'Lab', room: 'H204' });
+    expect(parseSearch({ building: 'Moon', spot: 'Roof', room: 'H2' }))
+      .toMatchObject({ building: '', spot: '', room: '' });
+  });
+
   test('defaults to open items on page 1', () => {
     expect(parseSearch({})).toMatchObject({ status: 'open', page: 1, q: '', type: '' });
   });

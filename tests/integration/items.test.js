@@ -16,7 +16,9 @@ const FIELDS = {
   title: 'Black backpack',
   category: 'Bags',
   color: 'Black',
-  location: 'Library',
+  building: 'Building H',
+  spot: 'Corridor',
+  room: '',
   event_date: '2026-10-05',
   description: 'Left near the desks.',
 };
@@ -158,6 +160,39 @@ describe('reporting an item', () => {
   });
 });
 
+describe('location', () => {
+  test('cards and the item page show building, room and spot', async () => {
+    const id = await createItem(owner, { room: 'h204' });
+
+    expect((await findItem(id)).room).toBe('H204');
+    expect((await other.get('/items')).text).toContain('Building H · Room H204 · Corridor');
+    const page = (await other.get(`/items/${id}`)).text;
+    expect(page).toContain('Basic Sciences &amp; Humanities, Auditorium, Alee Cafeteria');
+  });
+
+  test('no room is stored as NULL, and the cafeteria in H gets its name', async () => {
+    const id = await createItem(owner, { spot: 'Cafeteria' });
+
+    expect(await findItem(id)).toMatchObject({ room: null, spot: 'Cafeteria' });
+    expect((await other.get('/items')).text).toContain('Building H · Alee Cafeteria');
+  });
+
+  test('a room that does not fit the building saves nothing', async () => {
+    const res = await postItem(owner, '/items', { building: 'Building L', room: 'H204' });
+
+    expect((await owner.get(res.headers.location)).text).toContain('Rooms in Building L start with L.');
+    expect(await countItems()).toBe(0);
+  });
+
+  test('editing can clear the room', async () => {
+    const id = await createItem(owner, { room: 'H204' });
+
+    await postItem(owner, `/items/${id}`, { room: '' });
+
+    expect((await findItem(id)).room).toBeNull();
+  });
+});
+
 describe('who can see what', () => {
   test.each(['/items', '/items/new', '/items/mine', '/items/1', '/items/1/edit'])(
     '%s needs a login',
@@ -294,9 +329,9 @@ describe('search', () => {
   beforeEach(async () => {
     await createItem(owner, {
       type: 'lost', title: 'Silver keys', category: 'Keys', color: 'Gray',
-      location: 'Parking', event_date: '2026-09-01', description: 'Three keys on a ring',
+      building: 'North Student Parking', spot: 'Parking', event_date: '2026-09-01', description: 'Three keys on a ring',
     });
-    await createItem(owner, { title: 'Black backpack', description: '100% cotton_bag' });
+    await createItem(owner, { title: 'Black backpack', description: '100% cotton_bag', room: 'h204' });
   });
 
   const titles = async (query) => {
@@ -310,7 +345,10 @@ describe('search', () => {
     [{ type: 'found' }, ['Black backpack']],
     [{ category: 'Keys' }, ['Silver keys']],
     [{ color: 'Black' }, ['Black backpack']],
-    [{ location: 'Parking' }, ['Silver keys']],
+    [{ building: 'North Student Parking' }, ['Silver keys']],
+    [{ spot: 'Corridor' }, ['Black backpack']],
+    [{ room: 'h204' }, ['Black backpack']],
+    [{ room: 'H205' }, []],
     [{ from: '2026-10-01' }, ['Black backpack']],
     [{ to: '2026-09-01' }, ['Silver keys']],
     [{ status: 'claimed' }, []],

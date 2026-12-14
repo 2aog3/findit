@@ -11,7 +11,8 @@
       ['type', 'Type', lists.TYPES, 'Any type'],
       ['category', 'Category', lists.CATEGORIES, 'Any category'],
       ['color', 'Color', lists.COLORS, 'Any color'],
-      ['location', 'Location', lists.LOCATIONS, 'Any location'],
+      ['building', 'Building', lists.BUILDING_NAMES, 'Any building'],
+      ['spot', 'Spot', lists.SPOTS, 'Any spot'],
     ]; %>
     <% selects.forEach(([name, label, options, any]) => { %>
       <div class="field">
@@ -19,11 +20,15 @@
         <select id="<%= name %>" name="<%= name %>">
           <option value=""><%= any %></option>
           <% options.forEach((option) => { %>
-            <option value="<%= option %>" <%= filters[name] === option ? 'selected' : '' %>><%= name === 'type' ? capitalize(option) : option %></option>
+            <option value="<%= option %>" <%= filters[name] === option ? 'selected' : '' %>><%= name === 'type' ? capitalize(option) : name === 'building' ? buildingLabel(option) : name === 'spot' ? spotOptionLabel(option) : option %></option>
           <% }) %>
         </select>
       </div>
     <% }) %>
+    <div class="field">
+      <label for="room">Room</label>
+      <input id="room" name="room" maxlength="4" placeholder="H204" autocomplete="off" value="<%= filters.room %>">
+    </div>
     <div class="field">
       <label for="status">Status</label>
       <select id="status" name="status">

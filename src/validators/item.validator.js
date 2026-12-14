@@ -1,8 +1,13 @@
-const { TYPES, STATUSES, CATEGORIES, COLORS, LOCATIONS } = require('../config/lists');
+const {
+  TYPES, STATUSES, CATEGORIES, COLORS, BUILDING_NAMES, SPOTS,
+} = require('../config/lists');
+const { findBuilding } = require('../config/locations');
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
 const EARLIEST_DATE = '2000-01-01';
+// A building letter and 3 digits, such as H204.
+const ROOM_PATTERN = /^[A-Z]\d{3}$/;
 
 // A field can arrive missing, or as an array if it is sent twice.
 function text(value) {
@@ -27,13 +32,27 @@ function isRealDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
+// The room is optional. Returns what is wrong with it, or null.
+function roomError(room, buildingName) {
+  if (!room) return null;
+  if (!ROOM_PATTERN.test(room)) return 'Room must be a building letter and 3 digits, such as H204.';
+  const building = findBuilding(buildingName);
+  // Without a valid building there is nothing to compare with.
+  if (!building) return null;
+  if (!building.letter) return `${building.name} has no numbered rooms. Leave Room empty.`;
+  if (room[0] !== building.letter) return `Rooms in ${building.name} start with ${building.letter}.`;
+  return null;
+}
+
 // The item type is not checked here: it is chosen once, when the item is created.
 function validateItem(body = {}) {
   const values = {
     title: text(body.title),
     category: text(body.category),
     color: text(body.color),
-    location: text(body.location),
+    building: text(body.building),
+    spot: text(body.spot),
+    room: text(body.room).toUpperCase(),
     event_date: text(body.event_date),
     // Browsers send line breaks as two characters; count them as one.
     description: text(body.description).replace(/\r\n/g, '\n'),
@@ -45,7 +64,10 @@ function validateItem(body = {}) {
 
   if (!CATEGORIES.includes(values.category)) errors.push('Choose a category.');
   if (!COLORS.includes(values.color)) errors.push('Choose a color.');
-  if (!LOCATIONS.includes(values.location)) errors.push('Choose a location.');
+  if (!BUILDING_NAMES.includes(values.building)) errors.push('Choose a building.');
+  if (!SPOTS.includes(values.spot)) errors.push('Choose a spot.');
+  const badRoom = roomError(values.room, values.building);
+  if (badRoom) errors.push(badRoom);
 
   if (!isRealDate(values.event_date) || values.event_date < EARLIEST_DATE) {
     errors.push('Enter a valid date.');
@@ -71,7 +93,9 @@ function parseSearch(query = {}) {
     type: oneOf(TYPES, text(query.type)),
     category: oneOf(CATEGORIES, text(query.category)),
     color: oneOf(COLORS, text(query.color)),
-    location: oneOf(LOCATIONS, text(query.location)),
+    building: oneOf(BUILDING_NAMES, text(query.building)),
+    spot: oneOf(SPOTS, text(query.spot)),
+    room: ROOM_PATTERN.test(text(query.room).toUpperCase()) ? text(query.room).toUpperCase() : '',
     from: date(query.from),
     to: date(query.to),
     // Open items unless another status, or "any", is asked for.
