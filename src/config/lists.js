@@ -44,13 +44,13 @@ module.exports = {
   ],
   COLORS: [
     'Black', 'White', 'Gray', 'Blue', 'Red', 'Green', 'Yellow', 'Brown',
-    'Multicolor', 'Other',
+    'Gold', 'Silver', 'Pink', 'Multicolor', 'Other',
   ],
   CAFETERIA_NAME,
   BUILDINGS,
   BUILDING_NAMES: BUILDINGS.map((building) => building.name),
   SPOTS: [
     'Classroom', 'Lab', 'Corridor', 'Cafeteria', 'Restroom', 'Auditorium',
-    'Library hall', 'Office', 'Outdoor / yard', 'Parking', 'Bus', 'Other',
+    'Library hall', 'Office', 'Prayer room', 'Outdoor / yard', 'Parking', 'Bus', 'Other',
   ],
 };

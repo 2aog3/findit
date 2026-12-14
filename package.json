@@ -9,7 +9,11 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "jest --runInBand",
-    "db:setup": "node database/setup.js"
+    "db:setup": "node database/setup.js",
+    "db:demo": "node database/demo.js"
+  },
+  "nodemonConfig": {
+    "ignore": ["seed-data/**"]
   },
   "jest": {
     "testEnvironment": "node"

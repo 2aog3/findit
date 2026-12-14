@@ -1,12 +1,17 @@
-// The location migration and the seed data. Neither test leaves anything behind
-// in the test database.
+// The location migration and the demo data. Neither leaves anything behind in
+// the test database. The real demo photos are not in git, so stand-ins are used.
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
 const env = require('../../src/config/env');
 const STRICT_MODE = require('../../src/config/sql-mode');
 const { BUILDING_NAMES, SPOTS, CATEGORIES, COLORS } = require('../../src/config/lists');
 const migrate = require('../../database/migrate');
-const readSql = require('../../database/read-sql');
+const { loadDemo, DEMO_USERS } = require('../../database/demo');
+const demoItems = require('../../database/demo-data');
+const { UPLOAD_DIR } = require('../../src/config/multer');
 const { validateItem } = require('../../src/validators/item.validator');
 
 let connection;
@@ -52,24 +57,76 @@ test('moves every old location to a building and spot, once', async () => {
   await connection.query('DROP TEMPORARY TABLE items');
 });
 
-test('seed data passes the form rules, is not added twice and has no usable password', async () => {
-  // Rolled back at the end, so the test database keeps no demo rows.
-  await connection.beginTransaction();
-  try {
-    await connection.query(readSql('seed.sql'));
-    await connection.query(readSql('seed.sql'));
+describe('demo data', () => {
+  const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(32)]);
+  let photoDir;
 
-    const [users] = await connection.query("SELECT * FROM users WHERE email = 'demo@findit.local'");
-    expect(users).toHaveLength(1);
-    const [items] = await connection.query('SELECT * FROM items WHERE user_id = ?', [users[0].id]);
-    expect(items).toHaveLength(8);
-    for (const item of items) {
+  const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
+  const cleanUp = async () => {
+    await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
+    await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
+  };
+  const demoRows = async () => {
+    const [rows] = await connection.query(
+      `SELECT items.*, users.email, users.password_hash FROM items
+       JOIN users ON users.id = items.user_id WHERE users.email LIKE 'demo%@findit.local'`,
+    );
+    return rows;
+  };
+
+  beforeAll(async () => {
+    photoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'findit-demo-'));
+    await Promise.all(demoItems.map((item) => fs.writeFile(path.join(photoDir, item.photo), PNG)));
+  });
+  beforeEach(cleanUp);
+  afterAll(async () => {
+    await cleanUp();
+    await fs.rm(photoDir, { recursive: true, force: true });
+  });
+
+  test('every item passes the form rules and uses listed values', () => {
+    for (const item of demoItems) {
       expect(validateItem({ ...item, room: item.room || '' }).errors).toEqual([]);
       expect(CATEGORIES).toContain(item.category);
       expect(COLORS).toContain(item.color);
     }
-    expect(await bcrypt.compare('!', users[0].password_hash)).toBe(false);
-  } finally {
-    await connection.rollback();
-  }
+    expect(new Set(demoItems.map((item) => item.title)).size).toBe(demoItems.length);
+  });
+
+  test('loads each item once, shared among users who cannot log in', async () => {
+    expect(await loadDemo(connection, { photoDir })).toBe(demoItems.length);
+    expect(await loadDemo(connection, { photoDir })).toBe(0);
+
+    const rows = await demoRows();
+    expect(rows).toHaveLength(demoItems.length);
+    expect(new Set(rows.map((row) => row.email)).size).toBe(DEMO_USERS.length);
+    const files = await uploads();
+    expect(files.sort()).toEqual(rows.map((row) => row.photo_path).sort());
+    expect(files.every((file) => /^[0-9a-f]{32}\.png$/.test(file))).toBe(true);
+    expect(await bcrypt.compare('!', rows[0].password_hash)).toBe(false);
+  });
+
+  test('removes the old sample student and its items', async () => {
+    const [{ insertId }] = await connection.query(
+      "INSERT INTO users (name, email, password_hash) VALUES ('Demo Student', 'demo@findit.local', '!')",
+    );
+    await connection.query(
+      `INSERT INTO items (user_id, type, title, category, color, building, spot, event_date, description)
+       VALUES (?, 'lost', 'Old sample', 'Other', 'Other', 'Other', 'Other', '2026-01-01', 'x')`,
+      [insertId],
+    );
+
+    await loadDemo(connection, { photoDir });
+
+    expect((await demoRows()).map((row) => row.title)).not.toContain('Old sample');
+  });
+
+  test('a missing photo changes nothing', async () => {
+    const items = [...demoItems, { ...demoItems[0], title: 'No file', photo: 'missing.jpg' }];
+
+    await expect(loadDemo(connection, { photoDir, items })).rejects.toThrow('missing.jpg is missing');
+
+    expect(await demoRows()).toEqual([]);
+    expect(await uploads()).toEqual([]);
+  });
 });

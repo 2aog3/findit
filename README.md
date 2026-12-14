@@ -23,6 +23,8 @@ The interface uses Atkinson Hyperlegible Next, included under the SIL Open Font 
 
 `npm run db:setup -- --reset` deletes both databases and creates them again.
 
+`npm run db:demo` loads demo items into the dev database. Their photos are private and not part of this repository, so the command only works where `seed-data/whatsapp/` exists.
+
 ## Tests
 
 Run `npm test` (after `npm run db:setup`).
