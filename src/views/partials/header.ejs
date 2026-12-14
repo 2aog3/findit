@@ -4,24 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> · FindIt</title>
+  <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <% const current = (path) => (locals.currentPath === path ? 'aria-current=page' : ''); %>
   <header class="site-header">
-    <a class="brand" href="/">FindIt</a>
-    <span>Campus Lost &amp; Found</span>
-    <nav class="site-nav">
+    <div class="wrap navbar">
+      <a class="brand" href="/">FindIt</a>
       <% if (locals.currentUser) { %>
-        <span><%= currentUser.name %></span>
-        <form method="post" action="/logout">
-          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-          <button type="submit" class="link-button">Log out</button>
-        </form>
+        <nav aria-label="Main" class="nav-links">
+          <a href="/items" <%= current('/items') %>>Browse</a>
+          <a href="/items/mine" <%= current('/items/mine') %>>My items</a>
+          <a href="/items/new?type=lost">Report lost</a>
+          <a href="/items/new?type=found">Report found</a>
+        </nav>
+        <div class="nav-account">
+          <span class="nav-user"><%= currentUser.name %></span>
+          <form method="post" action="/logout">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <button type="submit">Log out</button>
+          </form>
+        </div>
       <% } else { %>
-        <a href="/login">Log in</a>
-        <a href="/register">Register</a>
+        <nav aria-label="Account" class="nav-account">
+          <a href="/login" <%= current('/login') %>>Log in</a>
+          <a href="/register" <%= current('/register') %>>Register</a>
+        </nav>
       <% } %>
-    </nav>
+    </div>
   </header>
-  <main class="container">
+  <main class="wrap" id="content">
     <%- include('flash') %>

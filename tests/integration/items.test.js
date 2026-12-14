@@ -1,0 +1,366 @@
+const fs = require('fs/promises');
+const bcrypt = require('bcrypt');
+const request = require('supertest');
+const app = require('../../src/app');
+const pool = require('../../src/config/db');
+const { sessionStore } = require('../../src/config/session');
+const { loginAttempts } = require('../../src/config/rate-limit');
+const { UPLOAD_DIR } = require('../../src/config/multer');
+
+const PASSWORD = 'password123';
+const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(32)]);
+const JPEG = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.alloc(32)]);
+
+const FIELDS = {
+  type: 'found',
+  title: 'Black backpack',
+  category: 'Bags',
+  color: 'Black',
+  location: 'Library',
+  event_date: '2026-10-05',
+  description: 'Left near the desks.',
+};
+
+let owner;
+let other;
+let admin;
+
+const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
+const tokenIn = (res) => res.text.match(/name="_csrf" value="([0-9a-f]+)"/)[1];
+
+async function signIn(name, role = 'student') {
+  const email = `${name}@items.test`;
+  await pool.execute(
+    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+    [name, email, await bcrypt.hash(PASSWORD, 4), role],
+  );
+  const agent = request.agent(app);
+  const _csrf = tokenIn(await agent.get('/login'));
+  await agent.post('/login').type('form').send({ _csrf, email, password: PASSWORD });
+  // Logging in starts a new session, so the token is read again.
+  agent.token = tokenIn(await agent.get('/items/new'));
+  return agent;
+}
+
+// Posts the item form. files is a list of [buffer, file name].
+function postItem(agent, url = '/items', fields = {}, files = []) {
+  const req = agent.post(url);
+  const data = { _csrf: agent.token, ...FIELDS, ...fields };
+  Object.entries(data).forEach(([name, value]) => req.field(name, value));
+  files.forEach(([buffer, filename]) => req.attach('photo', buffer, filename));
+  return req;
+}
+
+async function createItem(agent, fields, files) {
+  const res = await postItem(agent, '/items', fields, files);
+  const match = res.headers.location.match(/^\/items\/(\d+)$/);
+  return Number(match[1]);
+}
+
+async function findItem(id) {
+  const [rows] = await pool.execute('SELECT * FROM items WHERE id = ?', [id]);
+  return rows[0];
+}
+
+async function countItems() {
+  const [rows] = await pool.query('SELECT COUNT(*) AS total FROM items');
+  return rows[0].total;
+}
+
+const setColumn = (id, sql) => pool.execute(`UPDATE items SET ${sql} WHERE id = ?`, [id]);
+
+async function cleanUp() {
+  // Deleting the users deletes their items too.
+  await pool.execute("DELETE FROM users WHERE email LIKE '%@items.test'");
+  await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
+}
+
+beforeAll(async () => {
+  await cleanUp();
+  await loginAttempts.resetAll();
+  owner = await signIn('owner');
+  other = await signIn('other');
+  admin = await signIn('boss', 'admin');
+});
+
+beforeEach(async () => {
+  await pool.execute('DELETE FROM items');
+  await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
+});
+
+afterAll(async () => {
+  await cleanUp();
+  await pool.execute('DELETE FROM sessions');
+  await sessionStore.close();
+  await pool.end();
+});
+
+describe('reporting an item', () => {
+  test('saves the item with a photo under a server-chosen name', async () => {
+    const id = await createItem(owner, {}, [[PNG, '../../evil.php']]);
+
+    const item = await findItem(id);
+    expect(item.photo_path).toMatch(/^[0-9a-f]{32}\.png$/);
+    expect(await uploads()).toEqual([item.photo_path]);
+    expect((await owner.get(`/items/${id}`)).text).toContain('Your found item was reported.');
+  });
+
+  test('a photo request does not use up the waiting message', async () => {
+    const res = await postItem(owner, '/items', {}, [[PNG, 'a.png']]);
+    const url = res.headers.location;
+
+    await owner.get(`${url}/photo`);
+
+    expect((await owner.get(url)).text).toContain('Your found item was reported.');
+  });
+
+  test('ignores status, hidden and owner sent by the client', async () => {
+    const id = await createItem(owner, { status: 'returned', is_hidden: '1', user_id: '1' });
+
+    const item = await findItem(id);
+    expect(item.status).toBe('open');
+    expect(item.is_hidden).toBe(0);
+    expect((await owner.get('/items/mine')).text).toContain(`/items/${id}`);
+  });
+
+  test.each([
+    ['a file over 2 MB', [[Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), 'big.png']], '2 MB or smaller'],
+    ['a text file renamed to .jpg', [[Buffer.from('not an image'), 'fake.jpg']], 'JPEG, PNG or WebP'],
+    ['two files', [[PNG, 'a.png'], [PNG, 'b.png']], 'Attach one photo'],
+  ])('refuses %s, stores nothing and keeps the typed values', async (_, files, message) => {
+    const res = await postItem(owner, '/items', {}, files);
+
+    expect(res.headers.location).toBe('/items/new?type=found');
+    const page = (await owner.get(res.headers.location)).text;
+    expect(page).toContain(message);
+    expect(page).toContain('value="Black backpack"');
+    expect(await countItems()).toBe(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  test('invalid fields store no photo', async () => {
+    await postItem(owner, '/items', { title: '' }, [[PNG, 'a.png']]);
+
+    expect(await countItems()).toBe(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  test('refuses an unknown type', async () => {
+    expect((await postItem(owner, '/items', { type: 'stolen' })).status).toBe(400);
+  });
+
+  test('refuses a missing or wrong CSRF token', async () => {
+    const res = await postItem(owner, '/items', { _csrf: 'a'.repeat(64) }, [[PNG, 'a.png']]);
+
+    expect(res.status).toBe(403);
+    expect(await countItems()).toBe(0);
+    expect(await uploads()).toEqual([]);
+  });
+});
+
+describe('who can see what', () => {
+  test.each(['/items', '/items/new', '/items/mine', '/items/1', '/items/1/edit'])(
+    '%s needs a login',
+    async (url) => {
+      expect((await request(app).get(url)).headers.location).toBe('/login');
+    },
+  );
+
+  test('a photo is not sent to a logged-out visitor', async () => {
+    const id = await createItem(owner, {}, [[PNG, 'a.png']]);
+
+    expect((await request(app).get(`/items/${id}/photo`)).status).toBe(404);
+    const res = await other.get(`/items/${id}/photo`);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+  });
+
+  test('the detail page shows the name, not the email', async () => {
+    const id = await createItem(owner);
+
+    const res = await other.get(`/items/${id}`);
+
+    expect(res.text).toContain('owner');
+    expect(res.text).not.toContain('owner@items.test');
+    expect(res.text).not.toContain('Edit item');
+  });
+
+  test('a hidden item is a 404 for others, but not for its owner or an admin', async () => {
+    const id = await createItem(owner, {}, [[PNG, 'a.png']]);
+    await setColumn(id, 'is_hidden = TRUE');
+
+    for (const url of [`/items/${id}`, `/items/${id}/photo`, `/items/${id}/edit`]) {
+      expect((await other.get(url)).status).toBe(404);
+    }
+    expect((await other.get('/items?status=any')).text).not.toContain(`/items/${id}"`);
+    expect((await owner.get(`/items/${id}`)).text).toContain('Hidden by admin');
+    expect((await admin.get(`/items/${id}`)).status).toBe(200);
+    expect((await admin.get(`/items/${id}/photo`)).status).toBe(200);
+  });
+
+  test.each(['999999999', 'abc', '1.5', '-1'])('item %s is a 404', async (id) => {
+    expect((await owner.get(`/items/${id}`)).status).toBe(404);
+  });
+
+  test('escapes HTML in the title and description', async () => {
+    const id = await createItem(owner, { title: '<script>t</script>', description: '<img onerror=x>' });
+
+    for (const url of [`/items/${id}`, '/items', '/']) {
+      const { text } = await owner.get(url);
+      expect(text).not.toContain('<script>t');
+      expect(text).not.toContain('<img onerror');
+    }
+  });
+});
+
+describe('editing and deleting', () => {
+  test('the owner can edit, but not change the type', async () => {
+    const id = await createItem(owner);
+
+    const res = await postItem(owner, `/items/${id}`, { title: 'Blue bag', type: 'lost' });
+
+    expect(res.headers.location).toBe(`/items/${id}`);
+    expect(await findItem(id)).toMatchObject({ title: 'Blue bag', type: 'found' });
+  });
+
+  test('a new photo replaces the old file, and it can be removed', async () => {
+    const id = await createItem(owner, {}, [[PNG, 'a.png']]);
+
+    await postItem(owner, `/items/${id}`, {}, [[JPEG, 'b.jpg']]);
+    const replaced = (await findItem(id)).photo_path;
+    expect(await uploads()).toEqual([replaced]);
+    expect(replaced).toMatch(/\.jpg$/);
+
+    await postItem(owner, `/items/${id}`, { remove_photo: '1' });
+    expect((await findItem(id)).photo_path).toBeNull();
+    expect(await uploads()).toEqual([]);
+  });
+
+  test('a rejected edit keeps the old photo', async () => {
+    const id = await createItem(owner, {}, [[PNG, 'a.png']]);
+    const before = (await findItem(id)).photo_path;
+
+    await postItem(owner, `/items/${id}`, { title: '' }, [[JPEG, 'b.jpg']]);
+
+    expect((await findItem(id)).photo_path).toBe(before);
+    expect(await uploads()).toEqual([before]);
+  });
+
+  test('deleting removes the item and its photo', async () => {
+    const id = await createItem(owner, {}, [[PNG, 'a.png']]);
+
+    const res = await owner.post(`/items/${id}/delete`).type('form').send({ _csrf: owner.token });
+
+    expect(res.headers.location).toBe('/items/mine');
+    expect(await findItem(id)).toBeUndefined();
+    expect(await uploads()).toEqual([]);
+  });
+
+  test.each([['another student', () => other], ['an admin', () => admin]])(
+    '%s cannot edit or delete it',
+    async (_, who) => {
+      const id = await createItem(owner);
+      const agent = who();
+
+      expect((await agent.get(`/items/${id}/edit`)).status).toBe(403);
+      expect((await postItem(agent, `/items/${id}`, { title: 'Taken' })).status).toBe(403);
+      const res = await agent.post(`/items/${id}/delete`).type('form').send({ _csrf: agent.token });
+      expect(res.status).toBe(403);
+      expect((await findItem(id)).title).toBe('Black backpack');
+    },
+  );
+
+  test.each(['claimed', 'returned'])('a %s item cannot be edited or deleted', async (status) => {
+    const id = await createItem(owner);
+    await setColumn(id, `status = '${status}'`);
+
+    const edit = await postItem(owner, `/items/${id}`, { title: 'Changed' });
+    const remove = await owner.post(`/items/${id}/delete`).type('form').send({ _csrf: owner.token });
+
+    expect(edit.headers.location).toBe(`/items/${id}`);
+    expect(remove.headers.location).toBe(`/items/${id}`);
+    expect((await findItem(id)).title).toBe('Black backpack');
+  });
+
+  test('deleting needs the CSRF token', async () => {
+    const id = await createItem(owner);
+
+    expect((await owner.post(`/items/${id}/delete`)).status).toBe(403);
+    expect(await findItem(id)).toBeDefined();
+  });
+});
+
+describe('search', () => {
+  beforeEach(async () => {
+    await createItem(owner, {
+      type: 'lost', title: 'Silver keys', category: 'Keys', color: 'Gray',
+      location: 'Parking', event_date: '2026-09-01', description: 'Three keys on a ring',
+    });
+    await createItem(owner, { title: 'Black backpack', description: '100% cotton_bag' });
+  });
+
+  const titles = async (query) => {
+    const { text } = await other.get(`/items?${new URLSearchParams(query)}`);
+    return ['Silver keys', 'Black backpack'].filter((title) => text.includes(`>${title}</a>`));
+  };
+
+  test.each([
+    [{ q: 'silver' }, ['Silver keys']],
+    [{ q: 'ring' }, ['Silver keys']],
+    [{ type: 'found' }, ['Black backpack']],
+    [{ category: 'Keys' }, ['Silver keys']],
+    [{ color: 'Black' }, ['Black backpack']],
+    [{ location: 'Parking' }, ['Silver keys']],
+    [{ from: '2026-10-01' }, ['Black backpack']],
+    [{ to: '2026-09-01' }, ['Silver keys']],
+    [{ status: 'claimed' }, []],
+    [{ q: '%' }, ['Black backpack']],
+    [{ q: '_' }, ['Black backpack']],
+    [{ q: "' OR '1'='1" }, []],
+    [{ type: 'lost', color: 'Black' }, []],
+    [{ category: "Keys' --" }, ['Silver keys', 'Black backpack']],
+  ])('%j finds %j', async (query, expected) => {
+    expect(await titles(query)).toEqual(expected);
+  });
+
+  test('shows open items unless another status is chosen', async () => {
+    await pool.execute("UPDATE items SET status = 'returned' WHERE title = 'Silver keys'");
+
+    expect(await titles({})).toEqual(['Black backpack']);
+    expect(await titles({ status: 'any' })).toEqual(['Silver keys', 'Black backpack']);
+  });
+
+  test('pages hold 12 items and keep the filters', async () => {
+    for (let i = 0; i < 12; i += 1) await createItem(owner, { title: `Bottle ${i}` });
+
+    const first = (await other.get('/items?type=found')).text;
+    const second = (await other.get('/items?type=found&page=2')).text;
+
+    expect(first.match(/class="card"/g)).toHaveLength(12);
+    expect(first).toContain('Page 1 of 2');
+    expect(first).toMatch(/type=found[^"]*page=2/);
+    expect(second.match(/class="card"/g)).toHaveLength(1);
+    expect((await other.get('/items?page=999999')).text).toContain('There is no page');
+  });
+});
+
+describe('home page', () => {
+  test('lists recent open items and both report actions when logged in', async () => {
+    await createItem(owner);
+
+    const { text } = await other.get('/');
+
+    expect(text).toContain('Black backpack');
+    expect(text).toContain('Report Lost');
+    expect(text).toContain('Report Found');
+  });
+
+  test('shows visitors the landing section and no items', async () => {
+    await createItem(owner);
+
+    const { text } = await request(app).get('/');
+
+    expect(text).toContain('href="/register"');
+    expect(text).not.toContain('Black backpack');
+  });
+});

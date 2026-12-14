@@ -2,11 +2,13 @@
 
 A web app where students report lost and found items, get suggested matches and claim what is theirs. CS342 Software Engineering course project.
 
-**Status:** Phase 2 of 6. Students can register, log in and log out. Item reports come next.
+**Status:** Phase 3 of 6. Students can register, report lost and found items with a photo, edit or delete their own, and search all reports. Matches and claims come next.
 
 ## Stack
 
-Node.js, Express 5, MySQL/MariaDB (XAMPP), EJS, bcrypt, express-session (stored in MySQL), Jest and Supertest.
+Node.js, Express 5, MySQL/MariaDB (XAMPP), EJS, bcrypt, express-session (stored in MySQL), multer, Jest and Supertest.
+
+The interface uses Atkinson Hyperlegible Next, included under the SIL Open Font License (`src/public/fonts/LICENSE.txt`).
 
 ## Setup
 

@@ -1,0 +1,63 @@
+<%- include('../partials/header') %>
+<h1><%= title %></h1>
+<% if (!item) { %>
+  <% const other = type === 'lost' ? 'found' : 'lost'; %>
+  <p><%= capitalize(other) %> something instead? <a href="/items/new?type=<%= other %>">Report a <%= other %> item</a></p>
+<% } %>
+
+<form class="panel form" method="post" enctype="multipart/form-data"
+  action="<%= item ? `/items/${item.id}` : '/items' %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <% if (!item) { %><input type="hidden" name="type" value="<%= type %>"><% } %>
+
+  <% if (type === 'found') { %>
+    <div class="notice">
+      <p>Leave out one detail that only the owner would know, such as a mark or what is inside. You can ask for it when someone claims the item. Keep it out of the photo too.</p>
+    </div>
+  <% } %>
+
+  <div class="field">
+    <label for="title">Title</label>
+    <input id="title" name="title" maxlength="120" required value="<%= values.title %>">
+    <p class="hint">A short name, such as "Black backpack".</p>
+  </div>
+
+  <div class="field-row">
+    <% [['category', 'Category', lists.CATEGORIES], ['color', 'Color', lists.COLORS], ['location', 'Location', lists.LOCATIONS]].forEach(([name, label, options]) => { %>
+      <div class="field">
+        <label for="<%= name %>"><%= label %></label>
+        <select id="<%= name %>" name="<%= name %>" required>
+          <option value="">Choose one</option>
+          <% options.forEach((option) => { %>
+            <option value="<%= option %>" <%= values[name] === option ? 'selected' : '' %>><%= option %></option>
+          <% }) %>
+        </select>
+      </div>
+    <% }) %>
+    <div class="field">
+      <label for="event_date">Date <%= type %></label>
+      <input id="event_date" name="event_date" type="date" required min="2000-01-01" max="<%= today %>" value="<%= values.event_date %>">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="description">Description</label>
+    <textarea id="description" name="description" maxlength="2000" required><%= values.description %></textarea>
+  </div>
+
+  <!-- Keep the file last: if it is too large, the fields before it have already been read. -->
+  <div class="field">
+    <label for="photo"><%= item && item.photo_path ? 'Replace photo' : 'Photo (optional)' %></label>
+    <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+    <p class="hint" id="photo-hint">JPEG, PNG or WebP, up to 2 MB.</p>
+    <% if (item && item.photo_path) { %>
+      <label class="check"><input type="checkbox" name="remove_photo" value="1"> Remove the current photo</label>
+    <% } %>
+  </div>
+
+  <div class="actions">
+    <button class="button" type="submit"><%= item ? 'Save changes' : `Report ${type} item` %></button>
+    <a href="<%= item ? `/items/${item.id}` : '/' %>">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/footer') %>

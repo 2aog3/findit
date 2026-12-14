@@ -1,0 +1,83 @@
+const { TYPES, STATUSES, CATEGORIES, COLORS, LOCATIONS } = require('../config/lists');
+
+const TITLE_MAX = 120;
+const DESCRIPTION_MAX = 2000;
+const EARLIEST_DATE = '2000-01-01';
+
+// A field can arrive missing, or as an array if it is sent twice.
+function text(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function oneOf(list, value) {
+  return list.includes(value) ? value : '';
+}
+
+// Today in the server's time zone, as YYYY-MM-DD.
+function today() {
+  const now = new Date();
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+// Rejects impossible dates such as 2026-02-30, which Date would roll into March.
+function isRealDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+// The item type is not checked here: it is chosen once, when the item is created.
+function validateItem(body = {}) {
+  const values = {
+    title: text(body.title),
+    category: text(body.category),
+    color: text(body.color),
+    location: text(body.location),
+    event_date: text(body.event_date),
+    // Browsers send line breaks as two characters; count them as one.
+    description: text(body.description).replace(/\r\n/g, '\n'),
+  };
+  const errors = [];
+
+  if (!values.title) errors.push('Enter a title.');
+  else if (values.title.length > TITLE_MAX) errors.push(`Title must be ${TITLE_MAX} characters or fewer.`);
+
+  if (!CATEGORIES.includes(values.category)) errors.push('Choose a category.');
+  if (!COLORS.includes(values.color)) errors.push('Choose a color.');
+  if (!LOCATIONS.includes(values.location)) errors.push('Choose a location.');
+
+  if (!isRealDate(values.event_date) || values.event_date < EARLIEST_DATE) {
+    errors.push('Enter a valid date.');
+  } else if (values.event_date > today()) {
+    errors.push('The date cannot be in the future.');
+  }
+
+  if (!values.description) errors.push('Enter a description.');
+  else if (values.description.length > DESCRIPTION_MAX) {
+    errors.push(`Description must be ${DESCRIPTION_MAX} characters or fewer.`);
+  }
+
+  return { values, errors };
+}
+
+// Search filters come from the address bar. Anything unrecognized is ignored.
+function parseSearch(query = {}) {
+  const date = (value) => (isRealDate(text(value)) ? text(value) : '');
+  const page = text(query.page);
+
+  return {
+    q: text(query.q).slice(0, 100),
+    type: oneOf(TYPES, text(query.type)),
+    category: oneOf(CATEGORIES, text(query.category)),
+    color: oneOf(COLORS, text(query.color)),
+    location: oneOf(LOCATIONS, text(query.location)),
+    from: date(query.from),
+    to: date(query.to),
+    // Open items unless another status, or "any", is asked for.
+    status: oneOf([...STATUSES, 'any'], text(query.status)) || 'open',
+    page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
+  };
+}
+
+module.exports = { validateItem, parseSearch, today, TITLE_MAX, DESCRIPTION_MAX };

@@ -1,16 +1,24 @@
 <%- include('../partials/header') %>
 <h1>Create an account</h1>
-<form class="form" method="post" action="/register">
+<form class="panel form form-narrow" method="post" action="/register">
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-  <label for="name">Name</label>
-  <input id="name" name="name" maxlength="100" autocomplete="name" required value="<%= locals.flash?.old?.name %>">
-  <label for="email">Email</label>
-  <input id="email" name="email" type="email" maxlength="150" autocomplete="email" required value="<%= locals.flash?.old?.email %>">
-  <label for="password">Password (at least 8 characters)</label>
-  <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
-  <label for="confirm_password">Repeat password</label>
-  <input id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" required>
-  <button type="submit">Register</button>
+  <div class="field">
+    <label for="name">Name</label>
+    <input id="name" name="name" maxlength="100" autocomplete="name" required value="<%= locals.flash?.old?.name %>">
+  </div>
+  <div class="field">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" maxlength="150" autocomplete="email" required value="<%= locals.flash?.old?.email %>">
+  </div>
+  <div class="field">
+    <label for="password">Password (at least 8 characters)</label>
+    <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+  </div>
+  <div class="field">
+    <label for="confirm_password">Repeat password</label>
+    <input id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" required>
+  </div>
+  <button class="button" type="submit">Register</button>
 </form>
 <p>Already registered? <a href="/login">Log in</a></p>
 <%- include('../partials/footer') %>

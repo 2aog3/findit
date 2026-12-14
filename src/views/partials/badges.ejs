@@ -1,0 +1,7 @@
+<span class="badges">
+  <span class="tag tag-<%= item.type %>"><%= capitalize(item.type) %></span>
+  <span class="status status-<%= item.status %>"><%= capitalize(item.status) %></span>
+  <% if (item.is_hidden) { %>
+    <span class="status status-hidden">Hidden by admin</span>
+  <% } %>
+</span>

@@ -1,0 +1,77 @@
+<%- include('../partials/header') %>
+<h1>Browse items</h1>
+
+<form class="panel filters" method="get" action="/items" role="search">
+  <div class="field-row">
+    <div class="field field-wide">
+      <label for="q">Keyword</label>
+      <input id="q" name="q" type="search" maxlength="100" value="<%= filters.q %>">
+    </div>
+    <% const selects = [
+      ['type', 'Type', lists.TYPES, 'Any type'],
+      ['category', 'Category', lists.CATEGORIES, 'Any category'],
+      ['color', 'Color', lists.COLORS, 'Any color'],
+      ['location', 'Location', lists.LOCATIONS, 'Any location'],
+    ]; %>
+    <% selects.forEach(([name, label, options, any]) => { %>
+      <div class="field">
+        <label for="<%= name %>"><%= label %></label>
+        <select id="<%= name %>" name="<%= name %>">
+          <option value=""><%= any %></option>
+          <% options.forEach((option) => { %>
+            <option value="<%= option %>" <%= filters[name] === option ? 'selected' : '' %>><%= name === 'type' ? capitalize(option) : option %></option>
+          <% }) %>
+        </select>
+      </div>
+    <% }) %>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <% [...lists.STATUSES, 'any'].forEach((option) => { %>
+          <option value="<%= option %>" <%= filters.status === option ? 'selected' : '' %>><%= capitalize(option) %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="from">Date from</label>
+      <input id="from" name="from" type="date" value="<%= filters.from %>">
+    </div>
+    <div class="field field-wide">
+      <label for="to">Date to</label>
+      <input id="to" name="to" type="date" value="<%= filters.to %>">
+    </div>
+  </div>
+  <div class="actions">
+    <button class="button" type="submit">Search</button>
+    <a href="/items">Clear filters</a>
+  </div>
+</form>
+
+<p role="status"><%= total %> <%= total === 1 ? 'item' : 'items' %> found</p>
+
+<% if (items.length > 0) { %>
+  <%- include('../partials/item-grid', { items }) %>
+<% } else if (total > 0) { %>
+  <div class="empty">
+    <h2>There is no page <%= filters.page %></h2>
+    <p><a href="<%= pageUrl(1) %>">Go to the first page</a></p>
+  </div>
+<% } else { %>
+  <div class="empty">
+    <h2>No items match this search</h2>
+    <p>Try fewer filters, or set Status to "Any". If yours is not here, report it so others can find it.</p>
+    <div class="actions">
+      <a class="button button-secondary" href="/items">Clear filters</a>
+      <a class="button" href="/items/new?type=lost">Report Lost</a>
+    </div>
+  </div>
+<% } %>
+
+<% if (pages > 1 && items.length > 0) { %>
+  <nav class="pagination" aria-label="Pages">
+    <% if (filters.page > 1) { %><a class="button button-secondary" href="<%= pageUrl(filters.page - 1) %>">Previous</a><% } %>
+    <p>Page <%= filters.page %> of <%= pages %></p>
+    <% if (filters.page < pages) { %><a class="button button-secondary" href="<%= pageUrl(filters.page + 1) %>">Next</a><% } %>
+  </nav>
+<% } %>
+<%- include('../partials/footer') %>

@@ -1,4 +1,20 @@
 <%- include('../partials/header') %>
-<h1>Lost something on campus?</h1>
-<p>Report lost and found items, see likely matches and claim what is yours.</p>
+<h1>What happened?</h1>
+<div class="choices">
+  <a class="button button-large button-lost" href="/items/new?type=lost">Report Lost</a>
+  <a class="button button-large button-found" href="/items/new?type=found">Report Found</a>
+</div>
+
+<div class="page-head">
+  <h2>Recent open items</h2>
+  <a href="/items">Browse all items</a>
+</div>
+<% if (items.length > 0) { %>
+  <%- include('../partials/item-grid', { items, headingLevel: 3 }) %>
+<% } else { %>
+  <div class="empty">
+    <h3>Nothing has been reported yet</h3>
+    <p>New lost and found reports will show up here.</p>
+  </div>
+<% } %>
 <%- include('../partials/footer') %>

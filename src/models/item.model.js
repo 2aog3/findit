@@ -1,0 +1,98 @@
+const pool = require('../config/db');
+
+const COLUMNS = `id, user_id, type, title, category, color, location, event_date,
+  description, photo_path, status, is_hidden, created_at`;
+
+async function create(item) {
+  const [result] = await pool.execute(
+    `INSERT INTO items
+       (user_id, type, title, category, color, location, event_date, description, photo_path)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [item.userId, item.type, item.title, item.category, item.color, item.location,
+      item.event_date, item.description, item.photoPath],
+  );
+  return result.insertId;
+}
+
+// Includes the reporter's name, never their email.
+async function findById(id) {
+  const [rows] = await pool.execute(
+    `SELECT items.*, users.name AS reporter_name
+     FROM items JOIN users ON users.id = items.user_id
+     WHERE items.id = ?`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+// The WHERE clause repeats the permission rules (own item, still open), so a
+// status change between the check and the write cannot slip through.
+async function update(id, ownerId, item) {
+  const [result] = await pool.execute(
+    `UPDATE items
+     SET title = ?, category = ?, color = ?, location = ?, event_date = ?,
+         description = ?, photo_path = ?
+     WHERE id = ? AND user_id = ? AND status = 'open'`,
+    [item.title, item.category, item.color, item.location, item.event_date,
+      item.description, item.photoPath, id, ownerId],
+  );
+  return result.affectedRows === 1;
+}
+
+async function remove(id, ownerId) {
+  const [result] = await pool.execute(
+    "DELETE FROM items WHERE id = ? AND user_id = ? AND status = 'open'",
+    [id, ownerId],
+  );
+  return result.affectedRows === 1;
+}
+
+// In a LIKE pattern % and _ are wildcards, so typed ones must be escaped.
+function likePattern(value) {
+  return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+// Column names are written here; only the values come from the user.
+function buildWhere(filters) {
+  const conditions = ['is_hidden = FALSE'];
+  const params = [];
+  const add = (condition, ...values) => {
+    conditions.push(condition);
+    params.push(...values);
+  };
+
+  if (filters.q) add('(title LIKE ? OR description LIKE ?)', likePattern(filters.q), likePattern(filters.q));
+  if (filters.type) add('type = ?', filters.type);
+  if (filters.category) add('category = ?', filters.category);
+  if (filters.color) add('color = ?', filters.color);
+  if (filters.location) add('location = ?', filters.location);
+  if (filters.from) add('event_date >= ?', filters.from);
+  if (filters.to) add('event_date <= ?', filters.to);
+  if (filters.status && filters.status !== 'any') add('status = ?', filters.status);
+
+  return { where: conditions.join(' AND '), params };
+}
+
+// One page of visible items, newest first, plus how many match in total.
+async function search(filters, { limit, offset = 0 }) {
+  const { where, params } = buildWhere(filters);
+  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM items WHERE ${where}`, params);
+  // query(), not execute(): prepared statements handle LIMIT ? badly on some servers.
+  const [items] = await pool.query(
+    `SELECT ${COLUMNS} FROM items WHERE ${where}
+     ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+    [...params, limit, offset],
+  );
+  return { items, total };
+}
+
+// Everything the user reported, including items an admin has hidden.
+async function findByOwner(userId) {
+  const [rows] = await pool.execute(
+    `SELECT ${COLUMNS} FROM items WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
+    [userId],
+  );
+  return rows;
+}
+
+module.exports = { create, findById, update, remove, search, findByOwner };

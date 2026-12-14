@@ -1,0 +1,15 @@
+<%- include('../partials/header') %>
+<h1>My items</h1>
+<% if (items.length > 0) { %>
+  <%- include('../partials/item-grid', { items }) %>
+<% } else { %>
+  <div class="empty">
+    <h2>You have not reported anything</h2>
+    <p>Items you report as lost or found are listed here, where you can edit or delete them.</p>
+    <div class="actions">
+      <a class="button button-lost" href="/items/new?type=lost">Report Lost</a>
+      <a class="button button-found" href="/items/new?type=found">Report Found</a>
+    </div>
+  </div>
+<% } %>
+<%- include('../partials/footer') %>
