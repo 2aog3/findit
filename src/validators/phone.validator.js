@@ -1,4 +1,4 @@
-const { parsePhoneNumberFromString, getCountryCallingCode } = require('libphonenumber-js/max');
+const { parsePhoneNumberFromString } = require('libphonenumber-js/max');
 const { COUNTRIES, DEFAULT_COUNTRY } = require('../config/phone-countries');
 
 const COUNTRY_CODES = COUNTRIES.map((country) => country.code);
@@ -8,26 +8,43 @@ function text(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-// The number is typed without its country code: the dropdown says which country it is for.
+// Reads what a student typed for the chosen country and returns it in E.164.
+// The library does the work: it removes a national leading 0 where the country has one
+// (07... in Jordan) and keeps it where the country needs it (06... in Italy), and it
+// ignores spaces, dashes and brackets. The number may also start with its own country
+// code, as "+962..." or "00962...".
+function parseNumber(input, country) {
+  const parsed = parsePhoneNumberFromString(input, country);
+  if (parsed?.isValid()) return parsed;
+  // "00" is the usual way to dial abroad, but each country has its own prefix, so the
+  // library only knows it for the chosen country. Try it as a "+" instead.
+  if (input.startsWith('00')) {
+    const international = parsePhoneNumberFromString(`+${input.slice(2)}`, country);
+    if (international?.isValid()) return international;
+  }
+  return null;
+}
+
 // The stored value is E.164 ("+962791234567"), or null when the field is left empty,
 // which is also how a user removes their number.
 function validatePhone(body = {}) {
-  const country = COUNTRY_CODES.includes(text(body.phone_country)) ? text(body.phone_country) : DEFAULT_COUNTRY;
+  const chosen = text(body.phone_country);
+  const country = COUNTRY_CODES.includes(chosen) ? chosen : DEFAULT_COUNTRY;
   const input = text(body.phone);
   const values = { phone_country: country, phone: input };
 
   if (!input) return { values, phone: null, errors: [] };
-  if (text(body.phone_country) && !COUNTRY_CODES.includes(text(body.phone_country))) {
+  if (chosen && !COUNTRY_CODES.includes(chosen)) {
     return { values, phone: null, errors: ['Choose a country from the list.'] };
   }
-  // A "+" or "00" would let the number name a different country than the dropdown.
-  if (/^(\+|00)/.test(input)) {
-    return { values, phone: null, errors: ['Enter the number without the country code. Choose the country above.'] };
-  }
 
-  const parsed = parsePhoneNumberFromString(input, country);
-  if (!parsed || !parsed.isValid() || parsed.countryCallingCode !== getCountryCallingCode(country)) {
-    return { values, phone: null, errors: ['Enter a valid phone number for the chosen country.'] };
+  const parsed = parseNumber(input, country);
+  if (!parsed) {
+    return {
+      values,
+      phone: null,
+      errors: ['Enter a valid phone number for the chosen country, or start it with + and the country code.'],
+    };
   }
   return { values, phone: parsed.number, errors: [] };
 }

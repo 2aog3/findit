@@ -5,23 +5,42 @@
   <dt>Email</dt><dd><%= currentUser.email %></dd>
 </dl>
 
-<form class="panel form" method="post" action="/profile">
-  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+<section class="panel phone-section">
   <h2>WhatsApp number (optional)</h2>
-  <p>Shared only when a claim is approved, and only between the finder and the person who claimed the item, so you can arrange the handover. Nobody else sees it. Leave it empty to remove it.</p>
-  <div class="field">
-    <label for="phone_country">Country</label>
-    <select id="phone_country" name="phone_country">
-      <% countries.forEach((country) => { %>
-        <option value="<%= country.code %>" <%= country.code === values.phone_country ? 'selected' : '' %>><%= country.label %></option>
-      <% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="phone">Phone number</label>
-    <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel-national" aria-describedby="phone-hint" value="<%= values.phone %>">
-    <p id="phone-hint" class="hint">Without the country code, for example 07 9123 4567.</p>
-  </div>
-  <button class="button" type="submit">Save</button>
-</form>
+  <p>Shared only when a claim is approved, and only between the finder and the person who claimed the item, so you can arrange the handover. Nobody else sees it.</p>
+
+  <% if (phone && !editing) { %>
+    <p class="phone-saved"><%= phoneDisplay(phone) %></p>
+    <div class="actions">
+      <a class="button button-secondary" href="/profile?edit=1">Change</a>
+      <form method="post" action="/profile/phone/remove">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="button button-danger" type="submit">Remove</button>
+      </form>
+    </div>
+  <% } else { %>
+    <form class="form" method="post" action="/profile">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <div class="field">
+        <label for="phone_country">Country</label>
+        <select id="phone_country" name="phone_country">
+          <% countries.forEach((country) => { %>
+            <option value="<%= country.code %>" <%= country.code === values.phone_country ? 'selected' : '' %>><%= country.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="phone">Phone number</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel-national" aria-describedby="phone-hint" value="<%= values.phone %>">
+        <p id="phone-hint" class="hint">Type it however you like: with or without the leading 0, with spaces or dashes, or starting with + and the country code.</p>
+      </div>
+      <div class="actions">
+        <button class="button" type="submit">Save</button>
+        <% if (phone) { %><a class="button button-secondary" href="/profile">Cancel</a><% } %>
+      </div>
+    </form>
+    <script src="/vendor/libphonenumber-max.js" defer></script>
+    <script src="/js/phone-field.js" defer></script>
+  <% } %>
+</section>
 <%- include('../partials/footer') %>

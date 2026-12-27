@@ -4,11 +4,20 @@ const { COUNTRIES, DEFAULT_COUNTRY } = require('../../src/config/phone-countries
 const check = (phone, phone_country = 'JO') => validatePhone({ phone, phone_country });
 
 describe('validatePhone', () => {
-  it('stores a Jordan mobile number in E.164, with or without the leading 0', () => {
-    expect(check('0791234567').phone).toBe('+962791234567');
-    expect(check('791234567').phone).toBe('+962791234567');
-    expect(check('07 9123 4567').phone).toBe('+962791234567');
-    expect(check('0791234567').errors).toEqual([]);
+  it.each([
+    ['with the leading 0', '0772659854'],
+    ['without the leading 0', '772659854'],
+    ['with spaces', '07 7265 9854'],
+    ['with dashes', '077-2659-854'],
+    ['with brackets and dots', '(077) 2659.854'],
+    ['with the country code and a plus', '+962 7 7265 9854'],
+    ['with the country code and no spaces', '+962772659854'],
+    ['with 00 and the country code', '00962772659854'],
+    ['with 00 and spaces', '00 962 7 7265 9854'],
+    ['with the country code and no plus', '962772659854'],
+    ['with spaces around it', '   0772659854  '],
+  ])('stores a Jordan number typed %s as E.164', (_, typed) => {
+    expect(check(typed)).toMatchObject({ phone: '+962772659854', errors: [] });
   });
 
   it('uses the calling code of the chosen country', () => {
@@ -28,14 +37,29 @@ describe('validatePhone', () => {
     expect(check('12345').errors).toHaveLength(1);
     expect(check('079123456789012').errors).toHaveLength(1);
     expect(check('abcdefghij').errors).toHaveLength(1);
-    expect(check('0791234567', 'GB').errors).toHaveLength(1);
+    expect(check('0772659854', 'GB').errors).toHaveLength(1);
   });
 
-  it('asks for the number without a country code', () => {
-    expect(check('+962791234567').errors).toEqual([expect.stringContaining('without the country code')]);
-    expect(check('00962791234567').errors).toHaveLength(1);
-    // Another country's number cannot slip in under the Jordan dropdown.
-    expect(check('+447911123456', 'JO').phone).toBeNull();
+  it('keeps the zero a country needs: it is the library that decides, not us', () => {
+    // Italian landlines keep their 0 (+39 06...), while Jordan drops it.
+    expect(check('06 1234 5678', 'IT').phone).toBe('+390612345678');
+    expect(check('0612345678', 'IT').phone).toBe('+390612345678');
+    expect(check('+39 06 1234 5678', 'IT').phone).toBe('+390612345678');
+    expect(check('612345678', 'IT').errors).toHaveLength(1);
+  });
+
+  it('follows the country code when the number starts with one, whatever the dropdown says', () => {
+    expect(check('+447911123456', 'JO').phone).toBe('+447911123456');
+    expect(check('00447911123456', 'JO').phone).toBe('+447911123456');
+    expect(check('+962772659854', 'GB').phone).toBe('+962772659854');
+    expect(check('00962772659854', 'US').phone).toBe('+962772659854');
+  });
+
+  it('rejects a number with a country code that is not valid', () => {
+    expect(check('+962123').errors).toHaveLength(1);
+    expect(check('+', 'JO').errors).toHaveLength(1);
+    expect(check('00', 'JO').errors).toHaveLength(1);
+    expect(check('+9999999999999').errors).toHaveLength(1);
   });
 
   it('rejects an unknown country', () => {

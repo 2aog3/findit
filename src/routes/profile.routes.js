@@ -7,5 +7,6 @@ const router = express.Router();
 
 router.get('/profile', requireLogin, profileController.show);
 router.post('/profile', requireLogin, verifyCsrf, profileController.update);
+router.post('/profile/phone/remove', requireLogin, verifyCsrf, profileController.removePhone);
 
 module.exports = router;

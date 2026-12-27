@@ -21,6 +21,10 @@ app.set('views', path.join(__dirname, 'views'));
 Object.assign(app.locals, viewHelpers);
 
 app.use(express.static(path.join(__dirname, 'public')));
+// The phone library's own browser build, for formatting a number as it is typed. Only this
+// one file is served, not the rest of node_modules.
+const PHONE_BUNDLE = path.join(__dirname, '../node_modules/libphonenumber-js/bundle/libphonenumber-max.js');
+app.get('/vendor/libphonenumber-max.js', (req, res) => res.sendFile(PHONE_BUNDLE, { maxAge: '1d' }));
 app.use(express.urlencoded({ extended: false }));
 
 // Order matters: everything below needs the session.
