@@ -20,6 +20,8 @@ const { UPLOAD_DIR } = require('../../src/config/multer');
 const { validateItem } = require('../../src/validators/item.validator');
 
 let connection;
+// What an older items table has that migration 007 reads.
+const OLD_ITEM_COLUMNS = "status VARCHAR(10) NOT NULL DEFAULT 'open', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP";
 
 beforeAll(async () => {
   connection = await mysql.createConnection({ ...env.db, multipleStatements: true, dateStrings: ['DATE'] });
@@ -45,7 +47,7 @@ test('moves every old location to a building and spot, once', async () => {
     Other: ['Other', 'Other'],
   };
   await connection.query(
-    'CREATE TEMPORARY TABLE items (color VARCHAR(30), location VARCHAR(100) NOT NULL)',
+    `CREATE TEMPORARY TABLE items (color VARCHAR(30), location VARCHAR(100) NOT NULL, ${OLD_ITEM_COLUMNS})`,
   );
   await connection.query(
     'INSERT INTO items (location) VALUES ?',
@@ -68,12 +70,12 @@ test('moves every old location to a building and spot, once', async () => {
 
 test('an older room column is widened for SI rooms', async () => {
   await connection.query(`CREATE TEMPORARY TABLE items (
-    campus VARCHAR(30) NOT NULL, room CHAR(4) NULL)`);
+    campus VARCHAR(30) NOT NULL, room CHAR(4) NULL, ${OLD_ITEM_COLUMNS})`);
 
   expect(await migrate(connection)).toBe(true);
   expect(await migrate(connection)).toBe(false);
 
-  await connection.query("INSERT INTO items VALUES ('Jabal Amman Campus', 'SI202')");
+  await connection.query("INSERT INTO items (campus, room) VALUES ('Jabal Amman Campus', 'SI202')");
   const [[row]] = await connection.query('SELECT room FROM items');
   expect(row.room).toBe('SI202');
   await connection.query('DROP TEMPORARY TABLE items');
@@ -81,7 +83,7 @@ test('an older room column is widened for SI rooms', async () => {
 
 test('an older database gets the phone and proof photo columns, once', async () => {
   // Temporary tables stand in for an older database; the up-to-date items table is not touched.
-  await connection.query('CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL)');
+  await connection.query(`CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL, ${OLD_ITEM_COLUMNS})`);
   await connection.query('CREATE TEMPORARY TABLE users (id INT, is_active BOOLEAN)');
   await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT)');
   await connection.query('INSERT INTO users VALUES (1, TRUE)');
@@ -97,7 +99,7 @@ test('an older database gets the phone and proof photo columns, once', async () 
 });
 
 test('one name column becomes a first and a last name, once', async () => {
-  await connection.query('CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL)');
+  await connection.query(`CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL, ${OLD_ITEM_COLUMNS})`);
   await connection.query('CREATE TEMPORARY TABLE users (id INT, name VARCHAR(100) NOT NULL, is_active BOOLEAN, phone VARCHAR(16) NULL)');
   await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT, proof_photo_path VARCHAR(255) NULL)');
   const names = [
@@ -125,6 +127,19 @@ test('one name column becomes a first and a last name, once', async () => {
   await connection.query('DROP TEMPORARY TABLE items, users, claims');
 });
 
+test('an older database gets returned_at, filled from the day the item was reported', async () => {
+  await connection.query(`CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL, ${OLD_ITEM_COLUMNS})`);
+  await connection.query("INSERT INTO items (campus, status, created_at) VALUES ('x', 'returned', '2026-10-05 12:00:00'), ('x', 'open', '2026-10-06 12:00:00')");
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  const [rows] = await connection.query('SELECT status, returned_at FROM items ORDER BY created_at');
+  expect(rows[0].returned_at).not.toBeNull();
+  expect(rows[1].returned_at).toBeNull();
+  await connection.query('DROP TEMPORARY TABLE items');
+});
+
 test('an older database gets the notifications index, once', async () => {
   await connection.query('CREATE TEMPORARY TABLE notifications (id INT, user_id INT, is_read BOOLEAN, created_at TIMESTAMP)');
 
@@ -139,7 +154,7 @@ test('an older database gets the notifications index, once', async () => {
 test('the old Jabal Amman building becomes its own campus', async () => {
   await connection.query(`CREATE TEMPORARY TABLE items (
     color VARCHAR(30), building VARCHAR(50) NOT NULL, spot VARCHAR(30) NOT NULL,
-    room CHAR(4) NULL)`);
+    room CHAR(4) NULL, ${OLD_ITEM_COLUMNS})`);
   await connection.query(`INSERT INTO items (building, spot) VALUES
     ('Jabal Amman Campus', 'Classroom'), ('Jabal Amman Campus', 'Bus'), ('Building H', 'Bus')`);
 

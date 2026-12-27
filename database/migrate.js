@@ -48,6 +48,12 @@ async function migrate(connection) {
     changed = true;
   }
 
+  // The date an item was returned (the admin dashboard counts them per month).
+  if (!(await column(connection, 'returned_at'))) {
+    await connection.query(readSql('migrations/007_returned_at.sql'));
+    changed = true;
+  }
+
   return changed;
 }
 

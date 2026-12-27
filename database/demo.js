@@ -101,10 +101,13 @@ async function loadStory(connection, story, studentIds, today, saved) {
     const photoPath = story.withoutPhoto.includes(entry.key) ? null : await saveArt(await illustration(entry), saved);
     const [result] = await connection.execute(
       `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, room,
-         event_date, description, photo_path, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         event_date, description, photo_path, status, returned_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [ownerId, entry.type, entry.title, entry.category, entry.color, entry.campus, entry.building,
         entry.spot, entry.room, date, entry.description, photoPath, entry.status,
+        // Handed back some days ago, spread over the last month so that "returned this month"
+        // is never zero on the dashboard.
+        entry.status === 'returned' ? `${dayString(today, Math.min(entry.ago - 3, 3 + (seedOf(entry.key) % 25)))} ${clock(seedOf(entry.key) + 5)}` : null,
         `${date} ${clock(seedOf(entry.key))}`],
     );
     fresh.set(entry.key, { ...entry, id: result.insertId, user_id: ownerId, event_date: date });

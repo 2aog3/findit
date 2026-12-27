@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS items (
   photo_path  VARCHAR(255) NULL,
   status      ENUM('open', 'claimed', 'returned') NOT NULL DEFAULT 'open',
   is_hidden   BOOLEAN NOT NULL DEFAULT FALSE,
+  -- When the item became 'returned' (NULL for any other status). The admin dashboard counts these per month.
+  returned_at TIMESTAMP NULL DEFAULT NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_items_search (type, status, category),
   INDEX idx_items_user (user_id),
@@ -74,6 +76,21 @@ CREATE TABLE IF NOT EXISTS reports (
   UNIQUE KEY uq_reports_item_reporter (item_id, reporter_id),
   FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
   FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- What admins did, newest first on the dashboard. summary is a text snapshot ("Hid item "Blue
+-- backpack""), and target_id has no foreign key, so an entry still reads correctly after its
+-- item is deleted.
+CREATE TABLE IF NOT EXISTS admin_actions (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_id    INT UNSIGNED NOT NULL,
+  action      VARCHAR(30) NOT NULL,
+  target_type ENUM('user', 'item', 'report') NOT NULL,
+  target_id   INT UNSIGNED NOT NULL,
+  summary     VARCHAR(255) NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_admin_actions_created (created_at),
+  FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Used by express-mysql-session. The layout is fixed by that package,

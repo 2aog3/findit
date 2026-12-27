@@ -106,7 +106,7 @@ async function findByOwner(userId) {
 // returned. ownerId limits it to the finder; pass null for an admin.
 async function markReturned(id, ownerId) {
   const [result] = await pool.execute(
-    `UPDATE items SET status = 'returned'
+    `UPDATE items SET status = 'returned', returned_at = NOW()
      WHERE id = ? AND status = 'claimed' AND (? IS NULL OR user_id = ?)`,
     [id, ownerId, ownerId],
   );
