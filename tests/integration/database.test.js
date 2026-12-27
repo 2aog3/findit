@@ -22,6 +22,9 @@ beforeAll(async () => {
   await connection.query(STRICT_MODE);
 });
 
+// Temporary tables hide the real ones, so they must go even if a test fails halfway.
+afterEach(() => connection.query('DROP TEMPORARY TABLE IF EXISTS items, users, claims'));
+
 afterAll(async () => {
   await connection.end();
 });
@@ -86,6 +89,35 @@ test('an older database gets the phone and proof photo columns, once', async () 
   await connection.query("INSERT INTO claims (id, proof, proof_photo_path) VALUES (1, 'x', 'a.png')");
   const [[user]] = await connection.query('SELECT phone FROM users');
   expect(user.phone).toBe('+962791234567');
+  await connection.query('DROP TEMPORARY TABLE items, users, claims');
+});
+
+test('one name column becomes a first and a last name, once', async () => {
+  await connection.query('CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL)');
+  await connection.query('CREATE TEMPORARY TABLE users (id INT, name VARCHAR(100) NOT NULL, is_active BOOLEAN, phone VARCHAR(16) NULL)');
+  await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT, proof_photo_path VARCHAR(255) NULL)');
+  const names = [
+    'Sara Ali', 'Demo Student 1', 'Admin', '  Mary   Ann  Abu Zaid ', 'أحمد الحسن', `${'a'.repeat(60)} ${'b'.repeat(30)}`,
+  ];
+  await connection.query('INSERT INTO users (id, name, is_active) VALUES ?', [names.map((name, index) => [index + 1, name, true])]);
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  const [rows] = await connection.query('SELECT * FROM users ORDER BY id');
+  expect(rows.map((row) => [row.first_name, row.last_name])).toEqual([
+    ['Sara', 'Ali'],
+    ['Demo', 'Student 1'],
+    // One word: the last name is left empty, and the account still works.
+    ['Admin', ''],
+    ['Mary', 'Ann  Abu Zaid'],
+    ['أحمد', 'الحسن'],
+    // Longer than 50 characters: cut, not an error.
+    ['a'.repeat(50), 'b'.repeat(30)],
+  ]);
+  expect(rows[0]).not.toHaveProperty('name');
+  const [[first]] = await connection.query("SHOW COLUMNS FROM users LIKE 'first_name'");
+  expect(first).toMatchObject({ Type: 'varchar(50)', Null: 'NO', Default: null });
   await connection.query('DROP TEMPORARY TABLE items, users, claims');
 });
 
@@ -162,7 +194,7 @@ describe('demo data', () => {
 
   test('removes the old sample student and its items', async () => {
     const [{ insertId }] = await connection.query(
-      "INSERT INTO users (name, email, password_hash) VALUES ('Demo Student', 'demo@findit.local', '!')",
+      "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('Demo', 'Student', 'demo@findit.local', '!')",
     );
     await connection.query(
       `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, event_date, description)

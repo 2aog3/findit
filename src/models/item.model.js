@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { fullNameSql } = require('./name-sql');
 const MATCH = require('../config/matching');
 
 const COLUMNS = `id, user_id, type, title, category, color, campus, building, spot, room,
@@ -19,7 +20,7 @@ async function create(item) {
 // Includes the reporter's name, never their email.
 async function findById(id) {
   const [rows] = await pool.execute(
-    `SELECT items.*, users.name AS reporter_name
+    `SELECT items.*, ${fullNameSql('users')} AS reporter_name
      FROM items JOIN users ON users.id = items.user_id
      WHERE items.id = ?`,
     [id],

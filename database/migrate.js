@@ -35,6 +35,12 @@ async function migrate(connection) {
     changed = true;
   }
 
+  // The old single name column is still there.
+  if (await column(connection, 'name', 'users')) {
+    await connection.query(readSql('migrations/005_split_names.sql'));
+    changed = true;
+  }
+
   return changed;
 }
 

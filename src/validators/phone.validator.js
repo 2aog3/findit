@@ -70,10 +70,10 @@ function whatsappUrl(e164, message = null) {
   return `${url}?text=${text}`;
 }
 
-// What the chat starts with. `sender` is the person clicking, `itemTitle` the item they
-// are talking about.
-function whatsappMessage(sender, itemTitle) {
-  return `Hi, I'm ${sender} from FindIt, about ${itemTitle}.`;
+// What the chat starts with. `firstName` is the first name of the person clicking (a first
+// name is enough in a chat), `itemTitle` the item they are talking about.
+function whatsappMessage(firstName, itemTitle) {
+  return `Hi, I'm ${firstName} from FindIt, about ${itemTitle}.`;
 }
 
 module.exports = {

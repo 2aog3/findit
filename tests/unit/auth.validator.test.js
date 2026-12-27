@@ -1,7 +1,7 @@
 const { validateRegistration, validateLogin } = require('../../src/validators/auth.validator');
 
 const valid = {
-  name: 'Sara', email: 'sara@gju.edu.jo', password: 'password123', confirm_password: 'password123',
+  first_name: 'Sara', last_name: 'Ali', email: 'sara@gju.edu.jo', password: 'password123', confirm_password: 'password123',
 };
 
 describe('validateRegistration', () => {
@@ -10,19 +10,21 @@ describe('validateRegistration', () => {
   });
 
   test('trims the name and lowercases the email', () => {
-    const { values } = validateRegistration({ ...valid, name: '  Sara ', email: ' Sara@GJU.edu.JO ' });
+    const { values } = validateRegistration({ ...valid, first_name: '  Sara ', last_name: ' Al   Ali ', email: ' Sara@GJU.edu.JO ' });
 
-    expect(values).toEqual({ name: 'Sara', email: 'sara@gju.edu.jo' });
+    expect(values).toEqual({ first_name: 'Sara', last_name: 'Al Ali', email: 'sara@gju.edu.jo' });
   });
 
   test.each([
-    ['empty name', { name: '   ' }],
-    ['long name', { name: 'a'.repeat(101) }],
+    ['empty first name', { first_name: '   ' }],
+    ['empty last name', { last_name: '' }],
+    ['long first name', { first_name: 'a'.repeat(51) }],
+    ['long last name', { last_name: 'a'.repeat(51) }],
     ['bad email', { email: 'sara' }],
     ['long email', { email: `${'a'.repeat(150)}@gju.edu.jo` }],
     ['short password', { password: 'short', confirm_password: 'short' }],
     ['mismatched passwords', { confirm_password: 'password124' }],
-    ['a field sent twice', { name: ['a', 'b'] }],
+    ['a field sent twice', { first_name: ['a', 'b'] }],
   ])('rejects %s', (_, change) => {
     expect(validateRegistration({ ...valid, ...change }).errors).toHaveLength(1);
   });

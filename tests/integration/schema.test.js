@@ -32,8 +32,8 @@ describe('database schema', () => {
 
   test('strict mode rejects an invalid value', async () => {
     const insert = pool.execute(
-      'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-      ['Test', 'strict@test.local', 'x', 'superuser'],
+      'INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
+      ['Test', 'User', 'strict@test.local', 'x', 'superuser'],
     );
 
     await expect(insert).rejects.toThrow();

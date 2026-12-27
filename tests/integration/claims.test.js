@@ -21,9 +21,10 @@ const ids = {};
 
 async function signIn(name, role = 'student') {
   const email = `${name}@claims.test`;
+  const [firstName, ...rest] = name.split(' ');
   const [result] = await pool.execute(
-    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-    [name, email, await bcrypt.hash(PASSWORD, 4), role],
+    'INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
+    [firstName, rest.join(' ') || 'Tester', email, await bcrypt.hash(PASSWORD, 4), role],
   );
   const agent = request.agent(app);
   const _csrf = tokenIn(await agent.get('/login'));
@@ -657,8 +658,8 @@ describe('WhatsApp contact after approval', () => {
   const CLAIMANT_PHONE = '+442071838750';
   const link = (phone) => `https://wa.me/${phone.slice(1)}`;
   // The message is written out by hand here, so the test does not repeat the app's own code.
-  const FINDER_SAYS = 'Hi%2C%20I%27m%20Fiona%20Finder%20from%20FindIt%2C%20about%20Black%20wallet.';
-  const CLAIMANT_SAYS = 'Hi%2C%20I%27m%20Carl%20Claimant%20from%20FindIt%2C%20about%20Black%20wallet.';
+  const FINDER_SAYS = 'Hi%2C%20I%27m%20Fiona%20from%20FindIt%2C%20about%20Black%20wallet.';
+  const CLAIMANT_SAYS = 'Hi%2C%20I%27m%20Carl%20from%20FindIt%2C%20about%20Black%20wallet.';
 
   let itemId;
   let claimId;
@@ -721,6 +722,17 @@ describe('WhatsApp contact after approval', () => {
     expect(page).toContain('has not added a WhatsApp number');
   });
 
+  it('shows full names on the item page and claims, but only the first name in the WhatsApp message', async () => {
+    await post(finder, `/claims/${claimId}/approve`);
+    const finderPage = (await pageOf(finder));
+    expect(finderPage).toContain('Carl Claimant');
+    expect(await pageOf(claimant)).toContain('Fiona Finder');
+    // The message names the person writing by first name only.
+    const href = finderPage.match(/href="(https:\/\/wa\.me\/[^"]*)"/)[1];
+    expect(decodeURIComponent(href)).toContain("Hi, I'm Fiona from FindIt");
+    expect(decodeURIComponent(href)).not.toContain('Finder');
+  });
+
   it('lists the finder\'s number under Items I claimed once approved', async () => {
     expect((await claimant.get('/items/mine')).text).not.toContain('wa.me');
     await post(finder, `/claims/${claimId}/approve`);
@@ -735,7 +747,7 @@ describe('WhatsApp contact after approval', () => {
     const page = (await finder.get(`/items/${trickyItem}`)).text;
     const href = page.match(/href="(https:\/\/wa\.me\/[^"]*)"/)[1];
 
-    expect(href).toBe(`${link(CLAIMANT_PHONE)}?text=Hi%2C%20I%27m%20Fiona%20Finder%20from%20FindIt%2C%20about%20`
+    expect(href).toBe(`${link(CLAIMANT_PHONE)}?text=Hi%2C%20I%27m%20Fiona%20from%20FindIt%2C%20about%20`
       + 'Keys%20%26%20wallet%20%231%20%22x%22%20%3Cb%3E.');
     // Exactly one query parameter, and no raw markup from the title in the address.
     expect(href.split('?')).toHaveLength(2);

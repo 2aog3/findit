@@ -11,14 +11,16 @@ const tokenIn = (res) => res.text.match(/name="_csrf" value="([0-9a-f]+)"/)[1];
 let agent;
 let userId;
 
+const nameInDb = async () => (await pool.execute('SELECT first_name, last_name FROM users WHERE id = ?', [userId]))[0][0];
+const saveName = (fields) => agent.post('/profile/name').type('form').send({ _csrf: agent.token, ...fields });
 const phoneInDb = async () => (await pool.execute('SELECT phone FROM users WHERE id = ?', [userId]))[0][0].phone;
 const save = (fields) => agent.post('/profile').type('form').send({ _csrf: agent.token, ...fields });
 
 beforeAll(async () => {
   await pool.execute("DELETE FROM users WHERE email LIKE '%.profile@gju.edu.jo'");
   const [result] = await pool.execute(
-    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
-    ['Pat Profile', EMAIL, await bcrypt.hash(PASSWORD, 4)],
+    'INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)',
+    ['Pat', 'Profile', EMAIL, await bcrypt.hash(PASSWORD, 4)],
   );
   userId = result.insertId;
   agent = request.agent(app);
@@ -172,5 +174,74 @@ describe('profile page', () => {
     const page = (await agent.get('/profile')).text;
     expect(page).not.toContain('<script>alert(1)</script>');
     expect(await phoneInDb()).toBeNull();
+  });
+});
+
+describe('profile name', () => {
+  beforeEach(() => pool.execute("UPDATE users SET first_name = 'Pat', last_name = 'Profile' WHERE id = ?", [userId]));
+
+  it('shows the full name and a form with both names filled in', async () => {
+    const page = (await agent.get('/profile')).text;
+    expect(page).toContain('Pat Profile');
+    expect(page).toMatch(/name="first_name"[^>]*value="Pat"/);
+    expect(page).toMatch(/name="last_name"[^>]*value="Profile"/);
+    expect(page).toContain('action="/profile/name"');
+  });
+
+  it('saves a new first and last name, and shows the full name across the site', async () => {
+    const res = await saveName({ first_name: ' Sam ', last_name: 'Abu  Zaid' });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/profile');
+    expect(await nameInDb()).toEqual({ first_name: 'Sam', last_name: 'Abu Zaid' });
+    expect((await agent.get('/profile')).text).toContain('Your name was saved.');
+    expect((await agent.get('/items')).text).toContain('Sam Abu Zaid');
+  });
+
+  it('refuses a missing or too long name, keeps the stored one and the typed text', async () => {
+    const res = await saveName({ first_name: 'Sam', last_name: '' });
+    expect(res.headers.location).toBe('/profile');
+    expect(await nameInDb()).toEqual({ first_name: 'Pat', last_name: 'Profile' });
+    const page = (await agent.get('/profile')).text;
+    expect(page).toContain('Enter your last name.');
+    expect(page).toMatch(/name="first_name"[^>]*value="Sam"/);
+
+    await saveName({ first_name: 'a'.repeat(51), last_name: 'Ali' });
+    expect(await nameInDb()).toEqual({ first_name: 'Pat', last_name: 'Profile' });
+  });
+
+  it('refuses a save without a CSRF token, or from a visitor who is not logged in', async () => {
+    expect((await agent.post('/profile/name').type('form').send({ first_name: 'Sam', last_name: 'Ali' })).status).toBe(403);
+    const visitor = await request(app).post('/profile/name').type('form').send({ first_name: 'Sam', last_name: 'Ali' });
+    expect([302, 403]).toContain(visitor.status);
+    expect(await nameInDb()).toEqual({ first_name: 'Pat', last_name: 'Profile' });
+  });
+
+  it('cannot change another account, whatever is sent', async () => {
+    const [made] = await pool.execute(
+      "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('Other', 'Person', 'other.profile@gju.edu.jo', 'x')",
+    );
+    const other = { id: made.insertId };
+    await agent.post('/profile/name').type('form').send({
+      _csrf: agent.token, first_name: 'Hacked', last_name: 'Name', id: other.id, user_id: other.id,
+    });
+    const [[row]] = await pool.execute('SELECT first_name FROM users WHERE id = ?', [other.id]);
+    expect(row.first_name).not.toBe('Hacked');
+  });
+
+  it('escapes markup typed as a name', async () => {
+    await saveName({ first_name: '<script>alert(1)</script>', last_name: 'Ali' });
+    const page = (await agent.get('/items')).text;
+    expect(page).not.toContain('<script>alert(1)</script>');
+    expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt; Ali');
+  });
+
+  it('keeps the phone form and the name form apart after a failed save', async () => {
+    await save({ phone_country: 'JO', phone: '0772659854' });
+    await saveName({ first_name: '', last_name: 'Ali' });
+    const page = (await agent.get('/profile')).text;
+    // The phone number stays read-only: only the name form had a mistake.
+    expect(page).toContain('+962 7 7265 9854');
+    expect(page).not.toContain('name="phone"');
+    await save({ phone_country: 'JO', phone: '' });
   });
 });

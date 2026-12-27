@@ -23,7 +23,7 @@
             <span class="status status-<%= claim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(claim.status) %></span></p>
           <% if (claim.status === 'approved') { %>
             <p>Contact <%= claim.finder_name %> to collect it<%= claim.item_status === 'returned' ? ' (already marked as returned)' : '' %>.</p>
-            <%- include('../partials/contact', { name: claim.finder_name, email: claim.finder_email, phone: claim.finder_phone, message: whatsappMessage(currentUser.name, claim.item_title) }) %>
+            <%- include('../partials/contact', { name: claim.finder_name, email: claim.finder_email, phone: claim.finder_phone, message: whatsappMessage(currentUser.first_name, claim.item_title) }) %>
           <% } %>
         </li>
       <% }) %>

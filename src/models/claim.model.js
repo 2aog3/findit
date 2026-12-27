@@ -1,10 +1,11 @@
 const pool = require('../config/db');
+const { fullNameSql } = require('./name-sql');
 
 // The claimant's email and phone are only selected once the claim is approved, so a page
 // that forgets to check cannot leak them. The photo's file name is never selected here:
 // the page links to /claims/:id/photo, which checks who is asking.
 const CLAIM_WITH_PEOPLE = `claims.id, claims.item_id, claims.claimant_id, claims.proof, claims.status,
-  claims.decided_at, claims.created_at, users.name AS claimant_name,
+  claims.decided_at, claims.created_at, ${fullNameSql('users')} AS claimant_name,
   claims.proof_photo_path IS NOT NULL AS has_proof_photo,
   CASE WHEN claims.status = 'approved' THEN users.email END AS claimant_email,
   CASE WHEN claims.status = 'approved' THEN users.phone END AS claimant_phone`;
@@ -61,7 +62,7 @@ async function findAllByClaimant(claimantId) {
   const [rows] = await pool.execute(
     `SELECT claims.id, claims.item_id, claims.status, claims.created_at,
             items.title AS item_title, items.status AS item_status,
-            finder.name AS finder_name,
+            ${fullNameSql('finder')} AS finder_name,
             CASE WHEN claims.status = 'approved' THEN finder.email END AS finder_email,
             CASE WHEN claims.status = 'approved' THEN finder.phone END AS finder_phone
      FROM claims

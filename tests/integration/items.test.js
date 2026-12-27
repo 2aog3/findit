@@ -39,9 +39,10 @@ const tokenIn = (res) => res.text.match(/name="_csrf" value="([0-9a-f]+)"/)[1];
 
 async function signIn(name, role = 'student') {
   const email = `${name}@items.test`;
+  const [firstName, ...rest] = name.split(' ');
   await pool.execute(
-    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-    [name, email, await bcrypt.hash(PASSWORD, 4), role],
+    'INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
+    [firstName, rest.join(' ') || 'Tester', email, await bcrypt.hash(PASSWORD, 4), role],
   );
   const agent = request.agent(app);
   const _csrf = tokenIn(await agent.get('/login'));

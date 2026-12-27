@@ -12,7 +12,8 @@ const PHOTO_DIR = path.join(__dirname, '../seed-data/whatsapp');
 
 // '!' is not a password hash, so nobody can log in as these students.
 const DEMO_USERS = [1, 2, 3, 4].map((number) => ({
-  name: `Demo Student ${number}`,
+  first_name: 'Demo',
+  last_name: `Student ${number}`,
   email: `demo${number}@findit.local`,
 }));
 
@@ -36,12 +37,12 @@ async function readPhotos(photoDir, items) {
   return photos;
 }
 
-async function findOrCreateUser(connection, { name, email }) {
+async function findOrCreateUser(connection, { first_name: firstName, last_name: lastName, email }) {
   const [rows] = await connection.execute('SELECT id FROM users WHERE email = ?', [email]);
   if (rows.length > 0) return rows[0].id;
   const [result] = await connection.execute(
-    "INSERT INTO users (name, email, password_hash) VALUES (?, ?, '!')",
-    [name, email],
+    "INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, '!')",
+    [firstName, lastName, email],
   );
   return result.insertId;
 }

@@ -29,8 +29,8 @@ async function createAdmin(connection) {
   if (rows.length > 0) return console.log(`Admin ${email} already exists.`);
 
   await connection.execute(
-    "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
-    ['Admin', email, await bcrypt.hash(password, BCRYPT_COST)],
+    "INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, 'admin')",
+    ['Admin', '', email, await bcrypt.hash(password, BCRYPT_COST)],
   );
   console.log(`Admin ${email} created.`);
 }

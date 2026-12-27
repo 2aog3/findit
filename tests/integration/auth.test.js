@@ -16,7 +16,8 @@ async function register(agent, overrides = {}) {
   const _csrf = await tokenFrom(agent, '/register');
   return agent.post('/register').type('form').send({
     _csrf,
-    name: 'Sara',
+    first_name: 'Sara',
+    last_name: 'Auth',
     email: 'sara.auth@gju.edu.jo',
     password: PASSWORD,
     confirm_password: PASSWORD,
@@ -83,6 +84,52 @@ describe('registration', () => {
     expect(page).toContain(`value="${email}"`);
   });
 
+  test('needs both a first name and a last name, and says which is missing', async () => {
+    for (const [change, message] of [
+      [{ first_name: '' }, 'Enter your first name.'],
+      [{ last_name: '  ' }, 'Enter your last name.'],
+    ]) {
+      const agent = request.agent(app);
+      const res = await register(agent, change);
+      expect(res.headers.location).toBe('/register');
+      expect((await agent.get('/register')).text).toContain(message);
+      expect(await findUser('sara.auth@gju.edu.jo')).toBeUndefined();
+    }
+  });
+
+  test('stores the two names, cleaned, and shows the full name', async () => {
+    const agent = request.agent(app);
+    await register(agent, { first_name: '  Sara  ', last_name: ' Abu   Zaid ' });
+    const user = await findUser('sara.auth@gju.edu.jo');
+    expect(user.first_name).toBe('Sara');
+    expect(user.last_name).toBe('Abu Zaid');
+    await login(agent);
+    expect((await agent.get('/items')).text).toContain('Sara Abu Zaid');
+  });
+
+  test('never blocks a last name that differs from the one in the email', async () => {
+    // The email would suggest "Auth", but the student's name is their own business.
+    const res = await register(request.agent(app), { email: 'a.auth@gju.edu.jo', last_name: 'Completely Different' });
+    expect(res.headers.location).toBe('/login');
+    expect((await findUser('a.auth@gju.edu.jo')).last_name).toBe('Completely Different');
+  });
+
+  test('the register page has two name fields, and loads the hint script', async () => {
+    const page = (await request(app).get('/register')).text;
+    expect(page).toContain('name="first_name"');
+    expect(page).toContain('name="last_name"');
+    expect(page).not.toContain('name="name"');
+    expect(page).toContain('/js/last-name-hint.js');
+    // The hint is only text added by the script; nothing is filled in by the server.
+    expect(page).toMatch(/id="last_name"[^>]*value=""/);
+  });
+
+  test('serves the hint script', async () => {
+    const res = await request(app).get('/js/last-name-hint.js');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/javascript/);
+  });
+
   test('accepts the university address in capitals', async () => {
     const res = await register(request.agent(app), { email: 'Sara.Auth@GJU.EDU.JO' });
 
@@ -94,8 +141,8 @@ describe('registration', () => {
     // The admin and the demo students were created before the rule. Same table, same login.
     const bcrypt = require('bcrypt');
     await pool.execute(
-      'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
-      ['Old', 'old.auth@gju.edu.jo', await bcrypt.hash(PASSWORD, 4)],
+      'INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)',
+      ['Old', 'Account', 'old.auth@gju.edu.jo', await bcrypt.hash(PASSWORD, 4)],
     );
     await pool.execute("UPDATE users SET email = 'legacy@findit.local' WHERE email = 'old.auth@gju.edu.jo'");
     try {
@@ -110,7 +157,7 @@ describe('registration', () => {
     await register(request.agent(app));
     const agent = request.agent(app);
 
-    const res = await register(agent, { name: 'Other Sara', email: 'SARA.AUTH@gju.edu.jo' });
+    const res = await register(agent, { first_name: 'Other Sara', email: 'SARA.AUTH@gju.edu.jo' });
 
     expect(res.headers.location).toBe('/register');
     const page = (await agent.get('/register')).text;
@@ -130,7 +177,7 @@ describe('registration', () => {
   test('escapes HTML in the echoed name', async () => {
     const agent = request.agent(app);
 
-    await register(agent, { name: '"><script>x</script>', email: 'bad' });
+    await register(agent, { first_name: '"><script>x</script>', email: 'bad' });
 
     expect((await agent.get('/register')).text).not.toContain('<script>x');
   });
@@ -151,7 +198,7 @@ describe('login and logout', () => {
     expect(sessionId(res)).not.toBe(sessionId(form));
     expect(res.headers['set-cookie'][0]).toMatch(/HttpOnly/);
     expect(res.headers['set-cookie'][0]).toMatch(/SameSite=Lax/);
-    expect((await agent.get('/')).text).toContain('Welcome, Sara.');
+    expect((await agent.get('/')).text).toContain('Welcome, Sara Auth.');
   });
 
   test('gives the same message for a wrong password and an unknown email', async () => {

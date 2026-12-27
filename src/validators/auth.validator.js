@@ -1,4 +1,5 @@
 const { ALLOWED_EMAIL_DOMAIN } = require('../config/security');
+const { validateName } = require('./name.validator');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,12 +13,9 @@ function normalizeEmail(value) {
 }
 
 function validateRegistration(body = {}) {
-  const values = { name: text(body.name).trim(), email: normalizeEmail(body.email) };
+  const { values: names, errors } = validateName(body);
+  const values = { ...names, email: normalizeEmail(body.email) };
   const password = text(body.password);
-  const errors = [];
-
-  if (!values.name) errors.push('Enter your name.');
-  else if (values.name.length > 100) errors.push('Name must be 100 characters or fewer.');
 
   if (values.email.length > 150 || !EMAIL_PATTERN.test(values.email)) {
     errors.push('Enter a valid email address.');
