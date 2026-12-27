@@ -40,7 +40,7 @@ Places are real GJU places: a campus (Main Campus in Mushaqar, or Jabal Amman), 
 - **Contact after approval.** The finder and the approved claimant see each other's email and, if they added one on their Profile page, a "Chat on WhatsApp" link with a ready message in English or Arabic.
 - **Notifications** for new claims, decisions and matches, with an unread count in the navbar.
 - **Report an item as suspicious** with a reason. The owner never sees who reported.
-- **Profile page** to edit first and last name and add an optional WhatsApp number.
+- **Profile page** to edit first and last name, add an optional WhatsApp number, change the password and turn on two-factor login.
 
 | Browse and filter | Suggested matches |
 |---|---|
@@ -63,6 +63,7 @@ An admin logs in through the same form and gets an **Admin** link. Every page un
 - **Items:** search and filter (including hidden items and items with a pending report), hide or unhide, delete (this also removes the item photo and every claim proof photo), or override the status. Setting a claimed item back to Open rejects its approved claim.
 - **Reports:** each suspicious report with its reason. Only admins see who reported. Dismiss it, or hide the item (which closes every waiting report on that item).
 - **Action log:** every admin change is written to `admin_actions` in the same transaction as the change.
+- **Security log:** logins, failed logins, lockouts, two-factor and password changes.
 
 | Overview | Items |
 |---|---|
@@ -77,7 +78,7 @@ An admin logs in through the same form and gets an **Admin** link. Every page un
 | Server | Node.js, Express 5 |
 | Database | MySQL (MariaDB in XAMPP) through `mysql2/promise`, parameterized queries only |
 | Pages | EJS templates and plain CSS: no frontend framework, no build step |
-| Accounts | `bcrypt`, `express-session` stored with `express-mysql-session`, `express-rate-limit` |
+| Accounts | `bcrypt`, `express-session` stored with `express-mysql-session`, `express-rate-limit`, `otpauth` and `qrcode` (two-factor), `helmet`, `zod` |
 | Photos | `multer` for uploads, `sharp` to re-encode them |
 | Input | `libphonenumber-js` for WhatsApp numbers, `flatpickr` for the date picker |
 | Tests | Jest and Supertest, plus a Playwright walkthrough that makes the screenshots |
@@ -144,18 +145,30 @@ The PDF of the use case diagram is in `docs/diagrams/`.
 
 ## Security and privacy
 
-- **Passwords** are hashed with bcrypt and never logged. The session is regenerated on login and destroyed on logout. The cookie is `httpOnly` and `sameSite: 'lax'`.
-- **CSRF token** on every POST form. Login is limited to 5 failed attempts per IP in 15 minutes.
-- **SQL injection:** parameterized queries only, and sort and filter columns are whitelisted.
-- **XSS:** EJS escapes all user data. Notification texts are plain text.
+The full checklist is in [docs/security-audit.md](docs/security-audit.md) and the reasoning (assets, attackers, STRIDE threats) in [docs/threat-model.md](docs/threat-model.md). Vulnerabilities can be reported privately: see [SECURITY.md](SECURITY.md).
+
+- **Passwords** are hashed with bcrypt and never logged. They need 10 or more characters, may not be a common password or the email, and are checked against known breaches (Have I Been Pwned, k-anonymity: only the first 5 characters of a hash are sent; if the service is down the check is skipped and logged).
+- **Login protection:** 5 wrong passwords lock that account for 15 minutes, on top of a per-address limit. A wrong password, an unknown email and a locked account all show the same message, so nobody can tell which emails exist.
+- **Two-factor login** (authenticator app, TOTP): optional for students, required for admins. Each code works once, there are ten one-time recovery codes (stored hashed), and turning it off needs the password and a code.
+- **Sessions:** a new id at login, password change and two-factor changes; 30 minutes idle and 8 hours at most; `httpOnly`, `sameSite=lax`, `Secure` over HTTPS. Changing the password logs out every other device.
+- **Security log** for admins (`/admin/security`): logins, failures, lockouts, two-factor and password changes, admin actions on accounts. Passwords and codes are never written to it.
+- **CSRF token** on every POST form. **Rate limits** on login, registration, codes, password changes, claims, reports, uploads and search.
+- **SQL injection:** parameterized queries only, sort and filter columns are whitelisted, and input goes through Zod schemas. The app connects as a MySQL user that cannot drop or alter tables.
+- **XSS and headers:** EJS escapes all user data. A strict Content-Security-Policy (own origin only, no inline code), frame denial, `nosniff`, a referrer policy, a locked-down `Permissions-Policy`, and cross-origin policies. An OWASP ZAP scan runs in CI.
+- **Admin access:** every `/admin` route is checked by a test (visitors are sent to log in, students get 403). The app refuses to start with a weak `SESSION_SECRET`, and in production with the database `root` user.
 - **Ownership is checked** on every edit, claim decision and status change, not only at login.
 - **Uploads:** JPEG, PNG or WebP only (checked from the first bytes of the file, not the name), 2 MB at most, server-generated file names. Every photo is re-encoded with `sharp`, which drops EXIF and GPS data.
 - **Photos are not static files.** `GET /items/:id/photo` applies the item's visibility rules, and a claim's proof photo is served only to the claimant, the finder and admins.
 - **Contact details** (email and phone) are read from the database only for an approved claim. A pending or rejected claimant never sees them, and an item page shows a reporter's name, never an email.
 - **No identity documents:** the app never asks for student ID numbers, and the proof form tells students not to upload photos of ID cards.
 - **Moderation:** hidden items return 404 to everyone except their owner and admins; disabled users are logged out on their next request.
+- **Supply chain:** `npm audit`, gitleaks and CodeQL in CI, Dependabot, GitHub secret scanning with push protection.
 
-Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the person owns it. See the future improvements.
+| Two-factor setup | Admin security log |
+|---|---|
+| ![Two-factor setup](docs/screenshots/two-factor-setup-desktop.png) | ![Security log](docs/screenshots/admin-security-log-desktop.png) |
+
+Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the person owns it, and registration says when an address is taken. Email verification would close both (see the future improvements).
 
 ## Testing
 
@@ -163,7 +176,7 @@ Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the
 npm test
 ```
 
-677 tests in 23 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
+849 tests in 32 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
 
 ```bash
 npm run screenshots
@@ -206,7 +219,7 @@ The app container starts only when the database reports healthy, then runs `db:s
 - `demo1@findit.local` to `demo5@findit.local` (students)
 - `demo.admin@findit.local` (admin)
 
-Their passwords are the ones you set as `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `.env`.
+Their passwords are the ones you set as `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `.env`. The demo admin, like any admin, is asked to set up two-factor login on the first log in.
 
 ## Future improvements
 
