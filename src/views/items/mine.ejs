@@ -12,4 +12,22 @@
     </div>
   </div>
 <% } %>
+
+<% if (claims.length > 0) { %>
+  <section class="claim-list">
+    <h2>Items I claimed</h2>
+    <ul class="claims">
+      <% claims.forEach((claim) => { %>
+        <li class="panel">
+          <p><a href="/items/<%= claim.item_id %>"><%= claim.item_title %></a>
+            <span class="status status-<%= claim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(claim.status) %></span></p>
+          <% if (claim.status === 'approved') { %>
+            <p>Contact <%= claim.finder_name %> at <a href="mailto:<%= claim.finder_email %>"><%= claim.finder_email %></a>
+              to collect it<%= claim.item_status === 'returned' ? ' (already marked as returned)' : '' %>.</p>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+<% } %>
 <%- include('../partials/footer') %>

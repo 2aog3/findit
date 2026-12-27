@@ -3,7 +3,9 @@ const itemController = require('../controllers/item.controller');
 const { requireLogin } = require('../middleware/auth');
 const { verifyCsrf } = require('../middleware/csrf');
 const { uploadPhoto } = require('../middleware/upload');
-const { loadItem, requireOwner, requireOpen } = require('../middleware/item');
+const {
+  loadItem, requireOwner, requireOwnerOrAdmin, requireOpen,
+} = require('../middleware/item');
 
 const router = express.Router();
 
@@ -19,6 +21,7 @@ router.post('/items', requireLogin, uploadPhoto, verifyCsrf, itemController.crea
 router.get('/items/:id', requireLogin, loadItem, itemController.show);
 router.get('/items/:id/edit', ownOpenItem, itemController.showEdit);
 router.post('/items/:id', ownOpenItem, uploadPhoto, verifyCsrf, itemController.update);
+router.post('/items/:id/return', requireLogin, loadItem, requireOwnerOrAdmin, verifyCsrf, itemController.markReturned);
 router.post('/items/:id/delete', ownOpenItem, verifyCsrf, itemController.remove);
 
 module.exports = router;

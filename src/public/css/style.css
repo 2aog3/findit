@@ -369,3 +369,10 @@ ul.flash { list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Matches and claims ---------- */
+.matches, .claim-box, .claim-list { margin-top: var(--space-6); }
+.match-score { font-weight: 700; color: var(--primary); }
+.claims { list-style: none; padding: 0; display: grid; gap: var(--space-4); }
+.proof { white-space: pre-wrap; overflow-wrap: anywhere; }
+.inline-form { margin-top: var(--space-5); }

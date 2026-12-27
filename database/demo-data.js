@@ -7,10 +7,16 @@ const item = (type, title, category, color, building, spot, room, date, descript
 });
 
 // Made up, without photos, so that the second campus is not empty in a demo.
-const jabal = (type, title, category, color, building, spot, date, description) => ({
-  ...item(type, title, category, color, building, spot, null, date, description, null),
+const jabal = (type, title, category, color, building, spot, date, description, room = null) => ({
+  ...item(type, title, category, color, building, spot, room, date, description, null),
   campus: 'Jabal Amman Campus',
 });
+
+// Made up, without photos: lost reports that match the real found items above, so that
+// matching can be shown. Each belongs to a different demo student than its found item.
+const lostMatch = (title, category, color, building, spot, room, date, description) => (
+  item('lost', title, category, color, building, spot, room, date, description, null)
+);
 
 module.exports = [
   item('found', 'Silver charm bracelet', 'Accessories', 'Silver', 'Outdoor Areas', 'Outdoor / yard', null,
@@ -46,4 +52,19 @@ module.exports = [
     '2026-11-24', 'Left on a drawing table after a studio session.'),
   jabal('lost', 'Gray scarf', 'Clothing', 'Gray', 'Beit Al Sabbagh', 'German Lounge',
     '2026-12-01', 'A plain knitted scarf.'),
+  // Made up, to show matching. The order decides the owner, and none owns its match.
+  lostMatch('Kia key with a red strap', 'Keys', 'Black', 'Building D', 'Classroom', 'D013',
+    '2026-11-02', 'My Kia smart key, probably left on a desk in the D013 classroom.'),
+  lostMatch('Black scientific calculator', 'Electronics', 'Black', 'Building L', 'Outdoor / yard', null,
+    '2026-06-09', 'Lost it near the library. It has a scratch on the cover.'),
+  lostMatch('White phone charger', 'Electronics', 'White', 'Building H', 'Corridor', null,
+    '2026-05-18', 'A white plug with a Lightning cable, left near the stairs.'),
+  lostMatch('Silver bracelet with charms', 'Accessories', 'Silver', 'Outdoor Areas', 'Outdoor / yard', null,
+    '2026-04-30', 'Lost on campus near the main sign.'),
+  lostMatch('Black tablet', 'Electronics', 'Black', 'Building L', 'Library hall', null,
+    '2026-11-03', 'A tablet in a black cover, lost somewhere around the library.'),
+  jabal('found', 'Black folding umbrella', 'Accessories', 'Black', 'Darat Othman Bdeir', 'Classroom',
+    '2026-12-10', 'Left under a desk in a classroom.', 'SI202'),
+  jabal('lost', 'Black umbrella', 'Accessories', 'Black', 'Darat Ibrahim Hashem', 'Classroom',
+    '2026-12-11', 'A folding umbrella. The classroom was on the second floor.', 'SI202'),
 ];

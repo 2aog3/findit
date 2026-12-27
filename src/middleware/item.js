@@ -22,6 +22,14 @@ function requireOwner(req, res, next) {
   return next();
 }
 
+// The finder, or an admin, may mark a claimed item as returned.
+function requireOwnerOrAdmin(req, res, next) {
+  if (req.item.user_id !== req.user.id && req.user.role !== 'admin') {
+    return next(Object.assign(new Error('Not your item'), { status: 403 }));
+  }
+  return next();
+}
+
 // Once a claim is approved, the item can no longer be edited or deleted.
 function requireOpen(req, res, next) {
   if (req.item.status !== 'open') {
@@ -31,4 +39,4 @@ function requireOpen(req, res, next) {
   return next();
 }
 
-module.exports = { loadItem, requireOwner, requireOpen, canSee, notFoundError };
+module.exports = { loadItem, requireOwner, requireOwnerOrAdmin, requireOpen, canSee, notFoundError };

@@ -1,0 +1,23 @@
+<section class="matches">
+  <h2>Suggested matches</h2>
+  <p>Items from other students that look like this one. Check the details before you contact anyone.</p>
+  <ul class="card-grid">
+    <% matches.forEach((match) => { %>
+      <li class="card">
+        <% if (match.item.photo_path) { %>
+          <img class="photo" src="/items/<%= match.item.id %>/photo" alt="" loading="lazy">
+        <% } else { %>
+          <div class="photo photo-none">No photo</div>
+        <% } %>
+        <div class="card-body">
+          <%- include('badges', { item: match.item }) %>
+          <h3><a href="/items/<%= match.item.id %>"><%= match.item.title %></a></h3>
+          <p class="match-score"><%= match.score %>% match</p>
+          <p><%= match.reasons.join(' · ') %></p>
+          <p><%= placeText(match.item) %></p>
+          <p><%= capitalize(match.item.type) %> on <%= formatDate(match.item.event_date) %></p>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+</section>

@@ -1,4 +1,6 @@
 const itemModel = require('../models/item.model');
+const claimModel = require('../models/claim.model');
+const { rankMatches } = require('../services/match.service');
 const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
 const { validateItem, parseSearch, today } = require('../validators/item.validator');
 const { UPLOAD_DIR } = require('../config/multer');
@@ -35,7 +37,8 @@ async function showSearch(req, res) {
 
 async function showMine(req, res) {
   const items = await itemModel.findByOwner(req.user.id);
-  res.render('items/mine', { title: 'My items', items });
+  const claims = await claimModel.findAllByClaimant(req.user.id);
+  res.render('items/mine', { title: 'My items', items, claims });
 }
 
 function showNew(req, res) {
@@ -72,12 +75,54 @@ async function create(req, res) {
   return res.redirect(`/items/${id}`);
 }
 
-function show(req, res) {
+// What the item page shows depends on who is looking. Proof goes only to the finder and
+// admins (and a claimant sees their own); an email goes only to the finder and the
+// approved claimant, and only after approval.
+async function show(req, res) {
+  const { item, user } = req;
+  const isOwner = item.user_id === user.id;
+  const isAdmin = user.role === 'admin';
+
+  let matches = [];
+  let claims = [];
+  let myClaim = null;
+  let finderEmail = null;
+
+  // Matches are suggestions for the owner of an item that is still open.
+  if (isOwner && item.status === 'open') {
+    matches = rankMatches(item, await itemModel.findMatchCandidates(item));
+  }
+  if (item.type === 'found') {
+    if (isOwner || isAdmin) claims = await claimModel.findByItem(item.id);
+    else {
+      myClaim = await claimModel.findByClaimant(item.id, user.id);
+      if (myClaim?.status === 'approved') finderEmail = await claimModel.findFinderEmail(item.id);
+    }
+  }
+
   res.render('items/show', {
-    title: req.item.title,
-    item: req.item,
-    isOwner: req.item.user_id === req.user.id,
+    title: item.title,
+    item,
+    isOwner,
+    isAdmin,
+    matches,
+    claims,
+    myClaim,
+    finderEmail,
+    canClaim: item.type === 'found' && item.status === 'open' && !isOwner && !myClaim,
+    canReturn: item.status === 'claimed' && (isOwner || isAdmin),
+    values: res.locals.flash?.old || {},
   });
+}
+
+// claimed -> returned. The model's WHERE clause is the transition rule.
+async function markReturned(req, res) {
+  const finderOnly = req.user.role === 'admin' ? null : req.user.id;
+  const returned = await itemModel.markReturned(req.item.id, finderOnly);
+  req.flash(returned
+    ? { success: 'The item is marked as returned.' }
+    : { errors: ['Only a claimed item can be marked as returned.'] });
+  return res.redirect(`/items/${req.item.id}`);
 }
 
 function showEdit(req, res) {
@@ -144,5 +189,5 @@ async function sendPhoto(req, res, next) {
 }
 
 module.exports = {
-  showSearch, showMine, showNew, create, show, showEdit, update, remove, sendPhoto,
+  showSearch, showMine, showNew, create, show, showEdit, update, remove, sendPhoto, markReturned,
 };

@@ -32,6 +32,20 @@
         </form>
       </details>
     <% } %>
+
+    <% if (canReturn) { %>
+      <form class="inline-form" method="post" action="/items/<%= item.id %>/return">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <p>Once the item has been handed over, mark it as returned.</p>
+        <button class="button" type="submit">Mark as returned</button>
+      </form>
+    <% } %>
+
+    <%- include('../partials/claim-section') %>
   </article>
 </div>
+
+<% if (matches.length > 0) { %>
+  <%- include('../partials/matches', { matches }) %>
+<% } %>
 <%- include('../partials/footer') %>

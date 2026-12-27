@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const MATCH = require('../config/matching');
 
 const COLUMNS = `id, user_id, type, title, category, color, campus, building, spot, room,
   event_date, description, photo_path, status, is_hidden, created_at`;
@@ -100,4 +101,38 @@ async function findByOwner(userId) {
   return rows;
 }
 
-module.exports = { create, findById, update, remove, search, findByOwner };
+// The status guard in the WHERE clause is the transition rule: only a claimed item can be
+// returned. ownerId limits it to the finder; pass null for an admin.
+async function markReturned(id, ownerId) {
+  const [result] = await pool.execute(
+    `UPDATE items SET status = 'returned'
+     WHERE id = ? AND status = 'claimed' AND (? IS NULL OR user_id = ?)`,
+    [id, ownerId, ownerId],
+  );
+  return result.affectedRows === 1;
+}
+
+// Open, visible items of the opposite type from another student, close enough in date
+// to be a possible pair. This is only a prefilter: the match service scores them.
+// Category is not filtered, because 60 points are possible without it.
+async function findMatchCandidates(item) {
+  const oppositeType = item.type === 'lost' ? 'found' : 'lost';
+  // A found item may be up to a day older than the lost report it answers.
+  const dateCondition = item.type === 'lost'
+    ? 'event_date >= DATE_SUB(?, INTERVAL ? DAY)'
+    : 'event_date <= DATE_ADD(?, INTERVAL ? DAY)';
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS} FROM items
+     WHERE type = ? AND status = 'open' AND is_hidden = FALSE AND user_id <> ?
+       AND ${dateCondition}
+     ORDER BY ABS(DATEDIFF(event_date, ?)) ASC, id DESC
+     LIMIT ?`,
+    [oppositeType, item.user_id, item.event_date, MATCH.maxFoundBeforeLostDays,
+      item.event_date, MATCH.maxCandidates],
+  );
+  return rows;
+}
+
+module.exports = {
+  create, findById, update, remove, search, findByOwner, markReturned, findMatchCandidates,
+};
