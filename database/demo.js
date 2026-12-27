@@ -86,7 +86,7 @@ async function saveArt(png, saved) {
 // Items, claims, notifications and reports of demo-story.js. `studentIds` is by student number.
 // Only items that are new in this run get their claims, notifications and reports, so running
 // the loader again adds nothing. Returns how many items were added.
-async function loadStory(connection, story, studentIds, today, saved) {
+async function loadStory(connection, story, studentIds, today, saved, adminId) {
   const fresh = new Map();
 
   for (const entry of story.items) {
@@ -153,12 +153,26 @@ async function loadStory(connection, story, studentIds, today, saved) {
   for (const entry of story.reports) {
     const target = fresh.get(entry.item);
     if (!target) continue;
-    await connection.execute(
+    const reportAgo = Math.max(target.ago - entry.after, 1);
+    const [report] = await connection.execute(
       'INSERT INTO reports (item_id, reporter_id, reason, status, created_at) VALUES (?, ?, ?, ?, ?)',
-      [target.id, studentIds[entry.by], entry.reason, entry.status, `${dayString(today, Math.max(target.ago - entry.after, 1))} ${clock(seedOf(entry.reason))}`],
+      [target.id, studentIds[entry.by], entry.reason, entry.status, `${dayString(today, reportAgo)} ${clock(seedOf(entry.reason))}`],
     );
     // An actioned report is one the admin acted on: the item is hidden from everyone else.
     if (entry.status === 'actioned') await connection.execute('UPDATE items SET is_hidden = TRUE WHERE id = ?', [target.id]);
+
+    // A reviewed report is something the demo admin did, so it is in the admin log, worded as the
+    // admin service words it. The review came a day after the report.
+    if (entry.status !== 'pending') {
+      const summary = entry.status === 'dismissed'
+        ? `Dismissed report #${report.insertId} on "${target.title}"`
+        : `Hid "${target.title}" after report #${report.insertId}`;
+      await connection.execute(
+        'INSERT INTO admin_actions (admin_id, action, target_type, target_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [adminId, entry.status === 'dismissed' ? 'dismiss_report' : 'action_report', 'report', report.insertId, summary,
+          `${dayString(today, Math.max(reportAgo - 1, 0))} ${clock(seedOf(entry.reason) + 4)}`],
+      );
+    }
   }
 
   if (notifications.length > 0) {
@@ -188,7 +202,7 @@ async function loadDemo(connection, {
     const studentHash = await bcrypt.hash(passwords.student, BCRYPT_COST);
     const studentIds = [];
     for (const student of story.students) studentIds.push(await upsertUser(connection, student, 'student', studentHash));
-    await upsertUser(connection, story.admin, 'admin', await bcrypt.hash(passwords.admin, BCRYPT_COST));
+    const adminId = await upsertUser(connection, story.admin, 'admin', await bcrypt.hash(passwords.admin, BCRYPT_COST));
 
     for (const [index, item] of items.entries()) {
       const userId = studentIds[index % REAL_OWNERS];
@@ -210,7 +224,7 @@ async function loadDemo(connection, {
           item.building, item.spot, item.room, item.event_date, item.description, photoPath, `${item.event_date} 12:00:00`],
       );
     }
-    added += await loadStory(connection, story, studentIds, today, saved);
+    added += await loadStory(connection, story, studentIds, today, saved, adminId);
     await connection.commit();
     return added;
   } catch (error) {

@@ -368,6 +368,24 @@ describe('demo data', () => {
       expect(list.filter((one) => one.status !== 'actioned').every((one) => !one.is_hidden)).toBe(true);
     });
 
+    test('puts each reviewed report in the admin log, once', async () => {
+      await loadDemo(connection, madeUpOnly);
+      await loadDemo(connection, madeUpOnly);
+      const log = await rows(
+        `SELECT admin_actions.*, users.email FROM admin_actions JOIN users ON users.id = admin_actions.admin_id
+         WHERE users.email = 'demo.admin@findit.local' ORDER BY admin_actions.id`,
+      );
+      const reviewed = story.reports.filter((one) => one.status !== 'pending');
+      expect(log).toHaveLength(reviewed.length);
+      expect(new Set(log.map((one) => one.action))).toEqual(new Set(['dismiss_report', 'action_report']));
+      expect(log.every((one) => one.target_type === 'report' && one.summary.length <= 255)).toBe(true);
+      // Each entry names a real report, and the report's status agrees with the entry.
+      for (const entry of log) {
+        const [report] = await rows('SELECT status FROM reports WHERE id = ?', [entry.target_id]);
+        expect(report.status).toBe(entry.action === 'dismiss_report' ? 'dismissed' : 'actioned');
+      }
+    });
+
     test('with the real photos, adds those items too, owned by the first four students', async () => {
       const total = demoItems.length + story.items.length;
       expect(await loadDemo(connection, { photoDir, passwords })).toBe(total);

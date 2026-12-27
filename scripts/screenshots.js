@@ -536,6 +536,171 @@ async function main() {
       assert(Y.url().endsWith('/login'), 'still logged in after logging out');
     });
 
+    // ------------------------------------------------------------ the admin: every action
+    console.log('Admin');
+    const adminSession = await login(browser, 'admin');
+    const A = adminSession.page;
+    const stat = async (label) => Number(await A.locator('.stat').filter({ hasText: label }).first().locator('.stat-value').innerText());
+    // A string in hasText ignores case, so "Black wallet" would also find "My black wallet": use a
+    // case-sensitive pattern.
+    const rowOf = (page, title) => page.locator('.admin-row').filter({ hasText: new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first();
+    // A form post is a redirect, so wait for the navigation it causes (the page's old load event has already happened).
+    const submit = (page, button) => Promise.all([page.waitForNavigation(), button.click()]);
+
+    await step('a student gets 403 on every admin page; a visitor is sent to log in', async () => {
+      for (const url of ['/admin', '/admin/users', '/admin/items', '/admin/reports']) {
+        const response = await L.goto(`${BASE}${url}`);
+        assert(response.status() === 403, `${url} gives a student ${response.status()}`);
+      }
+      assert(await L.locator('a[href="/admin"]').count() === 0, 'a student sees the Admin link');
+      const guestContext = await browser.newContext();
+      const guestPage = await guestContext.newPage();
+      await guestPage.goto(`${BASE}/admin`);
+      assert(guestPage.url().endsWith('/login'), `a visitor went to ${guestPage.url()}`);
+      await guestContext.close();
+    });
+    await step('the dashboard shows the counts of the database, the waiting reports and the log', async () => {
+      await A.goto(`${BASE}/admin`);
+      assert(await A.locator('.nav-links a[href="/admin"][aria-current=page]').count() === 1, 'the Admin link is not marked');
+      const total = (await sql('SELECT COUNT(*) AS n FROM items'))[0].n;
+      assert((await stat('All items')) === total, `All items shows ${await stat('All items')}, the database has ${total}`);
+      const accounts = (await sql('SELECT COUNT(*) AS n FROM users'))[0].n;
+      assert((await stat('Accounts')) === accounts, 'Accounts does not match the database');
+      const waiting = (await sql("SELECT COUNT(*) AS n FROM reports WHERE status = 'pending'"))[0].n;
+      assert(waiting >= 3 && (await stat('Suspicious reports waiting')) === waiting, `waiting reports show ${await stat('Suspicious reports waiting')}, the database has ${waiting}`);
+      const claims = (await sql("SELECT COUNT(*) AS n FROM claims WHERE status = 'pending'"))[0].n;
+      assert((await stat('Claims waiting')) === claims, 'pending claims do not match');
+      assert((await stat('Returned this month')) >= 1, 'no item was returned this month (Rana returned one a moment ago)');
+      assert(await A.locator('.admin-log li').count() >= 2, 'the demo admin log is empty');
+    });
+    await step('users: search, disable a student (logged out, cannot log in), enable again, never yourself', async () => {
+      await A.goto(`${BASE}/admin/users`);
+      await A.fill('#q', 'demo5@findit');
+      await submit(A, A.locator('main form.filters button[type=submit]'));
+      assert(await A.locator('.admin-row').count() === 1, 'the search did not narrow the list to Dana');
+      await submit(A, rowOf(A, 'demo5@findit.local').getByRole('button', { name: /Disable/ }));
+      // The account itself is checked rather than the message: the integration tests cover the message.
+      assert((await sql("SELECT is_active FROM users WHERE email = 'demo5@findit.local'"))[0].is_active === 0, 'the account is still active');
+      assert(await rowOf(A, 'demo5@findit.local').locator('.status-hidden').count() === 1, 'no Disabled badge');
+      await D.goto(`${BASE}/items`);
+      assert(D.url().endsWith('/login'), 'Dana is still logged in after being disabled');
+      const retry = await browser.newContext();
+      const retryPage = await retry.newPage();
+      await retryPage.goto(`${BASE}/login`);
+      await retryPage.fill('#email', 'demo5@findit.local');
+      await retryPage.fill('#password', passwords.student);
+      watch(retryPage, 'retry');
+      await Promise.all([retryPage.waitForResponse((response) => response.url() === `${BASE}/login` && response.request().method() === 'GET'), retryPage.click('main form.form button[type=submit]')]);
+      assert(/disabled/.test(await flash(retryPage)), `a disabled student was not refused: ${retryPage.url()} ${await retryPage.locator('main').innerText()}`);
+      await retry.close();
+      await A.goto(`${BASE}/admin/users?status=disabled`);
+      await shoot(A, 'admin-users');
+      await submit(A, rowOf(A, 'demo5@findit.local').getByRole('button', { name: /Enable/ }));
+      assert((await sql("SELECT is_active FROM users WHERE email = 'demo5@findit.local'"))[0].is_active === 1, 'the account is still disabled');
+      const again = await login(browser, 'dana');
+      assert(!again.page.url().includes('/login'), 'Dana cannot log in after being enabled');
+      await again.context.close();
+      // Admin accounts have no button, so nobody can disable themselves or another admin.
+      await A.goto(`${BASE}/admin/users?q=demo.admin`);
+      assert(await rowOf(A, 'demo.admin@findit.local').locator('button').count() === 0, 'an admin account has a Disable button');
+    });
+    await step('items: hidden ones are listed, hide and unhide change what students see', async () => {
+      await A.goto(`${BASE}/admin/items?visibility=hidden`);
+      assert(/Knitted beanie/.test(await text(A)), 'the hidden beanie is not listed');
+      assert(!/Casio watch/.test(await text(A)), 'a visible item is in the hidden filter');
+      await A.goto(`${BASE}/admin/items?q=${encodeURIComponent('Black wallet')}`);
+      await submit(A, rowOf(A, 'Black wallet').getByRole('button', { name: /^Hide/ }));
+      assert(/Item hidden/.test(await flash(A)), 'no confirmation');
+      const walletId = await idOf('Black wallet');
+      assert((await L.goto(`${BASE}/items/${walletId}`)).status() === 404, 'a student can still open the hidden wallet');
+      await submit(A, rowOf(A, 'Black wallet').getByRole('button', { name: /^Unhide/ }));
+      assert((await L.goto(`${BASE}/items/${walletId}`)).status() === 200, 'the wallet is still hidden after Unhide');
+      await A.goto(`${BASE}/admin/items`);
+      await shoot(A, 'admin-items');
+    });
+    await step('items: filters narrow by type, status and pending reports', async () => {
+      await A.goto(`${BASE}/admin/items`);
+      await A.selectOption('#type', 'found');
+      await A.selectOption('#status', 'claimed');
+      await submit(A, A.locator('main form.filters button[type=submit]'));
+      assert(/Toyota car key/.test(await text(A)) && !/Blue backpack/.test(await text(A)), 'type and status filters are wrong');
+      await A.goto(`${BASE}/admin/items?visibility=flagged`);
+      assert(/Chemistry textbook/.test(await text(A)), 'the item reported by Yousef is not flagged');
+    });
+    await step('items: the status override, and going back to open rejects the approved claim', async () => {
+      await A.goto(`${BASE}/admin/items?q=${encodeURIComponent('Silver ring')}`);
+      const ringId = await idOf('Silver ring');
+      const before = await sql("SELECT status FROM claims WHERE item_id = ? AND status = 'approved'", [ringId]);
+      assert(before.length === 1, 'the demo ring has no approved claim');
+      await rowOf(A, 'Silver ring').locator('select[name=status]').selectOption('open');
+      await submit(A, rowOf(A, 'Silver ring').getByRole('button', { name: 'Set status' }));
+      assert(/approved claim was rejected/.test(await flash(A)), `unexpected message: ${await flash(A)}`);
+      assert((await sql('SELECT status FROM items WHERE id = ?', [ringId]))[0].status === 'open', 'the item is not open');
+      assert((await sql("SELECT COUNT(*) AS n FROM claims WHERE item_id = ? AND status = 'approved'", [ringId]))[0].n === 0, 'an approved claim is left on an open item');
+      await rowOf(A, 'Silver ring').locator('select[name=status]').selectOption('returned');
+      await submit(A, rowOf(A, 'Silver ring').getByRole('button', { name: 'Set status' }));
+      const ring = (await sql('SELECT status, returned_at FROM items WHERE id = ?', [ringId]))[0];
+      assert(ring.status === 'returned' && ring.returned_at, 'returned_at is not set by the override');
+    });
+    await step('items: delete removes the item, its claims and every photo file', async () => {
+      const umbrellaId = await idOf('Folding umbrella');
+      const files = [
+        ...(await sql('SELECT photo_path AS file FROM items WHERE id = ?', [umbrellaId])),
+        ...(await sql('SELECT proof_photo_path AS file FROM claims WHERE item_id = ?', [umbrellaId])),
+      ].map((one) => one.file).filter(Boolean);
+      assert(files.length >= 2, `expected an item photo and a proof photo, found ${files.length} file(s)`);
+      for (const file of files) await fs.access(path.join(UPLOAD_DIR, file));
+
+      await A.goto(`${BASE}/admin/items?q=${encodeURIComponent('Folding umbrella')}`);
+      const umbrella = rowOf(A, 'Folding umbrella');
+      await umbrella.locator('summary').click();
+      await submit(A, umbrella.getByRole('button', { name: 'Delete item' }));
+      // The rows and files below are what matters; the message is the one thing a stray request could use up.
+      assert((await sql('SELECT id FROM items WHERE id = ?', [umbrellaId])).length === 0, 'the item is still in the database');
+      assert((await sql('SELECT id FROM claims WHERE item_id = ?', [umbrellaId])).length === 0, 'its claims are still there');
+      for (const file of files) {
+        const left = await fs.access(path.join(UPLOAD_DIR, file)).then(() => true, () => false);
+        assert(!left, `${file} was not deleted from the upload folder`);
+      }
+    });
+    await step('reports: see the item, reason and reporter; dismiss one, hide the item of another', async () => {
+      await A.goto(`${BASE}/admin/reports`);
+      const chem = rowOf(A, 'Chemistry textbook');
+      assert(/copy of another post/.test(await chem.innerText()), 'the reason is not shown');
+      assert(/Yousef/.test(await chem.innerText()) && /demo4@findit\.local/.test(await chem.innerText()), 'the reporter is not shown to the admin');
+      await shoot(A, 'admin-reports');
+
+      await submit(A, chem.getByRole('button', { name: /^Dismiss/ }));
+      assert(/Report dismissed/.test(await flash(A)), 'no confirmation');
+      assert(await A.locator('.admin-row').filter({ hasText: 'Chemistry textbook' }).count() === 0, 'a dismissed report is still waiting');
+      assert((await L.goto(`${BASE}/items/${await idOf('Chemistry textbook')}`)).status() === 200, 'dismissing hid the item');
+
+      // Layla reported the hoodie, and an owner always sees their own item, so Omar checks.
+      const hoodieId = await idOf('Yellow hoodie');
+      assert((await O.goto(`${BASE}/items/${hoodieId}`)).status() === 200, 'the hoodie is hidden before it was reviewed');
+      await A.goto(`${BASE}/admin/reports`);
+      await submit(A, rowOf(A, 'Yellow hoodie').getByRole('button', { name: /^Hide item/ }));
+      assert(/Item hidden and the report closed/.test(await flash(A)), `no confirmation: ${await flash(A)}`);
+      assert((await O.goto(`${BASE}/items/${hoodieId}`)).status() === 404, 'the hoodie is still visible to students');
+      assert((await L.goto(`${BASE}/items/${hoodieId}`)).status() === 200, 'the owner can no longer see their own hidden item');
+      assert((await sql("SELECT COUNT(*) AS n FROM reports WHERE item_id = ? AND status = 'pending'", [hoodieId]))[0].n === 0, 'a report is still waiting on the hidden item');
+
+      await A.goto(`${BASE}/admin/reports?status=all`);
+      assert(/Dismissed/.test(await text(A)) && /Item hidden/.test(await text(A)), 'the history does not show both decisions');
+    });
+    await step('the log lists what the admin just did, newest first, with the right counts', async () => {
+      await A.goto(`${BASE}/admin`);
+      const entries = await A.locator('.admin-log-summary').allInnerTexts();
+      assert(/Hid "Yellow hoodie" after report/.test(entries[0]), `the newest entry is "${entries[0]}"`);
+      for (const expected of [/Dismissed report #\d+ on "Chemistry textbook"/, /Deleted item "Folding umbrella"/, /Changed "Silver ring"/, /Disabled the account of/, /Enabled the account of/, /Unhid item "Black wallet"/]) {
+        assert(entries.some((entry) => expected.test(entry)), `no log entry for ${expected}`);
+      }
+      assert((await sql("SELECT COUNT(*) AS n FROM admin_actions WHERE summary LIKE 'Deleted item%'"))[0].n === 1, 'the delete was logged more than once');
+      assert((await stat('Suspicious reports waiting')) === (await sql("SELECT COUNT(*) AS n FROM reports WHERE status = 'pending'"))[0].n, 'the waiting count is out of date');
+      await shoot(A, 'admin-dashboard');
+    });
+    await adminSession.context.close();
+
     for (const session of [layla, dana, omar, rana, yousef]) await session.context.close();
   } finally {
     if (browser) await browser.close();
