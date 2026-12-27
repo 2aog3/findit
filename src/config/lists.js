@@ -1,14 +1,12 @@
-// The fixed lists used by the forms, the validator and the search filters.
+// Fixed lists for the forms, validators and search filters.
 
-// The only place the cafeteria names are written. To rename one, change its line:
-// items store the spot as "Cafeteria", so no data needs updating.
+// Cafeteria names live here only. Items store the spot as "Cafeteria", so renaming needs no data change.
 const CAFETERIA_NAME = 'Mensa by Alee';
 const JABAL_CAFETERIA_NAME = "Dar Ni'meh";
 
-// GJU Main Campus buildings. "name" is stored on an item; "detail" is only shown, so it can
-// change freely. "letter" is the first character of the building's room numbers,
-// such as H202: Building H, floor 2, room 02. The ground floor is 0 (D013).
-// "cafeteria" replaces the word "Cafeteria" for that building's cafeteria.
+// Main Campus buildings. "name" is stored, "detail" is only shown. "letter" starts the room numbers
+// (H202 = Building H, floor 2, room 02; ground floor is 0, as in D013). "cafeteria" replaces
+// the word "Cafeteria" for that building.
 const MAIN_BUILDINGS = [
   { name: 'Building A', detail: 'Presidency, IT Center', letter: 'A' },
   { name: 'Building B', letter: 'B' },
@@ -35,14 +33,11 @@ const MAIN_BUILDINGS = [
   { name: 'Other' },
 ];
 
-// The Jabal Amman Campus has a main building, "SI", split into named sections,
-// and Beit Al Sabbagh, a separate building facing it. "code" is shown before an
-// SI section's name and starts its room numbers, such as SI202: floor 2, room 02.
-// Either section can have any SI room.
+// Jabal Amman: the main building "SI" is split into named sections, and Beit Al Sabbagh faces it.
+// "code" goes before an SI section name and starts its rooms (SI202). Either section can have any SI room.
 const inSI = (name, extra) => ({ name, code: 'SI', ...extra });
 
-// Each campus has its own buildings and spots. "shortName" is put in front of
-// the place on item cards; Main Campus needs none.
+// "shortName" goes in front of the place on item cards; Main Campus needs none.
 const CAMPUSES = [
   {
     name: 'Main Campus',
@@ -67,7 +62,7 @@ const CAMPUSES = [
   },
 ];
 
-// Every value once, for the search filters.
+// each value once, for the search filters
 const unique = (values) => [...new Set(values)];
 
 module.exports = {

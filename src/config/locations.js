@@ -1,11 +1,10 @@
-// How a campus, building, spot and room are looked up and written on screen.
+// Looks up campuses, buildings and rooms, and writes them for the screen.
 const { CAMPUSES, CAFETERIA_NAME } = require('./lists');
 
 const BUILDINGS = CAMPUSES.flatMap((campus) => campus.buildings);
 
 const findCampus = (name) => CAMPUSES.find((campus) => campus.name === name);
 
-// The first building with this name, on one campus or on any.
 function findBuilding(name, campus) {
   const buildings = campus ? findCampus(campus)?.buildings || [] : BUILDINGS;
   return buildings.find((building) => building.name === name);
@@ -13,10 +12,10 @@ function findBuilding(name, campus) {
 
 const campusLabel = (name) => findCampus(name)?.label || name;
 
-// What a building's room numbers start with, if it has numbered rooms.
+// the room prefix (a letter or SI), or null when the building has no numbered rooms
 const roomPrefix = (building) => building?.letter || building?.code;
 
-// "SI · Beit Al Sabbagh" for a Jabal Amman section, otherwise just the name.
+// "SI · Darat Ibrahim Hashem" for a Jabal Amman section, otherwise the plain name
 function buildingName(name) {
   const code = findBuilding(name)?.code;
   return code ? `${code} · ${name}` : name;
@@ -28,7 +27,7 @@ function buildingLabel(name) {
   return detail ? `${name} (${detail})` : buildingName(name);
 }
 
-// The part in brackets of buildingLabel, for showing on its own line: "Library".
+// just the bracket part of buildingLabel, e.g. "Library"
 const buildingDetail = (name) => findBuilding(name)?.detail || '';
 
 function spotLabel(building, spot) {
@@ -36,12 +35,11 @@ function spotLabel(building, spot) {
   return findBuilding(building)?.cafeteria || spot;
 }
 
-// The dropdowns cannot know which building is chosen, so they name the
-// campus's cafeterias.
+// a dropdown can't know the building yet, so it names the campus's cafeterias
 function spotOptionLabel(spot, campus) {
   if (spot !== 'Cafeteria') return spot;
   const withCafeteria = findCampus(campus).buildings.filter((building) => building.cafeteria);
-  // Jabal Amman has one building, so there is no letter to add.
+  // no letter to add on Jabal Amman
   if (withCafeteria[0].code) return withCafeteria[0].cafeteria;
   const letters = withCafeteria.map((building) => building.letter);
   return `${spot} (${CAFETERIA_NAME} in ${letters.join(' and ')})`;

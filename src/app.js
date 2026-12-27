@@ -23,37 +23,34 @@ const securityHeaders = require('./middleware/security-headers');
 const app = express();
 
 app.disable('x-powered-by');
-// Behind a hosting provider's proxy, the app sees the proxy's address and plain http. Trusting
-// it gives the real client address (for the rate limits) and lets the secure cookie work.
+// behind a host's proxy the app sees the proxy's address and plain http; trusting it gives the real client address (rate limits) and secure cookies
 if (env.isProduction) app.set('trust proxy', env.trustProxy);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 Object.assign(app.locals, viewHelpers);
 
-// First, so that every response has the headers: pages, static files and errors.
+// first, so every response has the headers (pages, static files, errors)
 app.use(securityHeaders);
 app.use(express.static(path.join(__dirname, 'public')));
-// The phone library's own browser build, for formatting a number as it is typed. Only this
-// one file is served, not the rest of node_modules.
+// the phone library's browser build, for formatting while typing; only this file is served, not node_modules
 const PHONE_BUNDLE = path.join(__dirname, '../node_modules/libphonenumber-js/bundle/libphonenumber-max.js');
-// The date picker, served from here (no CDN), one file each.
+// date picker, served locally (no CDN)
 const FLATPICKR_DIR = path.join(__dirname, '../node_modules/flatpickr/dist');
 app.get('/vendor/flatpickr.min.js', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.js'), { maxAge: '1d' }));
 app.get('/vendor/flatpickr.min.css', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.css'), { maxAge: '1d' }));
 app.get('/vendor/libphonenumber-max.js', (req, res) => res.sendFile(PHONE_BUNDLE, { maxAge: '1d' }));
 app.use(express.urlencoded({ extended: false }));
 
-// Order matters: everything below needs the session.
+// order matters: everything below needs the session
 app.use(sessionMiddleware);
 app.use(loadUser);
 app.use(photoRoutes);
-// After the session is read, so a logged-in student is counted on their own. Below the photo
-// routes, so a page full of pictures does not use up the allowance.
+// after the session, so a student is counted alone; below the photo routes so a page of pictures does not use it up
 app.use(siteLimiter);
 app.use(flash);
 app.use(csrfLocals);
 app.use(loadUnreadCount);
-// Lets the navbar mark the current page.
+// lets the navbar mark the current page
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.currentType = typeof req.query.type === 'string' ? req.query.type : '';
@@ -69,7 +66,7 @@ app.use('/', notificationRoutes);
 app.use('/', profileRoutes);
 app.use('/admin', adminRoutes);
 
-// Keep these two last.
+// keep these last
 app.use(notFound);
 app.use(errorHandler);
 

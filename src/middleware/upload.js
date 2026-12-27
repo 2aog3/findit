@@ -3,8 +3,7 @@ const { upload } = require('../config/multer');
 
 const single = upload.single('photo');
 
-// Reads a multipart form. A broken limit is not thrown: it is noted on the
-// request, so the CSRF check still runs and the form can show a message.
+// A broken limit is noted on the request, not thrown, so the CSRF check still runs and the form shows a message.
 function uploadPhoto(req, res, next) {
   single(req, res, (error) => {
     if (!error) return next();
@@ -14,7 +13,6 @@ function uploadPhoto(req, res, next) {
         : 'Attach one photo, using the photo field.';
       return next();
     }
-    // Anything else is a malformed request.
     return next(Object.assign(error, { status: 400 }));
   });
 }

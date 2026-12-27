@@ -9,7 +9,7 @@ function notFound(req, res) {
   res.status(404).render('error', { title: 'Not found', status: 404, message: MESSAGES[404] });
 }
 
-// Express recognizes an error handler by its four parameters, so keep "next".
+// Express spots an error handler by its 4 parameters, so keep `next`
 function errorHandler(error, req, res, next) {
   const status = error.status || 500;
   if (status >= 500) console.error(error);
@@ -18,8 +18,7 @@ function errorHandler(error, req, res, next) {
   res.status(status).render('error', {
     title: 'Error',
     status,
-    // Never show internal error details to the visitor. A message set by our own code
-    // (publicMessage) is written for people, so it is safe to show.
+    // never show internals; publicMessage is written by us for people, so it is safe
     message: error.publicMessage || MESSAGES[status] || 'The request could not be processed.',
   });
 }

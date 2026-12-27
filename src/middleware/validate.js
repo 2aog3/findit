@@ -1,9 +1,7 @@
 const notFoundError = () => Object.assign(new Error('Not found'), { status: 404 });
 
-// Checks the address with Zod schemas, before the controller runs.
-//   params: a bad value means the page does not exist, so it is a 404.
-//   query:  schemas use .catch(), so a bad filter is replaced by its default, never refused.
-// Express 5 makes req.query read-only, so the clean values go on req.valid instead.
+// Checks params and query with Zod before the controller. A bad param is a 404; query schemas use
+// .catch(), so a bad filter falls back to its default. Clean values go on req.valid (req.query is read-only in Express 5).
 function validate({ params, query } = {}) {
   return (req, res, next) => {
     req.valid = {};

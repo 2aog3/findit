@@ -1,9 +1,8 @@
 const helmet = require('helmet');
 const env = require('../config/env');
 
-// The pages load only their own scripts, styles, fonts and images (no CDN, no inline code,
-// no style="" attributes), so every source is 'self'. A photo is served by our own route.
-// `data:` images are allowed for the small inline icons of the date picker.
+// Pages load only our own scripts, styles, fonts and images (no CDN, no inline code or style=""),
+// so everything is 'self'. data: images are for the date picker's icons.
 const directives = {
   defaultSrc: ["'self'"],
   scriptSrc: ["'self'"],
@@ -16,20 +15,16 @@ const directives = {
   objectSrc: ["'none'"],
   frameAncestors: ["'none'"],
 };
-// Turns http:// subresource links into https://. Only useful (and only safe) behind HTTPS.
+// upgrades http:// subresources; only safe behind HTTPS
 if (env.isProduction) directives.upgradeInsecureRequests = [];
 
 module.exports = helmet({
   contentSecurityPolicy: { useDefaults: false, directives },
-  // Nobody may show this site inside a frame (clickjacking). The CSP above says the same
-  // with frame-ancestors; X-Frame-Options is for older browsers.
+  // no framing (clickjacking); the CSP frame-ancestors says the same, X-Frame-Options is for old browsers
   frameguard: { action: 'deny' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-  // X-Content-Type-Options: nosniff is on by default.
-  // HSTS tells browsers to use HTTPS only. Sent in production only: over plain http://
-  // localhost it would be ignored, and a wrong one is hard to undo.
+  // HSTS in production only: over http://localhost it is ignored, and a wrong one is hard to undo
   strictTransportSecurity: env.isProduction ? { maxAge: 15552000, includeSubDomains: true } : false,
-  // Helmet's default of "same-origin" would also block nothing we use, but photos are only
-  // ever fetched by our own pages, so be explicit.
+  // photos are fetched only by our own pages
   crossOriginResourcePolicy: { policy: 'same-origin' },
 });

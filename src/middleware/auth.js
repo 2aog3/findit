@@ -2,8 +2,7 @@ const { promisify } = require('util');
 const userModel = require('../models/user.model');
 const { can } = require('../config/permissions');
 
-// Reads the user from the database on every request, so disabling an account
-// or changing a role takes effect immediately.
+// Reads the user on every request, so disabling an account or changing a role applies at once.
 async function loadUser(req, res, next) {
   const { userId } = req.session;
   if (userId) {
@@ -12,22 +11,20 @@ async function loadUser(req, res, next) {
       req.user = user;
       res.locals.currentUser = user;
     } else {
-      // The account is gone or disabled: start over with an empty session.
+      // account gone or disabled: start over with an empty session
       await promisify(req.session.regenerate.bind(req.session))();
     }
   }
   next();
 }
 
-// Logged in at all. A visitor is sent to the login page.
 function requireLogin(req, res, next) {
   if (req.user) return next();
   req.flash({ errors: ['Please log in to continue.'] });
   return res.redirect('/login');
 }
 
-// Logged in, and allowed to do this kind of thing (see config/permissions.js).
-// A visitor goes to the login page, a logged-in user without the permission gets a 403.
+// Needs a login and the permission (config/permissions.js): visitors go to /login, others get a 403.
 function authorize(permission) {
   return (req, res, next) => {
     if (!req.user) return requireLogin(req, res, next);
@@ -38,7 +35,7 @@ function authorize(permission) {
   };
 }
 
-// Keeps logged-in users away from the register and login forms.
+// keeps logged-in users off the register and login forms
 function requireGuest(req, res, next) {
   if (req.user) return res.redirect('/');
   return next();

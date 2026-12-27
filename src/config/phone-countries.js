@@ -1,5 +1,4 @@
-// The countries offered next to the WhatsApp number field. GJU has many international
-// students, so every country the phone library knows is listed. Jordan comes first.
+// Every country the phone library knows (GJU has many international students), Jordan first.
 const { getCountries, getCountryCallingCode } = require('libphonenumber-js/max');
 
 const DEFAULT_COUNTRY = 'JO';
@@ -14,7 +13,6 @@ const countries = getCountries()
   }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-// Jordan first, then the rest alphabetically.
 const COUNTRIES = [
   countries.find((country) => country.code === DEFAULT_COUNTRY),
   ...countries.filter((country) => country.code !== DEFAULT_COUNTRY),

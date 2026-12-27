@@ -12,13 +12,13 @@ const {
 
 const router = express.Router();
 
-// Only the owner of an open item may change it. Checked before the upload is read.
+// owner of an open item only, checked before the upload is read
 const ownOpenItem = [authorize('item:edit'), loadItem, requireOwner, requireOpen];
 
 router.get('/items', authorize('item:browse'), validate({ query: searchSchema }), itemController.showSearch);
 router.get('/items/new', authorize('item:create'), validate({ query: newItemQuery }), itemController.showNew);
 router.get('/items/mine', authorize('item:browse'), itemController.showMine);
-// Multipart forms: multer runs before the CSRF check, which needs req.body.
+// multipart: multer before CSRF, which needs req.body
 router.post('/items', authorize('item:create'), uploadLimiter, uploadPhoto, verifyCsrf, itemController.create);
 
 router.get('/items/:id', authorize('item:browse'), loadItem, itemController.show);

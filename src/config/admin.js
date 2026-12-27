@@ -1,6 +1,5 @@
-// Fixed values for the admin area, kept in one place like the other lists.
 
-// The names written to admin_actions.action. The log page turns them into words.
+// Values for admin_actions.action; the log page turns them into words.
 const ACTIONS = {
   disableUser: 'disable_user',
   enableUser: 'enable_user',
@@ -12,7 +11,7 @@ const ACTIONS = {
   actionReport: 'action_report',
 };
 
-// Rows per page on the admin lists, and how many log entries the dashboard shows.
+// Page size of the admin lists, and how many log entries the dashboard shows.
 const PER_PAGE = 20;
 const RECENT_ACTIONS = 15;
 

@@ -6,8 +6,7 @@ const { idParams } = require('../validators/schema');
 
 const router = express.Router();
 
-// Mounted before the flash middleware: a page loads its images after itself, and
-// an image request must not use up a waiting message.
+// before flash, so an image request doesn't use up a waiting message
 const idInAddress = validate({ params: idParams });
 router.get('/items/:id/photo', idInAddress, itemController.sendPhoto);
 router.get('/claims/:id/photo', idInAddress, claimController.sendProofPhoto);

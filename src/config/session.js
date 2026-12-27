@@ -6,8 +6,7 @@ const env = require('./env');
 const SESSION_COOKIE = 'findit.sid';
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 
-// Sessions live in the database, so restarting the server does not log anyone out.
-// The store reuses our pool; the table comes from database/schema.sql.
+// sessions live in the database, so a restart logs nobody out (table: database/schema.sql)
 const sessionStore = new MySQLStore({ createDatabaseTable: false }, pool);
 
 const sessionMiddleware = session({
@@ -15,14 +14,14 @@ const sessionMiddleware = session({
   secret: env.sessionSecret,
   store: sessionStore,
   resave: false,
-  // Visitors get no session row until there is something to remember.
+  // no row until there is something to remember
   saveUninitialized: false,
-  // Each request restarts the clock: you are logged out after 2 idle hours.
+  // every request restarts the 2 hour idle clock
   rolling: true,
   cookie: {
-    httpOnly: true, // JavaScript on the page cannot read it
+    httpOnly: true,
     sameSite: 'lax',
-    // Only sent over HTTPS in production. Needs "trust proxy" (app.js) behind a proxy.
+    // HTTPS only in production; needs "trust proxy" (app.js) behind a proxy
     secure: env.isProduction,
     maxAge: TWO_HOURS,
   },

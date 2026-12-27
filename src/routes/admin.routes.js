@@ -8,7 +8,7 @@ const { userFiltersSchema, itemFiltersSchema, reportFiltersSchema } = require('.
 
 const router = express.Router();
 
-// Every address under /admin is for admins only: a visitor is sent to log in, a student gets 403.
+// all of /admin: visitor to log in, student 403
 router.use(authorize('admin:access'));
 
 router.get('/', adminController.dashboard);

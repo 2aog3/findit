@@ -1,7 +1,6 @@
 const crypto = require('crypto');
 
-// Views call csrfToken() inside a form. The token is only created then, so pages
-// without a form do not create a session.
+// Views call csrfToken() in a form. The token is made only then, so pages without forms start no session.
 function csrfLocals(req, res, next) {
   res.locals.csrfToken = () => {
     req.session.csrfToken ??= crypto.randomBytes(32).toString('hex');
@@ -10,13 +9,12 @@ function csrfLocals(req, res, next) {
   next();
 }
 
-// Add to every POST route. On multipart forms it must come after multer,
-// because req.body is empty until multer has read the form.
+// Add to every POST route. On multipart forms it goes after multer: req.body is empty before that.
 function verifyCsrf(req, res, next) {
   const expected = Buffer.from(req.session.csrfToken || '');
   const received = Buffer.from(String(req.body?._csrf || ''));
 
-  // timingSafeEqual needs equal lengths, and takes the same time for any mismatch.
+  // timingSafeEqual needs equal lengths
   const valid = expected.length > 0
     && expected.length === received.length
     && crypto.timingSafeEqual(expected, received);

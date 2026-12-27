@@ -1,24 +1,21 @@
 const { rateLimit, MemoryStore, ipKeyGenerator } = require('express-rate-limit');
 
-// Every limit lives here, so they can be read and changed in one place. Counts are kept in
-// memory, so a server restart clears them (fine for one server; several would need a shared
-// store such as Redis).
+// All limits in one place. Counts are in memory, so a restart clears them;
+// more than one server would need a shared store like Redis.
 const MINUTE = 60 * 1000;
 const LIMITS = {
-  login: { windowMs: 15 * MINUTE, limit: 5 }, // failed attempts only
+  login: { windowMs: 15 * MINUTE, limit: 5 }, // failed attempts
   register: { windowMs: 60 * MINUTE, limit: 10 },
   claim: { windowMs: 10 * MINUTE, limit: 10 },
-  report: { windowMs: 60 * MINUTE, limit: 10 }, // "report as suspicious"
-  upload: { windowMs: 10 * MINUTE, limit: 20 }, // item forms and claim proof photos
+  report: { windowMs: 60 * MINUTE, limit: 10 }, // suspicious reports
+  upload: { windowMs: 10 * MINUTE, limit: 20 }, // item forms and claim photos
   profile: { windowMs: 15 * MINUTE, limit: 10 },
-  // A safety net for everything else. A logged-in student is counted on their own; visitors
-  // only reach a few pages, so they get a smaller allowance per address.
+  // safety net for everything else; a student is counted alone, visitors per address and fewer
   member: { windowMs: 15 * MINUTE, limit: 600 },
   visitor: { windowMs: 15 * MINUTE, limit: 300 },
 };
 
-// Tests make hundreds of requests from one address, so the limits below are off while they
-// run, except the login one. The limiter tests switch them on with settings.enabled = true.
+// off in tests (hundreds of requests from one address) except login; limiter tests set enabled = true
 const settings = { enabled: process.env.NODE_ENV !== 'test' };
 
 const stores = [];
@@ -28,8 +25,7 @@ function newStore() {
   return store;
 }
 
-// Counted per account when logged in, otherwise per IP address. Students on the campus
-// network share one address, so a logged-in student must not be counted with the others.
+// per account when logged in, else per IP: campus students share one address
 const whoIsAsking = (req) => (req.user ? `user:${req.user.id}` : `ip:${ipKeyGenerator(req.ip)}`);
 
 function limiter(name, { message, ...options } = {}) {
@@ -47,8 +43,7 @@ function limiter(name, { message, ...options } = {}) {
   });
 }
 
-// Failed logins per IP address. A failed login is a redirect (status 302), which the library
-// would count as a success, so the controller marks real successes instead.
+// A failed login is a 302, which the library counts as a success, so the controller marks real successes.
 const loginAttempts = newStore();
 const loginLimiter = rateLimit({
   ...LIMITS.login,
@@ -71,12 +66,11 @@ const claimLimiter = limiter('claim', { message: 'You sent too many claims. Wait
 const reportLimiter = limiter('report', { message: 'You sent too many reports. Try again later.' });
 const uploadLimiter = limiter('upload', { message: 'You uploaded too many photos. Wait a few minutes and try again.' });
 const profileLimiter = limiter('profile', { message: WAIT });
-// Runs after the session is loaded, so it can tell a student from a visitor.
+// needs the session, to tell a student from a visitor
 const memberLimiter = limiter('member', { message: WAIT });
 const visitorLimiter = limiter('visitor', { message: WAIT });
 const siteLimiter = (req, res, next) => (req.user ? memberLimiter : visitorLimiter)(req, res, next);
 
-// For tests: forget every count.
 async function resetAllLimits() {
   await Promise.all(stores.map((store) => store.resetAll()));
 }
