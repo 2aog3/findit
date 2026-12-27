@@ -1,20 +1,16 @@
-// The made-up part of the demo data: five students and an admin, forty items spread over the last
-// three months, claims in every state, matching pairs and suspicious reports. All of it is invented:
-// no real person, photo or phone number. Dates are given as "ago" (days before the day the demo is
-// loaded), so the site always looks as if it has been used for about three months.
-//
-// Students are numbered 0 to 4 and are referred to by that number. The loader derives the
-// notifications from this story, so a notification always matches a claim or a pair here.
+// The made-up demo story: five students, an admin and forty items over three months, with claims in every state, matching pairs
+// and reports. All invented: no real person, photo or number. Dates are "ago" (days before loading), so the site always looks
+// about three months old. Students are numbered 0 to 4; notifications are derived from this story.
 
 const MAIN = 'Main Campus';
 const JABAL = 'Jabal Amman Campus';
 
-// Layla, Omar, Rana, Yousef and Dana. The phone numbers are fake: +962 79 0000 01xx is not assigned.
+// Layla, Omar, Rana, Yousef and Dana. Phone numbers are fake (+962 79 0000 01xx is unassigned).
 const students = [
   { first_name: 'Layla', last_name: 'Haddad', email: 'demo1@findit.local', phone: '+962790000101' },
   { first_name: 'Omar', last_name: 'Nasser', email: 'demo2@findit.local', phone: '+962790000102' },
   { first_name: 'Rana', last_name: 'Khoury', email: 'demo3@findit.local', phone: '+962790000103' },
-  // No number: the contact box then shows only the email.
+  // no number: the contact box shows only the email
   { first_name: 'Yousef', last_name: 'Mansour', email: 'demo4@findit.local', phone: null },
   { first_name: 'Dana', last_name: 'Tarawneh', email: 'demo5@findit.local', phone: '+962790000105' },
 ];
@@ -156,8 +152,7 @@ const claims = [
   claim('denimJacket', 0, 'approved', 1, 'Blue denim jacket, size S, with a small badge on the left pocket.'),
 ];
 
-// A pair is a lost and a found item that match. The owner of the older report is told
-// about the newer one, as the real site does when an item is reported.
+// a pair = a lost and a found item that match; the older report's owner is told about the newer one
 const pairs = [
   ['lostPhone', 'foundPhone'], ['lostBackpack', 'foundBackpack'], ['lostCharger', 'foundCharger'],
   ['lostGlasses', 'foundGlasses'], ['lostHolder', 'foundHolder'], ['lostHoodie', 'foundHoodie'],
@@ -171,7 +166,7 @@ const reports = [
   { item: 'beanie', by: 2, status: 'actioned', after: 21, reason: 'This post has nothing to do with a lost item, it is advertising something.' },
 ];
 
-// Items that have no picture: real reports often have none.
+// items without a picture, like many real reports
 const withoutPhoto = ['wallet', 'chem', 'earbuds', 'pencil', 'beanie', 'redNotebook', 'leatherWallet', 'prayerBeads', 'clearCase'];
 
 module.exports = { students, admin, items, claims, pairs, reports, withoutPhoto, MAIN, JABAL };

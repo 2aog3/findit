@@ -1,7 +1,5 @@
--- Splits items.location into building, spot and room (GJU campus locations).
--- Standard SQL, so it runs on MySQL and MariaDB. database/migrate.js runs this only while
--- "location" exists, and first adds the three new columns that are not there yet
--- (ADD COLUMN IF NOT EXISTS is MariaDB-only, so the check is done in JavaScript).
+-- Splits items.location into building, spot and room. Standard SQL (MySQL and MariaDB). migrate.js runs it only while
+-- "location" exists, after adding the missing new columns itself (ADD COLUMN IF NOT EXISTS is MariaDB-only).
 
 UPDATE items SET
   building = CASE location

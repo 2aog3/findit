@@ -17,7 +17,7 @@
   <ul class="notifications">
     <% notifications.forEach((notification) => { %>
       <li class="notification <%= notification.is_read ? '' : 'notification-unread' %>">
-        <%# A form, not a link: opening a notification marks it read, which changes data. %>
+        <%# a form, not a link: opening marks it read, which changes data %>
         <form method="post" action="/notifications/<%= notification.id %>/open">
           <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
           <button class="notification-button" type="submit">

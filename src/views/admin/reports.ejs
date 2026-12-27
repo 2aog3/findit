@@ -2,7 +2,7 @@
 <h1>Suspicious reports</h1>
 <%- include('../partials/admin-nav', { current: 'reports' }) %>
 
-<%# Which reports to list. The reporter's name and email are shown here, to admins only. %>
+<%# which reports to list; the reporter's name and email show to admins only %>
 <nav class="tabs" aria-label="Report status">
   <% [['pending', 'Waiting'], ['dismissed', 'Dismissed'], ['actioned', 'Hidden'], ['all', 'All']].forEach(([name, label]) => { %>
     <a href="/admin/reports?status=<%= name %>" <%= filters.status === name ? 'aria-current=true' : '' %>><%= label %></a>

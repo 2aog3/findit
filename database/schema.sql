@@ -1,4 +1,4 @@
--- Source of truth for the tables. Run with: npm run db:setup
+-- Source of truth for the tables (npm run db:setup)
 
 CREATE TABLE IF NOT EXISTS users (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   role          ENUM('student', 'admin') NOT NULL DEFAULT 'student',
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
-  -- Optional WhatsApp number in international (E.164) format, such as +962791234567.
+  -- optional WhatsApp number, E.164 (+962791234567)
   phone         VARCHAR(16) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS items (
   photo_path  VARCHAR(255) NULL,
   status      ENUM('open', 'claimed', 'returned') NOT NULL DEFAULT 'open',
   is_hidden   BOOLEAN NOT NULL DEFAULT FALSE,
-  -- When the item became 'returned' (NULL for any other status). The admin dashboard counts these per month.
+  -- when the item became 'returned' (NULL otherwise); the dashboard counts these per month
   returned_at TIMESTAMP NULL DEFAULT NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_items_search (type, status, category),
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS claims (
   item_id     INT UNSIGNED NOT NULL,
   claimant_id INT UNSIGNED NOT NULL,
   proof       TEXT NOT NULL,
-  -- Optional photo of the proof. Private: see GET /claims/:id/photo.
+  -- optional proof photo, private: see GET /claims/:id/photo
   proof_photo_path VARCHAR(255) NULL,
   status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   decided_at  TIMESTAMP NULL DEFAULT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   message    VARCHAR(255) NOT NULL,
   is_read    BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  -- The unread count on every page, and the newest-first list of one user.
+  -- unread count on every page, and one user's newest-first list
   INDEX idx_notifications_user_read (user_id, is_read, created_at),
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE SET NULL
@@ -78,9 +78,7 @@ CREATE TABLE IF NOT EXISTS reports (
   FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- What admins did, newest first on the dashboard. summary is a text snapshot ("Hid item "Blue
--- backpack""), and target_id has no foreign key, so an entry still reads correctly after its
--- item is deleted.
+-- What admins did. summary is a text snapshot; target_id has no foreign key, so an entry still reads right after its item is deleted.
 CREATE TABLE IF NOT EXISTS admin_actions (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   admin_id    INT UNSIGNED NOT NULL,
@@ -93,8 +91,7 @@ CREATE TABLE IF NOT EXISTS admin_actions (
   FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Used by express-mysql-session. The layout is fixed by that package,
--- so it has no id or created_at columns.
+-- for express-mysql-session; the package fixes this layout (no id or created_at)
 CREATE TABLE IF NOT EXISTS sessions (
   session_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
   expires    INT UNSIGNED NOT NULL,

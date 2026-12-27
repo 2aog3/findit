@@ -1,6 +1,5 @@
--- One name column becomes first_name and last_name. The first word is the first name and
--- the rest is the last name, so "Demo Student 1" becomes "Demo" and "Student 1". A name of
--- one word (the admin's "Admin") leaves the last name empty. Both are cut to 50 characters.
+-- One name column becomes first_name and last_name: first word first, the rest last ("Demo Student 1" → "Demo", "Student 1").
+-- A one-word name (the admin) leaves the last name empty. Both are cut to 50 characters.
 ALTER TABLE users
   ADD COLUMN first_name VARCHAR(50) NOT NULL DEFAULT '' AFTER id,
   ADD COLUMN last_name VARCHAR(50) NOT NULL DEFAULT '' AFTER first_name;

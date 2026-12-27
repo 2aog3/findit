@@ -1,12 +1,7 @@
-// Demo items for "npm run db:demo": real lost and found reports from the GJU lost & found
-// group, rewritten in our own words. No names, phone numbers or quotes are kept: the titles
-// and descriptions say only what the item looks like and where it was. "photo" is the number
-// of a picture in the chat export in seed-data/ (which is git-ignored, so photos are never
-// committed); an item without a photo has none. Pictures of cards, documents and faces, and
-// pictures from online shops, were left out. The items belong to the five demo students in
-// turn. `returned: true` marks a post that showed the item was handed back.
-//
-// Every item here is checked with the site's own validator by tests/integration/database.test.js.
+// Demo items for "npm run db:demo": real reports from the GJU lost & found group, rewritten in our own words, with no names,
+// numbers or quotes. "photo" is the number of a picture in the seed-data/ export (git-ignored, so photos are never
+// committed). Cards, documents, faces and online shop pictures were left out. Items go to the five demo students in turn;
+// `returned: true` marks a post that showed a handback. tests/integration/database.test.js checks each item with the real validator.
 const make = (type) => (title, category, color, building, spot, room, date, description, photo = null, more = {}) => ({
   type, title, category, color, campus: 'Main Campus', building, spot, room,
   event_date: date, description, photo, ...more,

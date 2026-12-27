@@ -1,3 +1,1 @@
--- Data that "npm run db:setup" adds to the dev database. None at the moment:
--- demo items have photos, so they are loaded by "npm run db:demo".
--- The admin account is created by setup.js.
+-- Data db:setup adds to the dev database: none. Demo items have photos (npm run db:demo), the admin comes from setup.js.

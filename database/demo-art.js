@@ -1,9 +1,8 @@
-// Simple flat illustrations that stand in for photos of made-up demo items, so the demo site
-// looks used without any real photo. Drawn as SVG and turned into a PNG with sharp. Nothing here
-// shows a real person, place or document.
+// Flat illustrations standing in for photos of the made-up demo items, drawn as SVG and turned into PNG by sharp.
+// Nothing here shows a real person, place or document.
 const sharp = require('sharp');
 
-// What each color in the app's list looks like on screen.
+// how each color of the app's list looks on screen
 const PAINT = {
   Black: '#2b2f38',
   White: '#f7f7f4',
@@ -22,9 +21,9 @@ const PAINT = {
 
 const BACKGROUNDS = ['#dfe7fa', '#f6e3d6', '#dcefe2', '#efdcec', '#f5efcf', '#d9e9f0'];
 
-// Words in the title that say what to draw. The first match wins; the category is the fallback.
+// title words that say what to draw (first match wins, category is the fallback)
 const BY_WORD = [
-  // First, so that "backpack with a keychain" is a backpack.
+  // first, so "backpack with a keychain" is a backpack
   [/backpack|gym bag|bag/i, 'backpack'],
   [/phone|iphone|samsung/i, 'phone'], [/tablet/i, 'tablet'], [/laptop sleeve|sleeve/i, 'sleeve'],
   [/charger|cable|plug/i, 'plug'], [/calculator/i, 'calculator'], [/earbud|earphone|airpod/i, 'earbuds'],
@@ -80,15 +79,14 @@ function svg(kind, color, background) {
   </svg>`;
 }
 
-// A PNG for an item: what it is (from the title and category) in its color, on a pastel
-// background that varies with the title so the cards do not all look alike.
+// a PNG for an item: what it is, in its color, on a pastel background that varies with the title
 async function illustration({ title, category, color }) {
   const kind = kindFor(title, category);
   const background = BACKGROUNDS[[...title].reduce((sum, char) => sum + char.charCodeAt(0), 0) % BACKGROUNDS.length];
   return sharp(Buffer.from(svg(kind, color, background))).png().toBuffer();
 }
 
-// The proof photo of a claim: a receipt or the box the item came in.
+// proof photo of a claim: a receipt or the item box
 async function proofIllustration(kind) {
   return sharp(Buffer.from(svg(kind, 'Other', '#eef1f5'))).png().toBuffer();
 }

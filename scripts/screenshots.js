@@ -1,12 +1,7 @@
-// Walks through the whole site as the demo accounts, checks that every flow works, and takes the
-// README screenshots into docs/screenshots/:  npm run screenshots
-//
-// It never touches the dev database. It loads only the made-up demo story (no real photos) into
-// the test database, starts its own server on port 3100, and removes the demo accounts again at
-// the end. The passwords are random for each run, so nothing secret is needed or stored.
-//
-// Needs Chromium once:  npx playwright install chromium
-process.env.NODE_ENV = 'test'; // before the config is loaded: .env.test, findit_test, temp uploads
+// Walks through the whole site as the demo accounts, checks every flow and takes the README screenshots into docs/screenshots/
+// (npm run screenshots). Never touches the dev database: it loads only the made-up demo story into the test database, starts
+// its own server on port 3100 and removes the demo accounts at the end. Passwords are random per run. Needs: npx playwright install chromium
+process.env.NODE_ENV = 'test'; // before the config loads: .env.test, findit_test, temp uploads
 
 const crypto = require('crypto');
 const fs = require('fs/promises');
@@ -40,8 +35,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-// One step of the walkthrough. A failure is recorded and the walkthrough goes on, so a single run
-// lists everything that is broken.
+// one step; a failure is recorded and the run goes on, so one run lists everything that is broken
 async function step(name, work) {
   try {
     await work();
@@ -64,7 +58,7 @@ async function waitForServer() {
   throw new Error('The server did not start');
 }
 
-// A small picture to upload. Real photos are never used here.
+// small picture to upload (never a real photo)
 async function makePicture(name, color) {
   const file = path.join(os.tmpdir(), `findit-shot-${name}.png`);
   await sharp({ create: { width: 640, height: 480, channels: 3, background: color } }).png().toFile(file);
@@ -83,7 +77,7 @@ async function login(browser, who) {
   return { context, page, who };
 }
 
-// Records browser errors and broken requests: a page can look fine and still have a failing image.
+// records browser errors and broken requests: a page can look fine with a failing image
 function watch(page, who) {
   page.on('pageerror', (error) => problems.push(`[${who}] page error: ${error.message}`));
   page.on('console', (message) => {
@@ -100,7 +94,7 @@ function watch(page, who) {
   });
 }
 
-// Desktop and phone screenshots of the page as it is now.
+// desktop and phone screenshots of the page as it is
 async function shoot(page, name, { full = true } = {}) {
   for (const [label, size] of [['desktop', DESKTOP], ['phone', PHONE]]) {
     await page.setViewportSize(size);
@@ -118,13 +112,13 @@ async function unreadCount(page) {
   return match ? Number(match[1]) : 0;
 }
 
-// The bell after loading the page again, so that it is never an old number.
+// the bell after a reload, so it is never an old number
 async function freshUnread(page) {
   await page.goto(`${BASE}/notifications`);
   return unreadCount(page);
 }
 
-// Opens an item by its title: through the search, like a student would.
+// opens an item by title through the search, like a student
 async function openItem(page, title, type) {
   await page.goto(`${BASE}/items?q=${encodeURIComponent(title)}&status=any`);
   const card = page.locator('.card').filter({ hasText: title }).first();
@@ -162,7 +156,7 @@ async function main() {
   const sql = async (query, params = []) => (await connection.query(query, params))[0];
   const idOf = async (title) => (await sql('SELECT id FROM items WHERE title = ?', [title]))[0].id;
 
-  // A clean start: no earlier demo accounts (their items, claims and notifications go with them).
+  // clean start: no earlier demo accounts (their data goes with them)
   await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
   await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
   const added = await loadDemo(connection, { items: [], passwords });
@@ -541,10 +535,9 @@ async function main() {
     const adminSession = await login(browser, 'admin');
     const A = adminSession.page;
     const stat = async (label) => Number(await A.locator('.stat').filter({ hasText: label }).first().locator('.stat-value').innerText());
-    // A string in hasText ignores case, so "Black wallet" would also find "My black wallet": use a
-    // case-sensitive pattern.
+    // a string in hasText ignores case ("Black wallet" would match "My black wallet"), so use a case-sensitive pattern
     const rowOf = (page, title) => page.locator('.admin-row').filter({ hasText: new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first();
-    // A form post is a redirect, so wait for the navigation it causes (the page's old load event has already happened).
+    // a form post redirects: wait for that navigation (the old load event already happened)
     const submit = (page, button) => Promise.all([page.waitForNavigation(), button.click()]);
 
     await step('a student gets 403 on every admin page; a visitor is sent to log in', async () => {
@@ -655,7 +648,7 @@ async function main() {
       const umbrella = rowOf(A, 'Folding umbrella');
       await umbrella.locator('summary').click();
       await submit(A, umbrella.getByRole('button', { name: 'Delete item' }));
-      // The rows and files below are what matters; the message is the one thing a stray request could use up.
+      // the rows and files matter; the message is the one thing a stray request could use up
       assert((await sql('SELECT id FROM items WHERE id = ?', [umbrellaId])).length === 0, 'the item is still in the database');
       assert((await sql('SELECT id FROM claims WHERE item_id = ?', [umbrellaId])).length === 0, 'its claims are still there');
       for (const file of files) {

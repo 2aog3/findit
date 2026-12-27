@@ -9,7 +9,7 @@
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
-  <%# aria-current marks the page you are on; the report links also compare ?type=. %>
+  <%# aria-current marks the current page; report links also compare ?type= %>
   <% const current = (path, type) => (locals.currentPath === path && (!type || locals.currentType === type) ? 'aria-current=page' : ''); %>
   <header class="site-header">
     <div class="wrap navbar">
@@ -20,7 +20,7 @@
           <a href="/items/mine" <%= current('/items/mine') %>>My items</a>
           <a href="/items/new?type=lost" <%= current('/items/new', 'lost') %>><span class="nav-dot nav-dot-lost" aria-hidden="true"></span>Report lost</a>
           <a href="/items/new?type=found" <%= current('/items/new', 'found') %>><span class="nav-dot nav-dot-found" aria-hidden="true"></span>Report found</a>
-          <%# Admin pages are under /admin, so the link stays marked on its sub-pages. %>
+          <%# stays marked on admin sub-pages %>
           <% if (currentUser.role === 'admin') { %><a href="/admin" <%= (locals.currentPath === '/admin' || String(locals.currentPath).startsWith('/admin/')) ? 'aria-current=page' : '' %>>Admin</a><% } %>
         </nav>
         <div class="nav-account">
