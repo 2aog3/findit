@@ -16,6 +16,7 @@ const { loadUnreadCount } = require('./middleware/notifications');
 const photoRoutes = require('./routes/photo.routes');
 const viewHelpers = require('./config/view-helpers');
 const { notFound, errorHandler } = require('./middleware/errors');
+const { siteLimiter } = require('./config/rate-limit');
 const securityHeaders = require('./middleware/security-headers');
 
 const app = express();
@@ -42,6 +43,9 @@ app.use(express.urlencoded({ extended: false }));
 app.use(sessionMiddleware);
 app.use(loadUser);
 app.use(photoRoutes);
+// After the session is read, so a logged-in student is counted on their own. Below the photo
+// routes, so a page full of pictures does not use up the allowance.
+app.use(siteLimiter);
 app.use(flash);
 app.use(csrfLocals);
 app.use(loadUnreadCount);
