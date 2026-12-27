@@ -713,3 +713,31 @@ describe('item page layout', () => {
     expect(page).toMatch(/<li>Same category<\/li>/);
   });
 });
+
+describe('report and edit form layout', () => {
+  const sections = (html) => [...html.matchAll(/<legend>([^<]+)<\/legend>([\s\S]*?)<\/fieldset>/g)].map((match) => [match[1], match[2]]);
+
+  test('groups the fields into three labelled sections', async () => {
+    const page = (await owner.get('/items/new?type=lost')).text;
+    const found = sections(page);
+    expect(found.map(([name]) => name)).toEqual(['What is it?', 'Where and when', 'Details']);
+
+    const has = (section, ...ids) => ids.forEach((id) => expect(section).toContain(`id="${id}"`));
+    has(found[0][1], 'title', 'category', 'color');
+    has(found[1][1], 'event_date', 'campus', 'building', 'spot', 'room');
+    has(found[2][1], 'description', 'photo');
+  });
+
+  test('puts the date next to the campus, and the primary button before Cancel as a button', async () => {
+    const page = (await owner.get('/items/new?type=lost')).text;
+    expect(page).toMatch(/field-row field-row-2[\s\S]*?id="event_date"[\s\S]*?id="campus"/);
+    expect(page).toMatch(/<button class="button" type="submit">Report lost item<\/button>\s*<a class="button button-secondary" href="\/">Cancel<\/a>/);
+  });
+
+  test('the edit form has the same sections and cancels back to the item', async () => {
+    const id = await createItem(owner);
+    const page = (await owner.get(`/items/${id}/edit`)).text;
+    expect(sections(page)).toHaveLength(3);
+    expect(page).toContain(`<a class="button button-secondary" href="/items/${id}">Cancel</a>`);
+  });
+});

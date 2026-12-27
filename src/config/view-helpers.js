@@ -42,6 +42,12 @@ function timeAgo(then, now = new Date()) {
   return formatDate(`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`);
 }
 
+// The two letters in a profile picture: "SH" for Sara Haddad, "A" for a one-word name.
+function initials(user) {
+  const letter = (word) => Array.from(String(word || '').trim())[0] || '';
+  return (letter(user.first_name) + letter(user.last_name)).toUpperCase();
+}
+
 // The number on the navbar bell: nothing at 0, and "9+" above 9 so the badge stays small.
 function badgeText(count) {
   if (!count) return '';
@@ -51,5 +57,5 @@ function badgeText(count) {
 // Available in every view.
 module.exports = {
   lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail,
-  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate, timeAgo,
+  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate, timeAgo, initials,
 };

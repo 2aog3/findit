@@ -16,13 +16,15 @@
     </div>
   <% } %>
 
+  <fieldset class="form-section">
+  <legend>What is it?</legend>
   <div class="field">
     <label for="title">Title</label>
     <input id="title" name="title" maxlength="120" required value="<%= values.title %>">
     <p class="hint">A short name, such as "Black backpack".</p>
   </div>
 
-  <div class="field-row">
+  <div class="field-row field-row-2">
     <% [['category', 'Category', lists.CATEGORIES], ['color', 'Color', lists.COLORS]].forEach(([name, label, options]) => { %>
       <div class="field">
         <label for="<%= name %>"><%= label %></label>
@@ -34,20 +36,25 @@
         </select>
       </div>
     <% }) %>
+  </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+  <legend>Where and when</legend>
+  <div class="field-row field-row-2">
     <div class="field">
       <label for="event_date">Date <%= type %></label>
       <input id="event_date" name="event_date" type="text" required inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy"
         pattern="\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}" title="Day, month and year, such as 25/12/2026"
         data-date-field data-min="2000-01-01" data-max="<%= today %>" value="<%= toDisplayDate(values.event_date) %>">
     </div>
-  </div>
-
-  <div class="field">
+    <div class="field">
     <label for="campus">Campus</label>
     <select id="campus" name="campus" required>
       <option value="">Choose one</option>
       <%- include('../partials/campus-options', { value: values.campus }) %>
     </select>
+    </div>
   </div>
 
   <div class="field">
@@ -58,7 +65,7 @@
     </select>
   </div>
 
-  <div class="field-row">
+  <div class="field-row field-row-2">
     <div class="field">
       <label for="spot">Spot</label>
       <select id="spot" name="spot" required>
@@ -73,6 +80,10 @@
     </div>
   </div>
 
+  </fieldset>
+
+  <fieldset class="form-section">
+  <legend>Details</legend>
   <div class="field">
     <label for="description">Description</label>
     <textarea id="description" name="description" maxlength="2000" required><%= values.description %></textarea>
@@ -88,9 +99,11 @@
     <% } %>
   </div>
 
+  </fieldset>
+
   <div class="actions">
     <button class="button" type="submit"><%= item ? 'Save changes' : `Report ${type} item` %></button>
-    <a href="<%= item ? `/items/${item.id}` : '/' %>">Cancel</a>
+    <a class="button button-secondary" href="<%= item ? `/items/${item.id}` : '/' %>">Cancel</a>
   </div>
 </form>
 <%- include('../partials/date-picker') %>

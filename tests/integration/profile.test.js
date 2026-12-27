@@ -245,3 +245,24 @@ describe('profile name', () => {
     await save({ phone_country: 'JO', phone: '' });
   });
 });
+
+describe('profile layout', () => {
+  it('shows the account with initials, name and email at the top', async () => {
+    const page = (await agent.get('/profile')).text;
+    expect(page).toMatch(/<span class="avatar" aria-hidden="true">PP<\/span>/);
+    expect(page).toMatch(/<p class="profile-name">Pat Profile<\/p>/);
+    expect(page).toContain(`<p class="profile-email">${EMAIL}</p>`);
+  });
+
+  it('keeps the name and number panels in one stack, so they have a gap between them', async () => {
+    const page = (await agent.get('/profile')).text;
+    const stack = page.match(/<div class="stack">[\s\S]*<\/div>\s*<\/main>/)[0];
+    expect(stack).toContain('action="/profile/name"');
+    expect(stack).toContain('phone-section');
+  });
+
+  it('puts first and last name side by side', async () => {
+    expect((await agent.get('/profile')).text).toMatch(/field-row field-row-2[\s\S]*?id="first_name"[\s\S]*?id="last_name"/);
+  });
+});
+

@@ -1,14 +1,21 @@
 <%- include('../partials/header', { width: 'form' }) %>
 <h1>Your profile</h1>
-<dl class="facts">
-  <dt>Name</dt><dd><%= currentUser.name %></dd>
-  <dt>Email</dt><dd><%= currentUser.email %></dd>
-</dl>
+<div class="stack">
+<section class="profile-card" aria-label="Your account">
+  <span class="avatar" aria-hidden="true"><%= initials(currentUser) %></span>
+  <div>
+    <p class="profile-name"><%= currentUser.name %></p>
+    <p class="profile-email"><%= currentUser.email %></p>
+  </div>
+</section>
 
 <form class="panel form" method="post" action="/profile/name">
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-  <h2>Your name</h2>
-  <p>This is the name other students see on your reports and claims.</p>
+  <div>
+    <h2>Your name</h2>
+    <p class="panel-intro">This is the name other students see on your reports and claims.</p>
+  </div>
+  <div class="field-row field-row-2">
   <div class="field">
     <label for="first_name">First name</label>
     <input id="first_name" name="first_name" maxlength="50" autocomplete="given-name" required value="<%= nameValues.first_name %>">
@@ -17,12 +24,15 @@
     <label for="last_name">Last name</label>
     <input id="last_name" name="last_name" maxlength="50" autocomplete="family-name" required value="<%= nameValues.last_name %>">
   </div>
+  </div>
   <button class="button" type="submit">Save name</button>
 </form>
 
 <section class="panel phone-section">
-  <h2>WhatsApp number (optional)</h2>
-  <p>Shared only when a claim is approved, and only between the finder and the person who claimed the item, so you can arrange the handover. Nobody else sees it.</p>
+  <div>
+    <h2>WhatsApp number (optional)</h2>
+    <p class="panel-intro">Shared only when a claim is approved, and only between the finder and the person who claimed the item, so you can arrange the handover. Nobody else sees it.</p>
+  </div>
 
   <% if (phone && !editing) { %>
     <p class="phone-saved"><%= phoneDisplay(phone) %></p>
@@ -58,4 +68,5 @@
     <script src="/js/phone-field.js" defer></script>
   <% } %>
 </section>
+</div>
 <%- include('../partials/footer') %>

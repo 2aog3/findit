@@ -1,6 +1,6 @@
 const { clip, messages, MESSAGE_MAX } = require('../../src/services/notification.service');
 const { rankMatches } = require('../../src/services/match.service');
-const { badgeText, timeAgo } = require('../../src/config/view-helpers');
+const { badgeText, timeAgo, initials } = require('../../src/config/view-helpers');
 
 describe('clip', () => {
   it('leaves short text alone', () => {
@@ -119,5 +119,19 @@ describe('timeAgo', () => {
 
   it('accepts a date given as text', () => {
     expect(timeAgo(ago(180).toISOString(), now)).toBe('3 min ago');
+  });
+});
+
+describe('initials', () => {
+  it.each([
+    [{ first_name: 'Sara', last_name: 'Haddad' }, 'SH'],
+    [{ first_name: 'sara', last_name: 'haddad' }, 'SH'],
+    [{ first_name: 'Admin', last_name: '' }, 'A'],
+    [{ first_name: 'أحمد', last_name: 'الحسن' }, 'أا'],
+    [{ first_name: '👋 Wave', last_name: 'X' }, '👋X'],
+    [{ first_name: '  Mary ', last_name: ' Ann' }, 'MA'],
+    [{}, ''],
+  ])('%j gives "%s"', (user, text) => {
+    expect(initials(user)).toBe(text);
   });
 });

@@ -241,6 +241,32 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 .form { display: grid; gap: var(--gap-field); }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: start; }
 .field-row { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+/* Two fields side by side on a form, one above the other on a phone. */
+.field-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+
+/* A form in labelled sections, with a line between them. */
+.form-section { display: grid; gap: var(--gap-field); min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-section + .form-section { padding-top: var(--gap-block); border-top: 1px solid var(--line); }
+.form-section > legend { float: left; width: 100%; padding: 0; margin: 0; font-size: var(--text-lg); font-weight: 750; line-height: 1.15; }
+.form-section > legend + * { clear: both; }
+/* Buttons keep their own size instead of stretching across the form. */
+.form > .button, .form .actions { justify-self: start; }
+.panel-intro { margin: var(--space-1) 0 0; color: var(--ink-soft); }
+.panel > div > h2, .panel > h2 { margin-bottom: 0; }
+input[type='file'] { padding: var(--space-2); }
+input[type='file']::file-selector-button { margin-right: var(--space-3); padding: var(--space-1) var(--space-3); font: inherit; font-weight: 700; color: var(--primary); background: var(--surface); border: 2px solid var(--primary); border-radius: var(--radius-control); cursor: pointer; }
+input[type='file']::file-selector-button:hover { color: #fff; background: var(--primary); }
+
+/* Pages made of several panels keep one gap between them. */
+.stack { display: grid; gap: var(--gap-block); }
+
+/* Who is logged in, at the top of the profile. */
+.profile-card { display: flex; align-items: center; gap: var(--space-4); }
+.profile-card p { margin: 0; }
+.profile-name { font-size: var(--text-lg); font-weight: 750; }
+.profile-email { color: var(--ink-soft); overflow-wrap: anywhere; }
+.avatar { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; font-size: var(--text-lg); font-weight: 800; color: #fff; background: var(--primary); }
+.phone-saved { margin: 0; font-size: var(--text-lg); font-weight: 700; }
 
 label { font-weight: 700; }
 .hint { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
@@ -408,6 +434,7 @@ ul.flash { list-style: none; }
   .nav-links a { padding-inline: var(--space-1); font-size: var(--text-sm); }
   .nav-dot { margin-right: var(--space-1); }
   .filters .field-wide { grid-column: 1 / -1; }
+  .field-row-2 { grid-template-columns: minmax(0, 1fr); }
   .nav-user { display: none; }
   .actions .button { flex: 1 1 auto; }
 }
@@ -502,3 +529,5 @@ ul.flash { list-style: none; }
 .report-done .icon { width: 1.1rem; height: 1.1rem; }
 .item-main .badges + h1 { margin-top: calc(-1 * var(--space-3)); }
 .matches .page-head { margin-bottom: var(--space-2); }
+.phone-section { display: grid; gap: var(--gap-field); }
+.phone-section > * { margin: 0; }
