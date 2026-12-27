@@ -2,8 +2,7 @@
 
 // The only place the cafeteria names are written. To rename one, change its line:
 // items store the spot as "Cafeteria", so no data needs updating.
-// (The Main Campus name is provisional: the exact name is still to be confirmed.)
-const CAFETERIA_NAME = 'Alee Cafeteria';
+const CAFETERIA_NAME = 'Mensa by Alee';
 const JABAL_CAFETERIA_NAME = "Dar Ni'meh";
 
 // GJU Main Campus buildings. "name" is stored on an item; "detail" is only shown, so it can

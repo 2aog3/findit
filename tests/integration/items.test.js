@@ -293,14 +293,14 @@ describe('location', () => {
     expect((await findItem(id)).room).toBe('H204');
     expect((await other.get('/items')).text).toContain('Building H · Room H204 · Corridor');
     const page = (await other.get(`/items/${id}`)).text;
-    expect(page).toContain('Basic Sciences &amp; Humanities, Auditorium, Alee Cafeteria');
+    expect(page).toContain('Basic Sciences &amp; Humanities, Auditorium, Mensa by Alee');
   });
 
   test('no room is stored as NULL, and the cafeteria in H gets its name', async () => {
     const id = await createItem(owner, { spot: 'Cafeteria' });
 
     expect(await findItem(id)).toMatchObject({ room: null, spot: 'Cafeteria' });
-    expect((await other.get('/items')).text).toContain('Building H · Alee Cafeteria');
+    expect((await other.get('/items')).text).toContain('Building H · Mensa by Alee');
   });
 
   test('a room that does not fit the building saves nothing', async () => {
