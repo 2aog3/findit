@@ -11,7 +11,7 @@ const STRICT_MODE = require('../../src/config/sql-mode');
 const { BUILDING_NAMES, SPOTS, CATEGORIES, COLORS } = require('../../src/config/lists');
 const migrate = require('../../database/migrate');
 const { execFileSync } = require('child_process');
-const { loadDemo, demoPasswords } = require('../../database/demo');
+const { loadDemo, demoPasswords, removeDemoItems } = require('../../database/demo');
 const demoItems = require('../../database/demo-data');
 const story = require('../../database/demo-story');
 const { kindFor } = require('../../database/demo-art');
@@ -191,8 +191,10 @@ describe('demo data', () => {
     const PNG = await sharp({
       create: { width: 4, height: 2, channels: 3, background: '#2440a8' },
     }).png().toBuffer();
+    // demo-data.js names a photo by its number in the export; the loader finds the file whose
+    // name starts with 0000 and that number, so the stand-ins are named the same way.
     await Promise.all(demoItems.filter((item) => item.photo)
-      .map((item) => fs.writeFile(path.join(photoDir, item.photo), PNG)));
+      .map((item) => fs.writeFile(path.join(photoDir, `0000${item.photo}-PHOTO.png`), PNG)));
   });
   beforeEach(cleanUp);
   afterAll(async () => {
@@ -212,6 +214,13 @@ describe('demo data', () => {
         expect(CATEGORIES).toContain(item.category);
         expect(COLORS).toContain(item.color);
       }
+      // The real items come from a chat of real students: no phone number, address or link may
+      // be left in a title, a description or a room.
+      for (const item of demoItems) {
+        const text = `${item.title} ${item.description}`;
+        expect(text).not.toMatch(/\d{7,}/);
+        expect(text).not.toMatch(/@|https?:|www\./i);
+      }
       const titles = [...demoItems, ...story.items].map((item) => `${item.type} ${item.title}`);
       expect(new Set(titles).size).toBe(titles.length);
       expect(new Set(byKey.keys()).size).toBe(story.items.length);
@@ -219,7 +228,7 @@ describe('demo data', () => {
 
     test('is a few months of use: 40 to 60 items, both campuses, every status, last 90 days', () => {
       expect(story.items.length).toBeGreaterThanOrEqual(40);
-      expect(story.items.length + demoItems.length).toBeLessThanOrEqual(65);
+      expect(story.items.length).toBeLessThanOrEqual(60);
       expect(new Set(story.items.map((item) => item.campus))).toEqual(new Set([story.MAIN, story.JABAL]));
       expect(new Set(story.items.map((item) => item.status))).toEqual(new Set(['open', 'claimed', 'returned']));
       expect(new Set(story.items.map((item) => item.type))).toEqual(new Set(['lost', 'found']));
@@ -386,18 +395,74 @@ describe('demo data', () => {
       }
     });
 
-    test('with the real photos, adds those items too, owned by the first four students', async () => {
+    test('with the real photos, adds those items too, spread over the five students', async () => {
       const total = demoItems.length + story.items.length;
       expect(await loadDemo(connection, { photoDir, passwords })).toBe(total);
       expect(await loadDemo(connection, { photoDir, passwords })).toBe(0);
       const owners = await rows(
         `SELECT DISTINCT users.email FROM items JOIN users ON users.id = items.user_id
          WHERE items.title IN (?)`,
-        [demoItems.filter((item) => item.photo).map((item) => item.title)],
+        [demoItems.map((item) => item.title)],
       );
-      expect(owners.map((owner) => owner.email).sort()).toEqual(
-        ['demo1@findit.local', 'demo2@findit.local', 'demo3@findit.local', 'demo4@findit.local'],
+      expect(owners.map((owner) => owner.email).sort()).toEqual([1, 2, 3, 4, 5].map((n) => `demo${n}@findit.local`));
+      // Every real item with a photo has its own file; the others have none.
+      const stored = await rows(
+        "SELECT photo_path FROM items WHERE CONCAT(type, '|', title) IN (?) AND photo_path IS NOT NULL",
+        [demoItems.map((item) => `${item.type}|${item.title}`)],
       );
+      expect(stored).toHaveLength(demoItems.filter((item) => item.photo).length);
+    });
+
+    test('a real item that was handed back is returned, and a found one has an approved claim', async () => {
+      await loadDemo(connection, { photoDir, passwords });
+      const handedBack = demoItems.filter((item) => item.returned);
+      expect(handedBack.length).toBeGreaterThan(0);
+      for (const item of handedBack) {
+        const [row] = await rows('SELECT * FROM items WHERE type = ? AND title = ?', [item.type, item.title]);
+        expect(row.status).toBe('returned');
+        expect(row.returned_at).not.toBeNull();
+        const claims = await rows('SELECT * FROM claims WHERE item_id = ?', [row.id]);
+        if (item.type === 'found') {
+          expect(claims.map((claim) => claim.status)).toEqual(['approved']);
+          expect(claims[0].claimant_id).not.toBe(row.user_id);
+        } else {
+          expect(claims).toEqual([]);
+        }
+      }
+    });
+
+    test('tells the owner of the older item about a new real item that matches it, once', async () => {
+      const found = demoItems.find((item) => item.title === 'Black calculator');
+      const lost = demoItems.find((item) => item.title === 'Calculator lost in Building H');
+      expect(found && lost).toBeTruthy();
+      await loadDemo(connection, { photoDir, items: demoItems, story: { ...story, items: [], claims: [], pairs: [], reports: [], withoutPhoto: [] }, passwords });
+      const before = await rows("SELECT COUNT(*) AS n FROM notifications WHERE type = 'match'");
+      await loadDemo(connection, { photoDir, items: demoItems, story: { ...story, items: [], claims: [], pairs: [], reports: [], withoutPhoto: [] }, passwords });
+      const after = await rows("SELECT COUNT(*) AS n FROM notifications WHERE type = 'match'");
+      expect(before[0].n).toBeGreaterThan(0);
+      expect(after[0].n).toBe(before[0].n);
+    });
+
+    test('removeDemoItems clears the demo students\' items and their photo files, nothing else', async () => {
+      await loadDemo(connection, { photoDir, passwords });
+      const [other] = await connection.query(
+        "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('Other', 'Student', 'other-student@findit.local', '!')",
+      );
+      await connection.query(
+        `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, event_date, description)
+         VALUES (?, 'lost', 'Not a demo item', 'Other', 'Other', 'Main Campus', 'Other', 'Other', '2026-01-01', 'x')`,
+        [other.insertId],
+      );
+      expect((await uploads()).length).toBeGreaterThan(0);
+
+      const removed = await removeDemoItems(connection);
+
+      expect(removed).toBe(demoItems.length + story.items.length);
+      expect(await demoRows()).toEqual([]);
+      expect((await rows("SELECT title FROM items WHERE title = 'Not a demo item'"))).toHaveLength(1);
+      expect(await uploads()).toEqual([]);
+      expect(await removeDemoItems(connection)).toBe(0);
+      await connection.query("DELETE FROM users WHERE email = 'other-student@findit.local'");
     });
 
     test('brings an older demo student, who could not log in, up to date', async () => {

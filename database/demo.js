@@ -1,7 +1,10 @@
 // Loads demo data into the dev database: npm run db:demo. Safe to run again.
-// It adds five students and an admin who can log in (passwords from .env), the items from
-// demo-data.js (real photos from seed-data/, which stay on this computer), and the made-up
-// story in demo-story.js: items over three months, claims, matches, notifications and reports.
+// It adds five students and an admin who can log in (passwords from .env) and the items from
+// demo-data.js: real reports from the GJU lost & found group, rewritten without names, with
+// the real photos from seed-data/ (which stay on this computer). A returned item gets an
+// approved claim, and every pair of matching items notifies the owner of the older one.
+// The made-up story in demo-story.js (illustrated items, claims, reports) is for the public
+// README screenshots, which run on the test database; the dev command first removes it.
 const fs = require('fs/promises');
 const path = require('path');
 const bcrypt = require('bcrypt');
@@ -12,15 +15,15 @@ const { BCRYPT_COST } = require('../src/config/security');
 const { MAX_PHOTO_BYTES } = require('../src/config/multer');
 const { cleanPhoto, savePhoto, removePhoto } = require('../src/services/photo.service');
 const { messages } = require('../src/services/notification.service');
-const { scoreMatch } = require('../src/services/match.service');
+const { scoreMatch, rankMatches } = require('../src/services/match.service');
+const MATCH = require('../src/config/matching');
 const demoItems = require('./demo-data');
 const demoStory = require('./demo-story');
 const { illustration, proofIllustration } = require('./demo-art');
 
-const PHOTO_DIR = path.join(__dirname, '../seed-data/whatsapp');
+// The photos named in demo-data.js are looked for in these folders, in this order.
+const PHOTO_DIRS = [path.join(__dirname, '../seed-data/whatsapp'), path.join(__dirname, '../seed-data/whatsapp-full')];
 
-// The students who own the items of demo-data.js, as before (the first four, in this order).
-const REAL_OWNERS = 4;
 // Notifications of the last week are unread, older ones are read.
 const UNREAD_DAYS = 7;
 
@@ -34,13 +37,21 @@ function demoPasswords() {
 }
 
 // Reads every photo before anything is changed, so a missing file stops the run.
-async function readPhotos(photoDir, items) {
+async function readPhotos(photoDirs, items) {
   const photos = new Map();
   const problems = [];
   for (const { photo } of items) {
-    // Some items have no photo.
-    if (!photo) continue;
-    const buffer = await fs.readFile(path.join(photoDir, photo)).catch(() => null);
+    // Some items have no photo, and two items may share one.
+    if (!photo || photos.has(photo)) continue;
+    let buffer = null;
+    for (const dir of [].concat(photoDirs)) {
+      // A photo may be given as its number in the export ("3006"): the file is the one whose
+      // name starts with 0000 and that number. A full file name works too.
+      const name = /^\d{4}$/.test(photo)
+        ? (await fs.readdir(dir).catch(() => [])).find((file) => file.startsWith(`0000${photo}-`))
+        : photo;
+      if (name) buffer = buffer || await fs.readFile(path.join(dir, name)).catch(() => null);
+    }
     if (!buffer) problems.push(`${photo} is missing`);
     else if (buffer.length > MAX_PHOTO_BYTES) problems.push(`${photo} is over 2 MB`);
     else {
@@ -49,7 +60,7 @@ async function readPhotos(photoDir, items) {
       else problems.push(`${photo} is not a JPEG, PNG or WebP image`);
     }
   }
-  if (problems.length > 0) throw new Error(`Cannot load the photos from ${photoDir}:\n  ${problems.join('\n  ')}`);
+  if (problems.length > 0) throw new Error(`Cannot load the photos from ${[].concat(photoDirs).join(' or ')}:\n  ${problems.join('\n  ')}`);
   return photos;
 }
 
@@ -184,10 +195,158 @@ async function loadStory(connection, story, studentIds, today, saved, adminId) {
   return fresh.size;
 }
 
+// The items of demo-data.js, spread over the students in order. An item that is already in the
+// database (same type and title on a demo account) is left alone, so the loader can run again,
+// and a new item is added at the end of the list without moving any other. `returned: true`
+// means the real post showed that the item was handed back: a found item then gets an approved
+// claim from the next student (and the two notifications that go with it), a lost one is only
+// marked returned. Returns how many items were added.
+async function loadRealItems(connection, items, photos, studentIds, story, today, saved) {
+  const notifications = [];
+  let added = 0;
+  const clockOf = (text) => clock(seedOf(text));
+
+  for (const [index, item] of items.entries()) {
+    const [existing] = await connection.execute(
+      `SELECT items.id FROM items JOIN users ON users.id = items.user_id
+       WHERE users.email LIKE 'demo%@findit.local' AND items.type = ? AND items.title = ?`,
+      [item.type, item.title],
+    );
+    if (existing.length > 0) continue;
+
+    const ownerId = studentIds[index % studentIds.length];
+    const claimantIndex = (index + 1) % studentIds.length;
+    const photoPath = item.photo ? await savePhoto(photos.get(item.photo)) : null;
+    if (photoPath) saved.push(photoPath);
+    const handedBack = Boolean(item.returned);
+    // Handed back two days after it was reported, but never in the future.
+    const returnedOn = handedBack ? dayString(today, Math.max(0, Math.round((today - new Date(`${item.event_date}T12:00:00`)) / 86_400_000) - 2)) : null;
+    const [result] = await connection.execute(
+      `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, room,
+         event_date, description, photo_path, status, returned_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [ownerId, item.type, item.title, item.category, item.color, item.campus, item.building,
+        item.spot, item.room, item.event_date, item.description, photoPath,
+        handedBack ? 'returned' : 'open', handedBack ? `${returnedOn} ${clockOf(item.title)}` : null,
+        // created_at follows the item's date, so "newest first" looks natural.
+        `${item.event_date} ${clockOf(item.title)}`],
+    );
+    added += 1;
+
+    if (handedBack && item.type === 'found') {
+      const claimantId = studentIds[claimantIndex];
+      const claimant = story.students[claimantIndex];
+      const decided = `${returnedOn} ${clockOf(item.title)}`;
+      await connection.execute(
+        `INSERT INTO claims (item_id, claimant_id, proof, status, decided_at, created_at)
+         VALUES (?, ?, ?, 'approved', ?, ?)`,
+        [result.insertId, claimantId, item.proof || `It is mine. I can describe it and say where I left it: ${item.title.toLowerCase()}.`,
+          decided, `${item.event_date} ${clockOf(`${item.title}claim`)}`],
+      );
+      const ago = Math.max(0, Math.round((today - new Date(`${item.event_date}T12:00:00`)) / 86_400_000) - 1);
+      const when = `${item.event_date} ${clockOf(`${item.title}claim`)}`;
+      notifications.push([ownerId, result.insertId, 'new_claim', messages.newClaim(`${claimant.first_name} ${claimant.last_name}`, item.title), ago > UNREAD_DAYS, when]);
+      notifications.push([claimantId, result.insertId, 'claim_approved', messages.claimApproved(item.title), ago > UNREAD_DAYS, decided]);
+    }
+  }
+
+  if (notifications.length > 0) {
+    await connection.query(
+      'INSERT INTO notifications (user_id, item_id, type, message, is_read, created_at) VALUES ?',
+      [notifications],
+    );
+  }
+  await notifyRealMatches(connection, items, today);
+  return added;
+}
+
+// When a new item matches an older one of the other type, the older one's owner is told, as on
+// the real site. Done here for the whole list, oldest first, using the same scoring (60 or more)
+// and candidate rules as the site. A notification that is already there is not made again.
+async function notifyRealMatches(connection, items, today) {
+  const rows = [];
+  for (const item of items) {
+    const [found] = await connection.execute(
+      `SELECT items.id, items.user_id, items.type, items.title, items.category, items.color, items.campus,
+              items.building, items.room, items.event_date, items.status, items.is_hidden, items.created_at
+       FROM items JOIN users ON users.id = items.user_id
+       WHERE users.email LIKE 'demo%@findit.local' AND items.type = ? AND items.title = ?`,
+      [item.type, item.title],
+    );
+    if (found[0]) rows.push(found[0]);
+  }
+  // Dates are plain strings in the loader's connection, but a Date here would break the scoring.
+  const dateOf = (row) => (row.event_date instanceof Date ? dayString(row.event_date, 0) : String(row.event_date));
+  const real = rows.map((row) => ({ ...row, event_date: dateOf(row) }))
+    .sort((x, y) => (x.event_date < y.event_date ? -1 : x.event_date > y.event_date ? 1 : x.id - y.id));
+
+  const toInsert = [];
+  for (const [position, newer] of real.entries()) {
+    const older = real.slice(0, position);
+    for (const match of rankMatches(newer, older, MATCH.maxCandidates)) {
+      const message = messages.match(newer, match.item, match.score);
+      const [already] = await connection.execute(
+        "SELECT id FROM notifications WHERE user_id = ? AND item_id = ? AND type = 'match'",
+        [match.item.user_id, newer.id],
+      );
+      if (already.length > 0) continue;
+      const ago = Math.round((today - new Date(`${newer.event_date}T12:00:00`)) / 86_400_000);
+      toInsert.push([match.item.user_id, newer.id, 'match', message, ago > UNREAD_DAYS, `${newer.event_date} ${clock(seedOf(newer.title))}`]);
+    }
+  }
+  if (toInsert.length > 0) {
+    await connection.query(
+      'INSERT INTO notifications (user_id, item_id, type, message, is_read, created_at) VALUES ?',
+      [toInsert],
+    );
+  }
+}
+
+// Removes every item that belongs to a demo student, with its claims, reports, notifications,
+// log entries and photo files: the made-up illustrated items of earlier loads, and the real ones
+// before they are loaded again from demo-data.js, so a re-run gives the same result. Only the
+// demo accounts' items are touched. Returns how many items were removed.
+async function removeDemoItems(connection) {
+  const [rows] = await connection.execute(
+    `SELECT items.id, items.photo_path FROM items JOIN users ON users.id = items.user_id
+     WHERE users.email LIKE 'demo%@findit.local'`,
+  );
+  if (rows.length === 0) return 0;
+  const ids = rows.map((row) => row.id);
+  const files = rows.map((row) => row.photo_path).filter(Boolean);
+
+  await connection.beginTransaction();
+  try {
+    const [claimFiles] = await connection.query(
+      'SELECT proof_photo_path FROM claims WHERE item_id IN (?) AND proof_photo_path IS NOT NULL', [ids],
+    );
+    files.push(...claimFiles.map((row) => row.proof_photo_path));
+    const [reports] = await connection.query('SELECT id FROM reports WHERE item_id IN (?)', [ids]);
+    await connection.query('DELETE FROM notifications WHERE item_id IN (?)', [ids]);
+    await connection.query("DELETE FROM admin_actions WHERE target_type = 'item' AND target_id IN (?)", [ids]);
+    if (reports.length > 0) {
+      await connection.query("DELETE FROM admin_actions WHERE target_type = 'report' AND target_id IN (?)", [reports.map((row) => row.id)]);
+    }
+    // Claims and reports go with the items (foreign keys).
+    await connection.query('DELETE FROM items WHERE id IN (?)', [ids]);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  }
+  await Promise.all(files.map(removePhoto));
+  return ids.length;
+}
+
+// What the dev database gets: the students and the admin, and nothing of the made-up story.
+const realOnlyStory = {
+  ...demoStory, items: [], claims: [], pairs: [], reports: [], withoutPhoto: [],
+};
+
 // Returns how many items were added. `items: []` loads only the made-up story, which is what the
 // README screenshots use: no real photo is read.
 async function loadDemo(connection, {
-  photoDir = PHOTO_DIR, items = demoItems, story = demoStory, passwords = demoPasswords(),
+  photoDir = PHOTO_DIRS, items = demoItems, story = demoStory, passwords = demoPasswords(),
   today = new Date(),
 } = {}) {
   const photos = await readPhotos(photoDir, items);
@@ -204,26 +363,7 @@ async function loadDemo(connection, {
     for (const student of story.students) studentIds.push(await upsertUser(connection, student, 'student', studentHash));
     const adminId = await upsertUser(connection, story.admin, 'admin', await bcrypt.hash(passwords.admin, BCRYPT_COST));
 
-    for (const [index, item] of items.entries()) {
-      const userId = studentIds[index % REAL_OWNERS];
-      const [existing] = await connection.execute(
-        'SELECT id FROM items WHERE user_id = ? AND type = ? AND title = ?',
-        [userId, item.type, item.title],
-      );
-      if (existing.length > 0) continue;
-
-      const photoPath = item.photo ? await savePhoto(photos.get(item.photo)) : null;
-      if (photoPath) saved.push(photoPath);
-      added += 1;
-      // created_at follows the item's date, so "newest first" looks natural.
-      await connection.execute(
-        `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, room,
-           event_date, description, photo_path, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, item.type, item.title, item.category, item.color, item.campus,
-          item.building, item.spot, item.room, item.event_date, item.description, photoPath, `${item.event_date} 12:00:00`],
-      );
-    }
+    added += await loadRealItems(connection, items, photos, studentIds, story, today, saved);
     added += await loadStory(connection, story, studentIds, today, saved, adminId);
     await connection.commit();
     return added;
@@ -241,7 +381,9 @@ async function main() {
   const connection = await mysql.createConnection(env.db);
   try {
     await connection.query(STRICT_MODE);
-    const added = await loadDemo(connection);
+    const removed = await removeDemoItems(connection);
+    if (removed > 0) console.log(`Cleared ${removed} earlier demo items from ${env.db.database}.`);
+    const added = await loadDemo(connection, { story: realOnlyStory });
     console.log(`Demo data loaded into ${env.db.database}: ${added} items added.`);
     console.log('Log in as demo1@findit.local to demo5@findit.local, or demo.admin@findit.local.');
     console.log('The passwords are DEMO_STUDENT_PASSWORD and DEMO_ADMIN_PASSWORD in .env.');
@@ -257,4 +399,6 @@ if (require.main === module) {
   });
 }
 
-module.exports = { loadDemo, demoPasswords };
+module.exports = {
+  loadDemo, demoPasswords, removeDemoItems, realOnlyStory,
+};
