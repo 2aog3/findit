@@ -30,6 +30,7 @@ A checklist of the controls in FindIt, where each lives, and how it is tested. T
 - **Security log** (`/admin/security`): failed and successful logins, lockouts, two-factor and password changes, admin account actions. No passwords or codes.
 - **Account security for students:** change password (needs the current one, ends other sessions) and optional two-factor on the Profile page.
 - **Supply chain:** `npm audit` in CI (fails on production dependencies), CodeQL, Dependabot (npm, Actions, Docker), `SECURITY.md` with private reporting.
+- **Branch protection on `master`:** the checks test, audit, secrets, docker and zap are required for pull requests, and force-push and deletion are blocked. The repository owner can still push directly (a solo project); this is a deliberate choice.
 - **Docker:** Dockerfile and Compose with MariaDB 10.11; CI builds and starts it.
 
 ## CodeQL
