@@ -14,6 +14,7 @@ function required(name, { allowEmpty = false } = {}) {
 }
 
 module.exports = {
+  isProduction: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT) || 3000,
   sessionSecret: required('SESSION_SECRET'),
   db: {

@@ -16,6 +16,7 @@ const { loadUnreadCount } = require('./middleware/notifications');
 const photoRoutes = require('./routes/photo.routes');
 const viewHelpers = require('./config/view-helpers');
 const { notFound, errorHandler } = require('./middleware/errors');
+const securityHeaders = require('./middleware/security-headers');
 
 const app = express();
 
@@ -24,6 +25,8 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 Object.assign(app.locals, viewHelpers);
 
+// First, so that every response has the headers: pages, static files and errors.
+app.use(securityHeaders);
 app.use(express.static(path.join(__dirname, 'public')));
 // The phone library's own browser build, for formatting a number as it is typed. Only this
 // one file is served, not the rest of node_modules.
