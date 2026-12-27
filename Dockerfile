@@ -1,11 +1,11 @@
 # FindIt: Node LTS, production packages only, runs as the unprivileged "node" user.
-FROM node:24-slim AS deps
+FROM node:26-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # no dev tools (Jest, Playwright, nodemon) in the image
 RUN npm ci --omit=dev
 
-FROM node:24-slim
+FROM node:26-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
