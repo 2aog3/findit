@@ -44,6 +44,7 @@ app.use(loadUnreadCount);
 // Lets the navbar mark the current page.
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
+  res.locals.currentType = typeof req.query.type === 'string' ? req.query.type : '';
   next();
 });
 

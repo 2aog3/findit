@@ -618,3 +618,46 @@ describe('home page', () => {
     expect(text).not.toContain('Black backpack');
   });
 });
+
+describe('page layout and navbar', () => {
+  const mainTag = (html) => html.match(/<main[^>]*>/)[0];
+  const current = (html) => [...html.matchAll(/<a [^>]*aria-current=page[^>]*>/g)].map((match) => match[0]);
+
+  test.each([
+    ['/items', 'wide'],
+    ['/items/mine', 'wide'],
+    ['/items/new?type=lost', 'form'],
+    ['/profile', 'form'],
+    ['/notifications', 'form'],
+  ])('%s uses the %s page width', async (url, width) => {
+    expect(mainTag((await owner.get(url)).text)).toContain(`data-width="${width}"`);
+  });
+
+  test('the log in and register pages use the narrow width', async () => {
+    expect(mainTag((await request(app).get('/login')).text)).toContain('data-width="auth"');
+    expect(mainTag((await request(app).get('/register')).text)).toContain('data-width="auth"');
+  });
+
+  test.each([
+    ['/items', 'href="/items"'],
+    ['/items/mine', 'href="/items/mine"'],
+    ['/items/new?type=lost', 'href="/items/new?type=lost"'],
+    ['/items/new?type=found', 'href="/items/new?type=found"'],
+    ['/notifications', 'href="/notifications"'],
+    ['/profile', 'href="/profile"'],
+  ])('%s marks exactly one navbar link as the current page', async (url, link) => {
+    const marked = current((await owner.get(url)).text);
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toContain(link);
+  });
+
+  test('the report links show a red and a green dot', async () => {
+    const page = (await owner.get('/items')).text;
+    expect(page).toMatch(/nav-dot-lost[^>]*><\/span>Report lost/);
+    expect(page).toMatch(/nav-dot-found[^>]*><\/span>Report found/);
+  });
+
+  test('a ?type= that is not lost or found marks no report link', async () => {
+    expect(current((await owner.get('/items/new?type=%3Cscript%3E')).text)).toEqual([]);
+  });
+});

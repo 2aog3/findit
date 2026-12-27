@@ -1,4 +1,4 @@
-<%- include('../partials/header') %>
+<%- include('../partials/header', { width: 'form' }) %>
 <h1><%= title %></h1>
 <% if (!item) { %>
   <% const other = type === 'lost' ? 'found' : 'lost'; %>

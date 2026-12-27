@@ -9,7 +9,8 @@
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
-  <% const current = (path) => (locals.currentPath === path ? 'aria-current=page' : ''); %>
+  <%# aria-current marks the page you are on; the report links also compare ?type=. %>
+  <% const current = (path, type) => (locals.currentPath === path && (!type || locals.currentType === type) ? 'aria-current=page' : ''); %>
   <header class="site-header">
     <div class="wrap navbar">
       <a class="brand" href="/">FindIt</a>
@@ -17,8 +18,8 @@
         <nav aria-label="Main" class="nav-links">
           <a href="/items" <%= current('/items') %>>Browse</a>
           <a href="/items/mine" <%= current('/items/mine') %>>My items</a>
-          <a href="/items/new?type=lost">Report lost</a>
-          <a href="/items/new?type=found">Report found</a>
+          <a href="/items/new?type=lost" <%= current('/items/new', 'lost') %>><span class="nav-dot nav-dot-lost" aria-hidden="true"></span>Report lost</a>
+          <a href="/items/new?type=found" <%= current('/items/new', 'found') %>><span class="nav-dot nav-dot-found" aria-hidden="true"></span>Report found</a>
         </nav>
         <div class="nav-account">
           <a class="bell" href="/notifications" <%= current('/notifications') %>
@@ -42,5 +43,5 @@
       <% } %>
     </div>
   </header>
-  <main class="wrap" id="content">
+  <main class="wrap" id="content" data-width="<%= locals.width || 'wide' %>">
     <%- include('flash') %>

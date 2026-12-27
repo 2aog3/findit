@@ -1,6 +1,6 @@
-<%- include('../partials/header') %>
+<%- include('../partials/header', { width: 'auth' }) %>
 <h1>Create an account</h1>
-<form class="panel form form-narrow" method="post" action="/register">
+<form class="panel form" method="post" action="/register">
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
   <div class="field">
     <label for="first_name">First name</label>
