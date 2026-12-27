@@ -68,6 +68,25 @@ test('moves every old location to a building and spot, once', async () => {
   await connection.query('DROP TEMPORARY TABLE items');
 });
 
+test('a location migration that stopped half way finishes without adding columns twice', async () => {
+  // The first ALTER ran (building and spot exist), but the old column and the data step did not.
+  // ALTER TABLE cannot be rolled back, so the next run must skip what is already there.
+  await connection.query(`CREATE TEMPORARY TABLE items (
+    color VARCHAR(30), location VARCHAR(100) NOT NULL, building VARCHAR(50) NULL, spot VARCHAR(30) NULL,
+    ${OLD_ITEM_COLUMNS})`);
+  await connection.query("INSERT INTO items (location) VALUES ('Library'), ('Labs')");
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  const [rows] = await connection.query('SELECT building, spot, campus FROM items');
+  expect(rows.map((row) => [row.building, row.spot, row.campus])).toEqual([
+    ['Building L', 'Library hall', 'Main Campus'],
+    ['Other', 'Lab', 'Main Campus'],
+  ]);
+  await connection.query('DROP TEMPORARY TABLE items');
+});
+
 test('an older room column is widened for SI rooms', async () => {
   await connection.query(`CREATE TEMPORARY TABLE items (
     campus VARCHAR(30) NOT NULL, room CHAR(4) NULL, ${OLD_ITEM_COLUMNS})`);

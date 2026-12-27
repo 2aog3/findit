@@ -1,7 +1,6 @@
--- Adds items.campus. MariaDB syntax; safe to finish if it stopped half way.
--- Existing items are on the Main Campus.
-ALTER TABLE items
-  ADD COLUMN IF NOT EXISTS campus VARCHAR(30) NOT NULL DEFAULT 'Main Campus' AFTER color;
+-- Finishes items.campus. Standard SQL, safe to run again if it stopped half way.
+-- database/migrate.js first adds the column when it is missing, with the default
+-- 'Main Campus', so existing items are on the Main Campus.
 
 -- "Jabal Amman Campus" used to be a building. It is a campus of its own now.
 UPDATE items SET

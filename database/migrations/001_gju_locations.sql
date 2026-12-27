@@ -1,11 +1,7 @@
 -- Splits items.location into building, spot and room (GJU campus locations).
--- MariaDB syntax. database/migrate.js runs this only while "location" exists.
--- ALTER TABLE cannot be rolled back, so IF NOT EXISTS lets a half-done run finish.
-
-ALTER TABLE items
-  ADD COLUMN IF NOT EXISTS building VARCHAR(50) NULL AFTER color,
-  ADD COLUMN IF NOT EXISTS spot VARCHAR(30) NULL AFTER building,
-  ADD COLUMN IF NOT EXISTS room CHAR(4) NULL AFTER spot;
+-- Standard SQL, so it runs on MySQL and MariaDB. database/migrate.js runs this only while
+-- "location" exists, and first adds the three new columns that are not there yet
+-- (ADD COLUMN IF NOT EXISTS is MariaDB-only, so the check is done in JavaScript).
 
 UPDATE items SET
   building = CASE location

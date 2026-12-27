@@ -6,12 +6,28 @@ async function column(connection, name, table = 'items') {
   return rows[0];
 }
 
+// ALTER TABLE cannot be rolled back, so a run that stopped half way must be able to finish.
+// "ADD COLUMN IF NOT EXISTS" does that in MariaDB only, so the columns that are missing are
+// found first and added here, which works on MySQL too.
+async function addMissingColumns(connection, columns) {
+  for (const [name, definition] of columns) {
+    if (!(await column(connection, name))) {
+      await connection.query(`ALTER TABLE items ADD COLUMN ${name} ${definition}`);
+    }
+  }
+}
+
 // Brings an older database up to date. schema.sql creates missing tables but
 // never changes existing ones. The connection needs multipleStatements.
 async function migrate(connection) {
   let changed = false;
 
   if (await column(connection, 'location')) {
+    await addMissingColumns(connection, [
+      ['building', 'VARCHAR(50) NULL AFTER color'],
+      ['spot', 'VARCHAR(30) NULL AFTER building'],
+      ['room', 'CHAR(4) NULL AFTER spot'],
+    ]);
     await connection.query(readSql('migrations/001_gju_locations.sql'));
     changed = true;
   }
@@ -19,6 +35,7 @@ async function migrate(connection) {
   // The campus column keeps its default only while 002 is unfinished.
   const campus = await column(connection, 'campus');
   if (!campus || campus.Default !== null) {
+    await addMissingColumns(connection, [['campus', "VARCHAR(30) NOT NULL DEFAULT 'Main Campus' AFTER color"]]);
     await connection.query(readSql('migrations/002_campus.sql'));
     changed = true;
   }

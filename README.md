@@ -163,7 +163,7 @@ Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the
 npm test
 ```
 
-676 tests in 23 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
+677 tests in 23 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
 
 ```bash
 npm run screenshots
