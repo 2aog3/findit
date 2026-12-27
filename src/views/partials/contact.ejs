@@ -12,10 +12,13 @@
   <% if (chat.en) { %>
     <li>WhatsApp: <%= phoneDisplay(phone) %>
       <span class="chat" data-chat>
-        <a class="button button-secondary" data-chat-link href="<%= chat.en %>" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
-        <span class="lang-toggle" role="group" aria-label="Language of the first message">
-          <a href="<%= chat.en %>" data-chat-lang="en" lang="en" aria-current="true" target="_blank" rel="noopener noreferrer">English</a>
-          <a href="<%= chat.ar %>" data-chat-lang="ar" lang="ar" dir="rtl" target="_blank" rel="noopener noreferrer">عربي</a>
+        <a class="button button-whatsapp" data-chat-link href="<%= chat.en %>" target="_blank" rel="noopener noreferrer"><%- include('icon', { name: 'whatsapp' }) %>Chat on WhatsApp</a>
+        <span class="lang-group" role="group" aria-label="Message language">
+          <span class="lang-label" aria-hidden="true">Message language</span>
+          <span class="lang-toggle">
+            <a href="<%= chat.en %>" data-chat-lang="en" lang="en" aria-current="true" target="_blank" rel="noopener noreferrer">English</a>
+            <a href="<%= chat.ar %>" data-chat-lang="ar" lang="ar" dir="rtl" target="_blank" rel="noopener noreferrer">عربي</a>
+          </span>
         </span>
       </span>
     </li>

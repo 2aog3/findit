@@ -690,6 +690,9 @@ describe('WhatsApp contact after approval', () => {
     await post(finder, `/claims/${claimId}/approve`);
     const page = await pageOf(finder);
     expect(page).toContain(`href="${link(CLAIMANT_PHONE)}?text=${FINDER_SAYS}"`);
+    expect(page).toMatch(/<a class="button button-whatsapp" data-chat-link[^>]*>\s*<svg class="icon icon-whatsapp[^>]*aria-hidden="true"[\s\S]*?<\/svg>\s*Chat on WhatsApp<\/a>/);
+    // The language toggle is labelled where people can see it, and as a group for screen readers.
+    expect(page).toMatch(/<span class="lang-group" role="group" aria-label="Message language">\s*<span class="lang-label" aria-hidden="true">Message language<\/span>\s*<span class="lang-toggle">/);
     expect(page).toContain('Chat on WhatsApp');
     expect(page).toContain('+44 20 7183 8750');
     expect(page).toContain(claimant.email);

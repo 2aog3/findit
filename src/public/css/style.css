@@ -510,8 +510,16 @@ ul.flash { list-style: none; }
 .link-button:hover { color: var(--ink); }
 
 /* ---------- WhatsApp language toggle ---------- */
-.chat { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-left: var(--space-2); }
+/* The chat button, and under it the language of the first message. */
+.chat { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-2); }
 .chat .button { margin-left: 0; }
+/* WhatsApp's green with white text. White on #128C7E is 4.1:1, under the 4.5:1 for normal text,
+   so the label is set large (over 18.5px and bold), where 3:1 is the rule. */
+.button-whatsapp { gap: var(--space-2); font-size: 1.175rem; background: #128c7e; border-color: #128c7e; }
+.button-whatsapp:hover { background: #075e54; border-color: #075e54; }
+.icon-whatsapp { width: 1.4rem; height: 1.4rem; fill: currentColor; stroke: none; }
+.lang-group { display: inline-grid; gap: var(--space-1); }
+.lang-label { font-size: var(--text-sm); color: var(--ink-soft); }
 .lang-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-surface); overflow: hidden; }
 .lang-toggle a { padding: var(--space-1) var(--space-3); color: var(--ink); text-decoration: none; background: var(--surface); }
 .lang-toggle a + a { border-inline-start: 1px solid var(--line); }
