@@ -1,3 +1,7 @@
 # Alert rules for the ZAP baseline scan. Columns: rule id, action (IGNORE, WARN or FAIL), a note.
 # Anything not listed here WARNs, and the CI job fails on a WARN too, so a new finding is never silent.
 # Accepted findings are listed with the reason in docs/security-audit.md.
+10027	IGNORE	(false positive: the words "from" in our own comments)
+10049	IGNORE	(Non-Storable Content: pages are not meant to be cached by a shared cache)
+10111	IGNORE	(informational: it found the login form)
+10112	IGNORE	(informational: it saw the session cookie)

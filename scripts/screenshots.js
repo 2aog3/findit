@@ -10,6 +10,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const mysql = require('mysql2/promise');
 const sharp = require('sharp');
+const OTPAuth = require('otpauth');
 const { chromium } = require('playwright');
 const env = require('../src/config/env');
 const STRICT_MODE = require('../src/config/sql-mode');
@@ -104,6 +105,9 @@ async function shoot(page, name, { full = true } = {}) {
   await page.setViewportSize(DESKTOP);
 }
 
+// the 6-digit code an authenticator app would show for this setup key right now
+const totpNow = (secret) => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+
 const text = (page) => page.locator('main').innerText();
 
 async function unreadCount(page) {
@@ -158,6 +162,7 @@ async function main() {
 
   // clean start: no earlier demo accounts (their data goes with them)
   await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
+  await connection.query('DELETE FROM security_events'); // the log in the screenshot starts empty (test database only)
   await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
   const added = await loadDemo(connection, { items: [], passwords });
   console.log(`Loaded ${added} made-up items into ${env.db.database}.`);
@@ -541,7 +546,7 @@ async function main() {
     const submit = (page, button) => Promise.all([page.waitForNavigation(), button.click()]);
 
     await step('a student gets 403 on every admin page; a visitor is sent to log in', async () => {
-      for (const url of ['/admin', '/admin/users', '/admin/items', '/admin/reports']) {
+      for (const url of ['/admin', '/admin/users', '/admin/items', '/admin/reports', '/admin/security']) {
         const response = await L.goto(`${BASE}${url}`);
         assert(response.status() === 403, `${url} gives a student ${response.status()}`);
       }
@@ -692,9 +697,64 @@ async function main() {
       assert((await stat('Suspicious reports waiting')) === (await sql("SELECT COUNT(*) AS n FROM reports WHERE status = 'pending'"))[0].n, 'the waiting count is out of date');
       await shoot(A, 'admin-dashboard');
     });
+
+    // ------------------------------------------------------------ account security
+    console.log('Account security');
+    const yousefAgain = await login(browser, 'yousef'); // the first session was logged out above
+    const YS = yousefAgain.page;
+    await step('change password: needs the current one, refuses a weak one, then works', async () => {
+      await YS.goto(`${BASE}/profile`);
+      const fill = async (current, next) => {
+        await YS.fill('#current_password', current);
+        await YS.fill('#new_password', next);
+        await YS.fill('#confirm_new_password', next);
+        await YS.click('form[action="/profile/password"] button[type=submit]');
+      };
+      await fill('not-my-password', 'brand-new-passphrase-1');
+      assert(/current password is not correct/.test(await flash(YS)), 'a wrong current password was accepted');
+      await fill(passwords.student, 'password1234');
+      assert(/too common/.test(await flash(YS)), 'a common password was accepted');
+      await shoot(YS, 'profile-security');
+      await fill(passwords.student, 'brand-new-passphrase-1');
+      assert(/password was changed/.test(await flash(YS)), 'the change was not confirmed');
+      passwords.student = 'brand-new-passphrase-1'; // the other demo students share the old one: they are not affected
+    });
+    await step('two-factor: scan, confirm with a code, save the recovery codes, log in with a code', async () => {
+      await YS.goto(`${BASE}/profile/2fa`);
+      await YS.click('button:has-text("Set up")');
+      const secret = (await YS.locator('code').first().innerText()).trim();
+      assert(/^[A-Z2-7]{16,}$/.test(secret), 'no setup key shown');
+      assert(await YS.locator('img.qr').count() === 1, 'no QR code shown');
+      await shoot(YS, 'two-factor-setup');
+      await YS.fill('#code', totpNow(secret));
+      await YS.click('button:has-text("Turn on")');
+      const codes = await YS.locator('.recovery-codes code').allInnerTexts();
+      assert(codes.length === 10, `${codes.length} recovery codes shown`);
+      await shoot(YS, 'two-factor-recovery');
+
+      // a fresh browser must now be asked for the code
+      const other = await browser.newContext({ viewport: DESKTOP });
+      const page = await other.newPage();
+      watch(page, 'yousef-2fa');
+      await page.goto(`${BASE}/login`);
+      await page.fill('#email', `${EMAILS.yousef}@findit.local`);
+      await page.fill('#password', passwords.student);
+      await Promise.all([page.waitForURL(/\/login\/2fa/), page.click('main form.form button[type=submit]')]);
+      await shoot(page, 'login-two-factor');
+      await page.fill('#code', codes[0]);
+      await Promise.all([page.waitForURL((url) => url.pathname === '/'), page.click('main form.form button[type=submit]')]);
+      await other.close();
+    });
+    await step('the admin sees the security log, with failed logins and no passwords', async () => {
+      await A.goto(`${BASE}/admin/security`);
+      const page = await text(A);
+      assert(/Failed login/.test(page) && /Two-factor turned on/.test(page) && /Password changed/.test(page), 'events are missing from the log');
+      assert(!page.includes(passwords.student) && !page.includes(passwords.admin), 'a password is in the log');
+      await shoot(A, 'admin-security-log');
+    });
     await adminSession.context.close();
 
-    for (const session of [layla, dana, omar, rana, yousef]) await session.context.close();
+    for (const session of [layla, dana, omar, rana, yousef, yousefAgain]) await session.context.close();
   } finally {
     if (browser) await browser.close();
     server.kill();

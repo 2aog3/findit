@@ -19,6 +19,8 @@ describe('security headers', () => {
     expect(res.headers['x-frame-options']).toBe('DENY');
     expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(res.headers['content-security-policy']).toBeDefined();
+    expect(res.headers['permissions-policy']).toContain('camera=()');
+    expect(res.headers['cross-origin-embedder-policy']).toBe('require-corp');
   });
 
   test('the policy allows only our own origin and no inline code', () => request(app).get('/').then((res) => {
