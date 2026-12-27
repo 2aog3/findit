@@ -157,7 +157,18 @@ async function reject(claimId, finderId) {
   return result.affectedRows === 1;
 }
 
+// An admin moved the item back to open, so the claim that made it "claimed" no longer holds.
+// Rejecting it (not deleting it) keeps the history, and stops a second claim from being
+// approved next to it. `db` is the pool, or a transaction's connection.
+async function rejectApprovedForItem(itemId, db = pool) {
+  const [result] = await db.execute(
+    "UPDATE claims SET status = 'rejected', decided_at = NOW() WHERE item_id = ? AND status = 'approved'",
+    [itemId],
+  );
+  return result.affectedRows;
+}
+
 module.exports = {
   create, findById, findByItem, findByClaimant, findAllByClaimant, findFinderContact,
-  findPhotoPathsByItem, approve, reject,
+  findPhotoPathsByItem, approve, reject, rejectApprovedForItem,
 };

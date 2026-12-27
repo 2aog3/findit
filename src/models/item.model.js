@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const { fullNameSql } = require('./name-sql');
 const MATCH = require('../config/matching');
+const { likePattern } = require('./like-pattern');
 
 const COLUMNS = `id, user_id, type, title, category, color, campus, building, spot, room,
   event_date, description, photo_path, status, is_hidden, created_at`;
@@ -49,11 +50,6 @@ async function remove(id, ownerId) {
     [id, ownerId],
   );
   return result.affectedRows === 1;
-}
-
-// In a LIKE pattern % and _ are wildcards, so typed ones must be escaped.
-function likePattern(value) {
-  return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
 // Column names are written here; only the values come from the user.
@@ -134,6 +130,72 @@ async function findMatchCandidates(item) {
   return rows;
 }
 
+// Admin list: unlike browse it includes hidden items. Filters are all optional; the column names
+// are written here, only the values come from the user.
+//   visibility: 'visible', 'hidden' or 'flagged' (has a pending report); '' means all
+async function searchForAdmin(filters, { limit, offset = 0 }) {
+  const conditions = ['1 = 1'];
+  const params = [];
+  if (filters.q) {
+    conditions.push('(items.title LIKE ? OR items.description LIKE ?)');
+    params.push(likePattern(filters.q), likePattern(filters.q));
+  }
+  if (filters.type) { conditions.push('items.type = ?'); params.push(filters.type); }
+  if (filters.status) { conditions.push('items.status = ?'); params.push(filters.status); }
+  if (filters.category) { conditions.push('items.category = ?'); params.push(filters.category); }
+  if (filters.visibility === 'visible') conditions.push('items.is_hidden = FALSE');
+  if (filters.visibility === 'hidden') conditions.push('items.is_hidden = TRUE');
+  if (filters.visibility === 'flagged') {
+    conditions.push("EXISTS (SELECT 1 FROM reports WHERE reports.item_id = items.id AND reports.status = 'pending')");
+  }
+  const where = conditions.join(' AND ');
+
+  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM items WHERE ${where}`, params);
+  // query(), not execute(): prepared statements handle LIMIT ? badly on some servers.
+  const [items] = await pool.query(
+    `SELECT items.id, items.type, items.title, items.category, items.status, items.is_hidden,
+            items.created_at, ${fullNameSql('users')} AS reporter_name,
+            (SELECT COUNT(*) FROM reports WHERE reports.item_id = items.id AND reports.status = 'pending')
+              AS pending_reports
+     FROM items JOIN users ON users.id = items.user_id
+     WHERE ${where}
+     ORDER BY items.created_at DESC, items.id DESC LIMIT ? OFFSET ?`,
+    [...params, limit, offset],
+  );
+  return { items, total };
+}
+
+// The three admin writes below take `db`: the pool, or the connection of the admin service's
+// transaction. The WHERE clause names the state the row must be in, so a double click or two
+// admins at once change it once and the second gets false (and writes no log entry).
+async function setHidden(id, hidden, db = pool) {
+  const [result] = await db.execute(
+    'UPDATE items SET is_hidden = ? WHERE id = ? AND is_hidden = ?',
+    [hidden, id, !hidden],
+  );
+  return result.affectedRows === 1;
+}
+
+// Any status to any other (an admin override). returned_at follows the status. Returns the
+// status the item had, or null if there is no such item or it already has this status.
+async function setStatus(id, status, db = pool) {
+  const [rows] = await db.execute('SELECT status FROM items WHERE id = ? FOR UPDATE', [id]);
+  if (rows.length === 0 || rows[0].status === status) return null;
+  await db.execute(
+    "UPDATE items SET status = ?, returned_at = IF(? = 'returned', NOW(), NULL) WHERE id = ?",
+    [status, status, id],
+  );
+  return rows[0].status;
+}
+
+// No owner or status check: this is the admin's delete. Claims, reports and the item's
+// notifications go with it through the foreign keys; the photo files are the caller's job.
+async function removeAny(id, db = pool) {
+  const [result] = await db.execute('DELETE FROM items WHERE id = ?', [id]);
+  return result.affectedRows === 1;
+}
+
 module.exports = {
   create, findById, update, remove, search, findByOwner, markReturned, findMatchCandidates,
+  searchForAdmin, setHidden, setStatus, removeAny,
 };
