@@ -11,6 +11,7 @@ const profileRoutes = require('./routes/profile.routes');
 const claimRoutes = require('./routes/claim.routes');
 const notificationRoutes = require('./routes/notification.routes');
 const reportRoutes = require('./routes/report.routes');
+const adminRoutes = require('./routes/admin.routes');
 const { loadUnreadCount } = require('./middleware/notifications');
 const photoRoutes = require('./routes/photo.routes');
 const viewHelpers = require('./config/view-helpers');
@@ -55,6 +56,7 @@ app.use('/', claimRoutes);
 app.use('/', reportRoutes);
 app.use('/', notificationRoutes);
 app.use('/', profileRoutes);
+app.use('/admin', adminRoutes);
 
 // Keep these two last.
 app.use(notFound);
