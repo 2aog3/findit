@@ -551,7 +551,11 @@ describe('demo data', () => {
         let output = '';
         try {
           execFileSync(process.execPath, [path.join(__dirname, '../../database/demo.js')], {
-            env: { ...process.env, NODE_ENV }, stdio: 'pipe',
+            // Settings that pass the production checks, so the demo guard is what stops it.
+            env: {
+              ...process.env, NODE_ENV, DB_USER: 'findit_app', DB_PASSWORD: 'not-empty', SESSION_SECRET: 'f3a9c1d27b8e4056a1b2c3d4e5f60718293a4b5c6d7e8f90',
+            },
+            stdio: 'pipe',
           });
         } catch (error) {
           output = String(error.stderr);

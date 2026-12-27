@@ -19,7 +19,13 @@ const sessionMiddleware = session({
   saveUninitialized: false,
   // Each request restarts the clock: you are logged out after 2 idle hours.
   rolling: true,
-  cookie: { httpOnly: true, sameSite: 'lax', maxAge: TWO_HOURS },
+  cookie: {
+    httpOnly: true, // JavaScript on the page cannot read it
+    sameSite: 'lax',
+    // Only sent over HTTPS in production. Needs "trust proxy" (app.js) behind a proxy.
+    secure: env.isProduction,
+    maxAge: TWO_HOURS,
+  },
 });
 
 module.exports = { sessionMiddleware, sessionStore, SESSION_COOKIE };

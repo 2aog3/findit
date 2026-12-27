@@ -3,6 +3,7 @@
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
 const env = require('../src/config/env');
+const { adminPasswordProblem } = require('../src/config/env');
 const STRICT_MODE = require('../src/config/sql-mode');
 const { BCRYPT_COST } = require('../src/config/security');
 const readSql = require('./read-sql');
@@ -23,10 +24,13 @@ async function createDatabase(connection, name, reset) {
 
 async function createAdmin(connection) {
   const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password } = process.env;
-  if (!email || !password) throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD in .env');
+  if (!email) throw new Error('Set ADMIN_EMAIL in .env');
 
   const [rows] = await connection.execute('SELECT id FROM users WHERE email = ?', [email]);
   if (rows.length > 0) return console.log(`Admin ${email} already exists.`);
+  // Only checked when the account is created: an existing admin keeps their password.
+  const problem = adminPasswordProblem(password);
+  if (problem) throw new Error(problem);
 
   await connection.execute(
     "INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, 'admin')",

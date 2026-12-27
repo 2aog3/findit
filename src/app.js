@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const env = require('./config/env');
 const { sessionMiddleware } = require('./config/session');
 const { loadUser } = require('./middleware/auth');
 const flash = require('./middleware/flash');
@@ -22,6 +23,9 @@ const securityHeaders = require('./middleware/security-headers');
 const app = express();
 
 app.disable('x-powered-by');
+// Behind a hosting provider's proxy, the app sees the proxy's address and plain http. Trusting
+// it gives the real client address (for the rate limits) and lets the secure cookie work.
+if (env.isProduction) app.set('trust proxy', env.trustProxy);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 Object.assign(app.locals, viewHelpers);
