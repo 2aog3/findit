@@ -14,6 +14,7 @@ const { execFileSync } = require('child_process');
 const { loadDemo, demoPasswords } = require('../../database/demo');
 const demoItems = require('../../database/demo-data');
 const story = require('../../database/demo-story');
+const { kindFor } = require('../../database/demo-art');
 const { scoreMatch } = require('../../src/services/match.service');
 const { UPLOAD_DIR } = require('../../src/config/multer');
 const { validateItem } = require('../../src/validators/item.validator');
@@ -245,6 +246,12 @@ describe('demo data', () => {
         const day = (item) => new Date(Date.UTC(2026, 11, 27 - item.ago)).toISOString().slice(0, 10);
         expect(scoreMatch({ ...lost, event_date: day(lost) }, { ...found, event_date: day(found) }).score).toBeGreaterThanOrEqual(60);
       }
+    });
+
+    test('draws what the title says: a keychain on a backpack does not make it a ring', () => {
+      expect(kindFor('Blue backpack with a red keychain', 'Bags')).toBe('backpack');
+      expect(kindFor('Gold bracelet', 'Accessories')).toBe('ring');
+      expect(kindFor('Mystery', 'Other')).toBe('box');
     });
 
     test('has reports in every state and only fake phone numbers', () => {

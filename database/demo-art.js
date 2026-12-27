@@ -24,11 +24,13 @@ const BACKGROUNDS = ['#dfe7fa', '#f6e3d6', '#dcefe2', '#efdcec', '#f5efcf', '#d9
 
 // Words in the title that say what to draw. The first match wins; the category is the fallback.
 const BY_WORD = [
+  // First, so that "backpack with a keychain" is a backpack.
+  [/backpack|gym bag|bag/i, 'backpack'],
   [/phone|iphone|samsung/i, 'phone'], [/tablet/i, 'tablet'], [/laptop sleeve|sleeve/i, 'sleeve'],
   [/charger|cable|plug/i, 'plug'], [/calculator/i, 'calculator'], [/earbud|earphone|airpod/i, 'earbuds'],
   [/usb|flash drive|power bank/i, 'stick'], [/watch/i, 'watch'], [/glasses/i, 'glasses'],
-  [/ring|bracelet|earring|beads|chain/i, 'ring'], [/key/i, 'keys'], [/wallet|holder|card/i, 'wallet'],
-  [/backpack|gym bag|bag/i, 'backpack'], [/bottle|flask/i, 'bottle'], [/umbrella/i, 'umbrella'],
+  [/\bring\b|bracelet|earring|beads|necklace|\bchain\b/i, 'ring'], [/key/i, 'keys'], [/wallet|holder|card/i, 'wallet'],
+  [/bottle|flask/i, 'bottle'], [/umbrella/i, 'umbrella'],
   [/hoodie|jacket|raincoat|coat|towel/i, 'hoodie'], [/scarf|beanie|belt/i, 'scarf'],
   [/book|notebook|sketchbook|textbook|pencil/i, 'book'],
 ];

@@ -13,6 +13,22 @@
     return match[3] + '-' + ('0' + match[2]).slice(-2) + '-' + ('0' + match[1]).slice(-2);
   }
 
+  // flatpickr reads 31/02/2026 as 03/03/2026 without a word, so the person would save a date
+  // they never typed. This reader refuses a day that does not exist instead.
+  function realDate(year, month, day) {
+    var date = new Date(year, month - 1, day);
+    var real = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+    return real ? date : undefined;
+  }
+  function readStrictly(text, format) {
+    if (format === 'Y-m-d') {
+      var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+      return iso ? realDate(+iso[1], +iso[2], +iso[3]) : undefined;
+    }
+    var typed = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text.trim());
+    return typed ? realDate(+typed[3], +typed[2], +typed[1]) : undefined;
+  }
+
   document.querySelectorAll('input[data-date-field]').forEach(function (input) {
     var typed = input.value.trim();
     var iso = toIso(typed);
@@ -27,6 +43,8 @@
       minDate: input.dataset.min || null,
       maxDate: input.dataset.max || null,
       defaultDate: iso || null,
+      parseDate: readStrictly,
+      errorHandler: function () {}, // a refused date is explained below, not logged
     });
 
     // The label points at the visible box, not the hidden one.
@@ -38,5 +56,22 @@
 
     // A refused date is shown again as typed, next to the error message.
     if (!iso && typed) picker.altInput.value = typed;
+
+    // A typed date that is not a real day: keep what was typed and say so, instead of clearing
+    // the box. The browser then refuses to send the form until it is fixed.
+    var lastTyped = '';
+    picker.altInput.addEventListener('input', function () {
+      lastTyped = picker.altInput.value;
+      picker.altInput.setCustomValidity('');
+    });
+    picker.altInput.addEventListener('blur', function () {
+      setTimeout(function () {
+        if (lastTyped.trim() === '' || readStrictly(lastTyped, 'd/m/Y')) return;
+        if (readStrictly(lastTyped, 'Y-m-d')) return;
+        picker.altInput.value = lastTyped;
+        picker.altInput.setCustomValidity('Enter a real date, such as 25/12/2026.');
+        picker.altInput.reportValidity();
+      }, 0);
+    });
   });
 }());
