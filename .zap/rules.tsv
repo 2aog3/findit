@@ -1,0 +1,3 @@
+# Alert rules for the ZAP baseline scan. Columns: rule id, action (IGNORE, WARN or FAIL), a note.
+# Anything not listed here WARNs, and the CI job fails on a WARN too, so a new finding is never silent.
+# Accepted findings are listed with the reason in docs/security-audit.md.
