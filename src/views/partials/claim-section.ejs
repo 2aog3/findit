@@ -30,7 +30,7 @@
     <% } %>
     <% if (myClaim.status === 'approved' && finderContact) { %>
       <p>The finder approved your claim. Contact <%= item.reporter_name %> to collect it.</p>
-      <%- include('contact', { name: item.reporter_name, email: finderContact.email, phone: finderContact.phone, message: whatsappMessage(currentUser.first_name, item.title) }) %>
+      <%- include('contact', { name: item.reporter_name, email: finderContact.email, phone: finderContact.phone, firstName: currentUser.first_name, itemTitle: item.title }) %>
     <% } else if (myClaim.status === 'pending') { %>
       <p>Waiting for the finder to decide.</p>
     <% } else if (myClaim.status === 'rejected') { %>
@@ -53,7 +53,7 @@
             <img class="proof-photo" src="/claims/<%= claim.id %>/photo" alt="Photo of the proof from <%= claim.claimant_name %>">
           <% } %>
           <% if (isOwner && claim.status === 'approved' && claim.claimant_email) { %>
-            <%- include('contact', { name: claim.claimant_name, email: claim.claimant_email, phone: claim.claimant_phone, message: whatsappMessage(currentUser.first_name, item.title) }) %>
+            <%- include('contact', { name: claim.claimant_name, email: claim.claimant_email, phone: claim.claimant_phone, firstName: currentUser.first_name, itemTitle: item.title }) %>
           <% } %>
           <% if (isOwner && claim.status === 'pending' && item.status === 'open') { %>
             <div class="actions">

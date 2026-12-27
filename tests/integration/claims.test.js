@@ -754,3 +754,93 @@ describe('WhatsApp contact after approval', () => {
     expect(href).not.toMatch(/[&<>"#\s]/);
   });
 });
+
+// ---------- WhatsApp message language ----------
+describe('WhatsApp message language', () => {
+  const FINDER_PHONE = '+962791234567';
+  const CLAIMANT_PHONE = '+442071838750';
+  const waLink = (phone, text) => `https://wa.me/${phone.slice(1)}?text=${text}`;
+  // Written out by hand: Fiona is the finder and writes to the claimant, Carl the other way.
+  const EN = (first, title) => `Hi%2C%20I%27m%20${first}%20from%20FindIt%2C%20about%20${title}.`;
+  const AR = (first, title) => `%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A3%D9%86%D8%A7%20${first}%20%D9%85%D9%86%20FindIt%D8%8C%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20${title}.`;
+
+  async function approvedItem(title) {
+    await pool.execute('DELETE FROM claims WHERE claimant_id = ?', [claimant.id]);
+    await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [FINDER_PHONE, finder.id]);
+    await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [CLAIMANT_PHONE, claimant.id]);
+    const itemId = await addItem(finder.id, { title });
+    const claimId = await addClaim(itemId, claimant.id);
+    await post(finder, `/claims/${claimId}/approve`);
+    return itemId;
+  }
+  afterAll(() => pool.execute('UPDATE users SET phone = NULL WHERE id IN (?, ?)', [finder.id, claimant.id]));
+
+  it('shows English first, with both language links, to the finder', async () => {
+    const itemId = await approvedItem('Black wallet');
+    const page = (await finder.get(`/items/${itemId}`)).text;
+    const en = waLink(CLAIMANT_PHONE, EN('Fiona', 'Black%20wallet'));
+    const ar = waLink(CLAIMANT_PHONE, AR('Fiona', 'Black%20wallet'));
+
+    // The main button is English, and so is the language marked as chosen.
+    expect(page).toMatch(new RegExp(`data-chat-link href="${en.replace(/[?.]/g, '\\$&')}"`));
+    expect(page).toMatch(new RegExp(`href="${en.replace(/[?.]/g, '\\$&')}" data-chat-lang="en" lang="en" aria-current="true"`));
+    expect(page).toMatch(new RegExp(`href="${ar.replace(/[?.]/g, '\\$&')}" data-chat-lang="ar" lang="ar" dir="rtl"`));
+    expect(page).toContain('>English</a>');
+    expect(page).toContain('>عربي</a>');
+    expect(page).toContain('Chat on WhatsApp');
+    // Arabic is not the chosen one until the toggle is used.
+    expect(page).not.toMatch(/data-chat-lang="ar"[^>]*aria-current/);
+  });
+
+  it('works for the approved claimant too, with their own first name', async () => {
+    const itemId = await approvedItem('Black wallet');
+    const page = (await claimant.get(`/items/${itemId}`)).text;
+    expect(page).toContain(waLink(FINDER_PHONE, EN('Carl', 'Black%20wallet')));
+    expect(page).toContain(waLink(FINDER_PHONE, AR('Carl', 'Black%20wallet')));
+    // First names only, never the surname, in any of the chat links.
+    const hrefs = [...page.matchAll(/href="(https:\/\/wa\.me\/[^"]*)"/g)].map((match) => decodeURIComponent(match[1]));
+    expect(hrefs).toHaveLength(3);
+    hrefs.forEach((href) => expect(href).not.toContain('Claimant'));
+  });
+
+  it('keeps the item title as typed, in Arabic or with special characters, in both languages', async () => {
+    const arabicId = await approvedItem('محفظة سوداء');
+    const arabicPage = (await finder.get(`/items/${arabicId}`)).text;
+    const arabicTitle = '%D9%85%D8%AD%D9%81%D8%B8%D8%A9%20%D8%B3%D9%88%D8%AF%D8%A7%D8%A1';
+    expect(arabicPage).toContain(waLink(CLAIMANT_PHONE, EN('Fiona', arabicTitle)));
+    expect(arabicPage).toContain(waLink(CLAIMANT_PHONE, AR('Fiona', arabicTitle)));
+
+    const trickyId = await approvedItem('Keys & wallet #1');
+    const trickyPage = (await finder.get(`/items/${trickyId}`)).text;
+    const hrefs = [...trickyPage.matchAll(/href="(https:\/\/wa\.me\/[^"]*)"/g)].map((match) => match[1]);
+    expect(hrefs).toHaveLength(3);
+    expect(hrefs).toContain(waLink(CLAIMANT_PHONE, EN('Fiona', 'Keys%20%26%20wallet%20%231')));
+    expect(hrefs).toContain(waLink(CLAIMANT_PHONE, AR('Fiona', 'Keys%20%26%20wallet%20%231')));
+    hrefs.forEach((href) => expect(href.split('?')).toHaveLength(2));
+  });
+
+  it('loads the toggle script on the item page and on My items', async () => {
+    const itemId = await approvedItem('Black wallet');
+    expect((await finder.get(`/items/${itemId}`)).text).toContain('/js/chat-language.js');
+    const mine = (await claimant.get('/items/mine')).text;
+    expect(mine).toContain('/js/chat-language.js');
+    expect(mine).toContain(waLink(FINDER_PHONE, AR('Carl', 'Black%20wallet')));
+    expect(mine).toContain('data-chat-lang="en"');
+    expect((await request(app).get('/js/chat-language.js')).status).toBe(200);
+  });
+
+  it('shows no chat links at all before approval, or when there is no number', async () => {
+    const itemId = await addItem(finder.id, { title: 'Pending one' });
+    await addClaim(itemId, claimant.id);
+    for (const agent of [finder, claimant, stranger, admin]) {
+      const page = (await agent.get(`/items/${itemId}`)).text;
+      expect(page).not.toContain('data-chat');
+      expect(page).not.toContain('wa.me');
+    }
+    await pool.execute('UPDATE users SET phone = NULL WHERE id = ?', [claimant.id]);
+    const approved = await addItem(finder.id, { title: 'No number' });
+    const claimId = await addClaim(approved, claimant.id);
+    await post(finder, `/claims/${claimId}/approve`);
+    expect((await finder.get(`/items/${approved}`)).text).not.toContain('data-chat');
+  });
+});

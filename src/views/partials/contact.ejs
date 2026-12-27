@@ -1,11 +1,23 @@
-<%# How to reach the other person after a claim is approved. Pass: name, email, phone, and message (what the WhatsApp chat starts with). %>
+<%# How to reach the other person after a claim is approved. %>
+<%# Pass: name, email, phone, firstName (the viewer's first name) and itemTitle. %>
 <%# Only included once the claim is approved; the models also hide these until then. %>
-<% const chatUrl = whatsappUrl(locals.phone, locals.message); %>
+<%# The chat link comes in two languages. Both are real links, so without JavaScript each %>
+<%# opens WhatsApp in its language; chat-language.js turns them into a toggle. %>
+<% const chat = {
+  en: whatsappUrl(locals.phone, whatsappMessage(firstName, itemTitle, 'en')),
+  ar: whatsappUrl(locals.phone, whatsappMessage(firstName, itemTitle, 'ar')),
+}; %>
 <ul class="contact">
   <li>Email: <a href="mailto:<%= email %>"><%= email %></a></li>
-  <% if (chatUrl) { %>
+  <% if (chat.en) { %>
     <li>WhatsApp: <%= phoneDisplay(phone) %>
-      <a class="button button-secondary" href="<%= chatUrl %>" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+      <span class="chat" data-chat>
+        <a class="button button-secondary" data-chat-link href="<%= chat.en %>" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+        <span class="lang-toggle" role="group" aria-label="Language of the first message">
+          <a href="<%= chat.en %>" data-chat-lang="en" lang="en" aria-current="true" target="_blank" rel="noopener noreferrer">English</a>
+          <a href="<%= chat.ar %>" data-chat-lang="ar" lang="ar" dir="rtl" target="_blank" rel="noopener noreferrer">عربي</a>
+        </span>
+      </span>
     </li>
   <% } else { %>
     <li><%= name %> has not added a WhatsApp number.</li>

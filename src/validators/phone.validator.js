@@ -70,12 +70,21 @@ function whatsappUrl(e164, message = null) {
   return `${url}?text=${text}`;
 }
 
-// What the chat starts with. `firstName` is the first name of the person clicking (a first
-// name is enough in a chat), `itemTitle` the item they are talking about.
-function whatsappMessage(firstName, itemTitle) {
-  return `Hi, I'm ${firstName} from FindIt, about ${itemTitle}.`;
+// What the chat starts with, in English or Arabic. `firstName` is the first name of the
+// person clicking (a first name is enough in a chat), `itemTitle` the item they are talking
+// about, kept exactly as its reporter typed it, whatever its language. Only the words around
+// them are translated. English is the default.
+const MESSAGES = {
+  en: (firstName, itemTitle) => `Hi, I'm ${firstName} from FindIt, about ${itemTitle}.`,
+  ar: (firstName, itemTitle) => `مرحبا، أنا ${firstName} من FindIt، بخصوص ${itemTitle}.`,
+};
+const MESSAGE_LANGUAGES = Object.keys(MESSAGES);
+
+function whatsappMessage(firstName, itemTitle, language = 'en') {
+  // Own properties only: a language such as "__proto__" must not find anything.
+  return MESSAGES[Object.hasOwn(MESSAGES, language) ? language : 'en'](firstName, itemTitle);
 }
 
 module.exports = {
-  validatePhone, splitPhone, whatsappUrl, whatsappMessage,
+  validatePhone, splitPhone, whatsappUrl, whatsappMessage, MESSAGE_LANGUAGES,
 };
