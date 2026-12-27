@@ -202,9 +202,11 @@ describe('the report form on the item page', () => {
   it('is offered to others but not to the owner', async () => {
     const itemId = await addItem(owner.id);
     const others = (await reporter.get(`/items/${itemId}`)).text;
+    expect(others).toContain('Something wrong with this item?');
     expect(others).toContain('Report as suspicious');
     expect(others).toContain(`action="/items/${itemId}/report"`);
     const ownerPage = (await owner.get(`/items/${itemId}`)).text;
+    expect(ownerPage).not.toContain('Something wrong with this item?');
     expect(ownerPage).not.toContain('Report as suspicious');
     expect(ownerPage).not.toContain('/report"');
   });

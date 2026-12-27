@@ -1,6 +1,6 @@
 const lists = require('./lists');
 const {
-  findBuilding, campusLabel, roomPrefix, buildingLabel, spotLabel, spotOptionLabel,
+  findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail, spotLabel, spotOptionLabel,
   placeText,
 } = require('./locations');
 
@@ -50,6 +50,6 @@ function badgeText(count) {
 
 // Available in every view.
 module.exports = {
-  lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel,
+  lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail,
   spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate, timeAgo,
 };

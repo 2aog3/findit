@@ -661,3 +661,55 @@ describe('page layout and navbar', () => {
     expect(current((await owner.get('/items/new?type=%3Cscript%3E')).text)).toEqual([]);
   });
 });
+
+describe('item page layout', () => {
+  test('shows what it is, where and when in one details panel', async () => {
+    const id = await createItem(owner, { building: 'Building H', room: 'h204', spot: 'Corridor', event_date: '20/12/2026' });
+    const page = (await other.get(`/items/${id}`)).text;
+
+    const panel = page.match(/<section class="facts-panel"[\s\S]*?<\/section>/)[0];
+    expect(panel).toContain('Bags');
+    expect(panel).toContain('Black');
+    expect(panel).toContain('<strong>Building H</strong>');
+    // The part in brackets is its own, quieter line.
+    expect(panel).toContain('Basic Sciences &amp; Humanities');
+    expect(panel).toContain('Room H204 · Corridor · Main Campus (Mushaqar)');
+    expect(panel).toContain('Found on 20 Dec 2026');
+    expect(panel).toMatch(/Reported by [^<]+ · (Just now|\d+ min ago)/);
+    expect(panel).toContain('icon-pin');
+    expect(panel).toContain('icon-calendar');
+  });
+
+  test('has a photo placeholder with an icon when there is no photo', async () => {
+    const id = await createItem(owner);
+    expect((await other.get(`/items/${id}`)).text).toMatch(/photo-none[^>]*>\s*<svg class="icon icon-image/);
+  });
+
+  test('the report link is the last thing in the details, after the claim form', async () => {
+    const id = await createItem(owner);
+    const page = (await other.get(`/items/${id}`)).text;
+    expect(page.indexOf('Is this yours?')).toBeGreaterThan(-1);
+    expect(page.indexOf('Something wrong with this item?')).toBeGreaterThan(page.indexOf('Send claim'));
+    expect(page).toContain('class="report-box"');
+  });
+
+  test('the owner sees Edit and Delete together, and no claim or report form', async () => {
+    const id = await createItem(owner);
+    const page = (await owner.get(`/items/${id}`)).text;
+    const actions = page.match(/<div class="owner-actions">[\s\S]*?<\/details>/)[0];
+    expect(actions).toContain(`href="/items/${id}/edit"`);
+    expect(actions).toContain('Delete this item');
+    expect(page).not.toContain('Is this yours?');
+    expect(page).not.toContain('report-box');
+  });
+
+  test('suggested matches show the score as a pill, a count, and the reasons as chips', async () => {
+    const lost = await createItem(owner, { type: 'lost', title: 'My lost bag' });
+    await createItem(other, { type: 'found', title: 'A found bag' });
+    const page = (await owner.get(`/items/${lost}`)).text;
+    expect(page).toMatch(/Suggested matches <span class="count">1<\/span>/);
+    expect(page).toMatch(/<span class="match-pill">\d+% match<\/span>/);
+    expect(page).toContain('<ul class="chips" aria-label="Why it matches">');
+    expect(page).toMatch(/<li>Same category<\/li>/);
+  });
+});

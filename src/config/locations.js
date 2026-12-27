@@ -28,6 +28,9 @@ function buildingLabel(name) {
   return detail ? `${name} (${detail})` : buildingName(name);
 }
 
+// The part in brackets of buildingLabel, for showing on its own line: "Library".
+const buildingDetail = (name) => findBuilding(name)?.detail || '';
+
 function spotLabel(building, spot) {
   if (spot !== 'Cafeteria') return spot;
   return findBuilding(building)?.cafeteria || spot;
@@ -56,6 +59,6 @@ function placeText({
 }
 
 module.exports = {
-  findCampus, findBuilding, campusLabel, roomPrefix, buildingLabel, spotLabel, spotOptionLabel,
+  findCampus, findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail, spotLabel, spotOptionLabel,
   placeText,
 };

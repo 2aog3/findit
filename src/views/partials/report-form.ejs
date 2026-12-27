@@ -1,17 +1,21 @@
-<%# Report an item as suspicious. Shown to everyone except the item's owner. %>
-<% if (myReport) { %>
-  <p class="report-done">You reported this item. An admin will review it.</p>
-<% } else { %>
-  <details class="report-box">
-    <summary>Report as suspicious</summary>
-    <form class="form" method="post" action="/items/<%= item.id %>/report">
-      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <p>Tell an admin what looks wrong, for example a fake item or a false claim. Your report is not shown to the person who posted it.</p>
-      <div class="field">
-        <label for="reason">Reason</label>
-        <textarea id="reason" name="reason" minlength="10" maxlength="255" required><%= values.reason || '' %></textarea>
-      </div>
-      <button class="button button-danger" type="submit">Send report</button>
-    </form>
-  </details>
-<% } %>
+<%# Report an item as suspicious. Shown to everyone except the item's owner. A small link at the
+    bottom of the page, so it is there when needed and never competes with the real actions. %>
+<div class="report-box">
+  <% if (myReport) { %>
+    <p class="report-done"><%- include('icon', { name: 'flag' }) %>You reported this item. An admin will review it.</p>
+  <% } else { %>
+    <details>
+      <summary>Something wrong with this item? <span>Report it</span></summary>
+      <form class="form" method="post" action="/items/<%= item.id %>/report">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <h2>Report as suspicious</h2>
+        <p>Tell an admin what looks wrong, for example a fake item or a false claim. Your report is not shown to the person who posted it.</p>
+        <div class="field">
+          <label for="reason">Reason</label>
+          <textarea id="reason" name="reason" minlength="10" maxlength="255" required><%= values.reason || '' %></textarea>
+        </div>
+        <button class="button button-danger" type="submit">Send report</button>
+      </form>
+    </details>
+  <% } %>
+</div>

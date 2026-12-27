@@ -1,40 +1,56 @@
 <%- include('../partials/header') %>
 <div class="item">
-  <% if (item.photo_path) { %>
-    <img class="photo" src="/items/<%= item.id %>/photo" alt="Photo of <%= item.title %>">
-  <% } else { %>
-    <div class="photo photo-none">No photo</div>
-  <% } %>
-  <article>
+  <div class="item-media">
+    <% if (item.photo_path) { %>
+      <img class="photo" src="/items/<%= item.id %>/photo" alt="Photo of <%= item.title %>">
+    <% } else { %>
+      <div class="photo photo-none"><%- include('../partials/icon', { name: 'image' }) %>No photo</div>
+    <% } %>
+  </div>
+  <article class="item-main">
     <%- include('../partials/badges', { item }) %>
     <h1><%= item.title %></h1>
     <p class="description"><%= item.description %></p>
-    <dl class="facts">
-      <dt>Category</dt><dd><%= item.category %></dd>
-      <dt>Color</dt><dd><%= item.color %></dd>
-      <dt>Campus</dt><dd><%= campusLabel(item.campus) %></dd>
-      <dt>Building</dt><dd><%= buildingLabel(item.building) %></dd>
-      <% if (item.room) { %><dt>Room</dt><dd><%= item.room %></dd><% } %>
-      <dt>Spot</dt><dd><%= spotLabel(item.building, item.spot) %></dd>
-      <dt>Date <%= item.type %></dt><dd><%= formatDate(item.event_date) %></dd>
-      <dt>Reported by</dt><dd><%= item.reporter_name %></dd>
-    </dl>
+
+    <%# What it is, then where and when. Reported-by is a quiet line at the end. %>
+    <section class="facts-panel" aria-label="Details">
+      <dl class="facts-grid">
+        <div><dt>Category</dt><dd><%= item.category %></dd></div>
+        <div><dt>Color</dt><dd><%= item.color %></dd></div>
+      </dl>
+      <dl class="facts-places">
+        <div class="fact-place">
+          <dt><%- include('../partials/icon', { name: 'pin' }) %><span class="visually-hidden">Place</span></dt>
+          <dd>
+            <strong><%= buildingName(item.building) %></strong>
+            <% if (buildingDetail(item.building)) { %><span class="fact-detail"><%= buildingDetail(item.building) %></span><% } %>
+            <span class="fact-detail"><%= [item.room ? `Room ${item.room}` : '', spotLabel(item.building, item.spot), campusLabel(item.campus)].filter(Boolean).join(' · ') %></span>
+          </dd>
+        </div>
+        <div class="fact-place">
+          <dt><%- include('../partials/icon', { name: 'calendar' }) %><span class="visually-hidden">Date <%= item.type %></span></dt>
+          <dd><strong><%= capitalize(item.type) %> on <%= formatDate(item.event_date) %></strong></dd>
+        </div>
+      </dl>
+      <p class="facts-foot">Reported by <%= item.reporter_name %> · <%= timeAgo(item.created_at) %></p>
+    </section>
+
     <% if (isOwner && item.status === 'open') { %>
-      <div class="actions">
+      <div class="owner-actions">
         <a class="button button-secondary" href="/items/<%= item.id %>/edit">Edit item</a>
+        <details class="delete-box">
+          <summary>Delete this item</summary>
+          <form method="post" action="/items/<%= item.id %>/delete">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <p>This removes the report and its photo. It cannot be undone.</p>
+            <button class="button button-danger" type="submit">Delete item</button>
+          </form>
+        </details>
       </div>
-      <details>
-        <summary>Delete this item</summary>
-        <form method="post" action="/items/<%= item.id %>/delete">
-          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-          <p>This removes the report and its photo. It cannot be undone.</p>
-          <button class="button button-danger" type="submit">Delete item</button>
-        </form>
-      </details>
     <% } %>
 
     <% if (canReturn) { %>
-      <form class="inline-form" method="post" action="/items/<%= item.id %>/return">
+      <form class="claim-box" method="post" action="/items/<%= item.id %>/return">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
         <p>Once the item has been handed over, mark it as returned.</p>
         <button class="button" type="submit">Mark as returned</button>
