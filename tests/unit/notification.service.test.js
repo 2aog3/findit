@@ -1,6 +1,6 @@
 const { clip, messages, MESSAGE_MAX } = require('../../src/services/notification.service');
 const { rankMatches } = require('../../src/services/match.service');
-const { badgeText } = require('../../src/config/view-helpers');
+const { badgeText, timeAgo } = require('../../src/config/view-helpers');
 
 describe('clip', () => {
   it('leaves short text alone', () => {
@@ -84,5 +84,40 @@ describe('badgeText', () => {
   it('shows nothing for a missing count', () => {
     expect(badgeText(undefined)).toBe('');
     expect(badgeText(null)).toBe('');
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date(2026, 11, 27, 12, 0, 0);
+  const ago = (seconds) => new Date(now.getTime() - seconds * 1000);
+
+  it.each([
+    [0, 'Just now'],
+    [59, 'Just now'],
+    [60, '1 min ago'],
+    [180, '3 min ago'],
+    [59 * 60, '59 min ago'],
+    [60 * 60, '1 hour ago'],
+    [5 * 3600, '5 hours ago'],
+    [23 * 3600, '23 hours ago'],
+    [24 * 3600, 'Yesterday'],
+    [47 * 3600, 'Yesterday'],
+    [2 * 86400, '2 days ago'],
+    [6 * 86400, '6 days ago'],
+  ])('%i seconds ago is "%s"', (seconds, text) => {
+    expect(timeAgo(ago(seconds), now)).toBe(text);
+  });
+
+  it('shows the date once it is a week old', () => {
+    expect(timeAgo(ago(7 * 86400), now)).toBe('20 Dec 2026');
+    expect(timeAgo(new Date(2026, 0, 9, 10, 0), now)).toBe('9 Jan 2026');
+  });
+
+  it('treats a time slightly in the future (clock difference) as just now', () => {
+    expect(timeAgo(new Date(now.getTime() + 30000), now)).toBe('Just now');
+  });
+
+  it('accepts a date given as text', () => {
+    expect(timeAgo(ago(180).toISOString(), now)).toBe('3 min ago');
   });
 });

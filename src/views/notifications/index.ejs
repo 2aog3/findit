@@ -1,14 +1,18 @@
 <%- include('../partials/header', { width: 'form' }) %>
 <div class="page-head">
-  <h1>Notifications</h1>
+  <div>
+    <h1>Notifications</h1>
+    <% if (locals.unreadCount) { %><p class="page-sub"><%= unreadCount %> unread</p><% } %>
+  </div>
   <% if (locals.unreadCount) { %>
     <form method="post" action="/notifications/read-all">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <button class="button button-secondary" type="submit">Mark all as read</button>
+      <button class="button button-secondary button-small" type="submit">Mark all as read</button>
     </form>
   <% } %>
 </div>
 
+<% const icons = { new_claim: 'inbox', claim_approved: 'check-circle', claim_rejected: 'x-circle', match: 'link' }; %>
 <% if (notifications.length > 0) { %>
   <ul class="notifications">
     <% notifications.forEach((notification) => { %>
@@ -17,9 +21,13 @@
         <form method="post" action="/notifications/<%= notification.id %>/open">
           <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
           <button class="notification-button" type="submit">
-            <% if (!notification.is_read) { %><span class="visually-hidden">Unread: </span><% } %>
-            <span class="notification-message"><%= notification.message %></span>
-            <small><%= formatDate(notification.created_at.toISOString().slice(0, 10)) %></small>
+            <span class="notification-icon notification-icon-<%= notification.type %>"><%- include('../partials/icon', { name: icons[notification.type] || 'bell' }) %></span>
+            <span class="notification-text">
+              <% if (!notification.is_read) { %><span class="visually-hidden">Unread: </span><% } %>
+              <span class="notification-message"><%= notification.message %></span>
+              <time datetime="<%= notification.created_at.toISOString() %>" title="<%= notification.created_at.toLocaleString('en-GB') %>"><%= timeAgo(notification.created_at) %></time>
+            </span>
+            <% if (!notification.is_read) { %><span class="notification-dot" aria-hidden="true"></span><% } %>
           </button>
         </form>
       </li>
@@ -35,9 +43,11 @@
 <% } else if (page > 1) { %>
   <p><a href="/notifications">Go to the first page</a></p>
 <% } else { %>
-  <div class="empty">
-    <h2>No notifications yet</h2>
-    <p>You will be told here when someone claims your found item, when your claim is decided, and when a new report matches one of your items.</p>
-  </div>
+  <%- include('../partials/empty-state', {
+    icon: 'bell',
+    title: "You're all caught up",
+    text: 'You will be told here when someone claims your found item, when your claim is decided, and when a new report matches one of your items.',
+    actions: [{ href: '/items', label: 'Browse items', kind: 'secondary' }],
+  }) %>
 <% } %>
 <%- include('../partials/footer') %>

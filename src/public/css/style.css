@@ -426,16 +426,38 @@ ul.flash { list-style: none; }
   border-radius: 999px; border: 2px solid var(--ink); background: #d6402a; color: #fff;
   font-size: 0.7rem; font-weight: 700; line-height: 1rem; text-align: center;
 }
-.notifications { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
-.notification { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
+.notifications { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.notification { background: transparent; border: 1px solid var(--line); border-radius: var(--radius-surface); }
 .notification form { margin: 0; }
-.notification-unread { border-left: 0.35rem solid var(--primary); background: #eef1fb; }
+/* Unread: white, with a dot and bold text. Read: quieter, on the page color. */
+.notification-unread { background: var(--surface); border-color: var(--line-strong); }
 .notification-unread .notification-message { font-weight: 700; }
 .notification-button {
-  display: grid; gap: var(--space-1); width: 100%; padding: var(--space-4); text-align: left;
-  font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer;
+  display: flex; align-items: flex-start; gap: var(--space-4); width: 100%; padding: var(--space-4); text-align: left;
+  font: inherit; color: var(--ink); background: none; border: 0; border-radius: inherit; cursor: pointer;
 }
-.notification-button:hover .notification-message { text-decoration: underline; }
-.notification-button small { color: var(--ink-soft); }
+.notification-button:hover { background: rgb(36 64 168 / 0.05); }
+.notification-text { display: grid; gap: var(--space-1); flex: 1; min-width: 0; }
+.notification-message { overflow-wrap: anywhere; }
+.notification-text time { font-size: var(--text-sm); color: var(--ink-soft); }
+.notification:not(.notification-unread) .notification-message { color: var(--ink-soft); }
+.notification-dot { flex: none; width: 0.65rem; height: 0.65rem; margin-top: 0.55rem; border-radius: 50%; background: var(--primary); }
+
+/* One round tile per kind, so the list can be scanned by color and shape. */
+.notification-icon {
+  flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  color: var(--primary); background: #e3e8fa;
+}
+.notification-icon .icon { width: 1.35rem; height: 1.35rem; }
+.notification-icon-claim_approved { color: var(--found); background: var(--success-bg); }
+.notification-icon-claim_rejected { color: var(--danger); background: var(--danger-bg); }
+.notification-icon-match { color: #7a5200; background: #fdf2cc; }
+
+.page-sub { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
+.button-small { min-height: 2.25rem; padding: var(--space-1) var(--space-4); font-size: var(--text-sm); }
+
+/* Empty states: an icon, what is missing, what to do. */
+.empty-icon { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: var(--space-4); border-radius: 50%; color: var(--primary); background: #e3e8fa; }
+.empty-icon .icon { width: 1.75rem; height: 1.75rem; }
 .report-box { margin-top: var(--space-5); }
 .report-done { margin-top: var(--space-5); color: var(--ink-soft); }

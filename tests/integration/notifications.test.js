@@ -285,7 +285,7 @@ describe('the notifications page and the bell', () => {
     expect(page.indexOf('Newer one')).toBeLessThan(page.indexOf('Carl Claimant claimed'));
     const other = (await stranger.get('/notifications')).text;
     expect(other).not.toContain('Carl Claimant');
-    expect(other).toContain('No notifications yet');
+    expect(other).toContain('all caught up');
   });
 
   it('escapes what users typed in a title or name', async () => {
@@ -401,6 +401,61 @@ describe('the notifications page and the bell', () => {
     const itemId = await addItem(finder.id);
     await claim(claimant, itemId);
     expect((await finder.get('/notifications')).text).toContain('Mark all as read');
+  });
+
+  it('shows an icon for each kind of notification', async () => {
+    const itemId = await addItem(finder.id);
+    const rows = ['new_claim', 'claim_approved', 'claim_rejected', 'match'].map((type) => [finder.id, itemId, type, `A ${type} message`]);
+    await pool.query('INSERT INTO notifications (user_id, item_id, type, message) VALUES ?', [rows]);
+
+    const page = (await finder.get('/notifications')).text;
+    ['new_claim', 'claim_approved', 'claim_rejected', 'match'].forEach((type) => {
+      expect(page).toContain(`notification-icon notification-icon-${type}`);
+    });
+    expect(page).toContain('icon-inbox');
+    expect(page).toContain('icon-check-circle');
+    expect(page).toContain('icon-x-circle');
+    expect(page).toContain('icon-link');
+    // The icons only decorate: the words say the same thing.
+    expect(page.match(/<svg class="icon[^>]*aria-hidden="true"/g).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('marks unread notifications with a dot and a hidden "Unread" label, and read ones without', async () => {
+    const itemId = await addItem(finder.id);
+    await pool.query("INSERT INTO notifications (user_id, item_id, type, message, is_read) VALUES (?, ?, 'match', 'Seen already', 1), (?, ?, 'match', 'Not seen yet', 0)", [finder.id, itemId, finder.id, itemId]);
+
+    const page = (await finder.get('/notifications')).text;
+    const rows = page.split('<li class="notification').slice(1);
+    const unread = rows.find((row) => row.includes('Not seen yet'));
+    const read = rows.find((row) => row.includes('Seen already'));
+    expect(unread).toContain('notification-unread');
+    expect(unread).toContain('notification-dot');
+    expect(unread).toContain('Unread: ');
+    expect(read).not.toContain('notification-unread');
+    expect(read).not.toContain('notification-dot');
+    expect(read).not.toContain('Unread: ');
+    expect(page).toContain('1 unread');
+  });
+
+  it('shows how long ago it happened, with the exact time as a tooltip', async () => {
+    const itemId = await addItem(finder.id);
+    await pool.query("INSERT INTO notifications (user_id, item_id, type, message, created_at) VALUES (?, ?, 'match', 'Just made', NOW()), (?, ?, 'match', 'Hours old', NOW() - INTERVAL 5 HOUR), (?, ?, 'match', 'Days old', NOW() - INTERVAL 3 DAY), (?, ?, 'match', 'Very old', '2026-01-09 10:00:00')",
+      [finder.id, itemId, finder.id, itemId, finder.id, itemId, finder.id, itemId]);
+
+    const page = (await finder.get('/notifications')).text;
+    expect(page).toContain('Just now');
+    expect(page).toContain('5 hours ago');
+    expect(page).toContain('3 days ago');
+    expect(page).toContain('9 Jan 2026');
+    expect(page).toMatch(/<time datetime="\d{4}-\d{2}-\d{2}T[^"]+" title="[^"]+">Just now<\/time>/);
+  });
+
+  it('shows the empty state with a way forward', async () => {
+    const page = (await stranger.get('/notifications')).text;
+    expect(page).toContain('all caught up');
+    expect(page).toContain('icon-bell');
+    expect(page).toContain('href="/items"');
+    expect(page).not.toContain('Mark all as read');
   });
 
   it('splits a long list into pages of 20', async () => {

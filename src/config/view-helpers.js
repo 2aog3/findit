@@ -24,6 +24,24 @@ function phoneDisplay(e164) {
   return parsePhoneNumberFromString(e164)?.formatInternational() || e164;
 }
 
+// How long ago something happened: "Just now", "3 min ago", "5 hours ago", "Yesterday",
+// "4 days ago", then the date once it is a week old. `now` is a parameter so it can be tested.
+function timeAgo(then, now = new Date()) {
+  const seconds = Math.floor((now - new Date(then)) / 1000);
+  // A clock a little ahead of the database's counts as just now.
+  if (seconds < 60) return 'Just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  const date = new Date(then);
+  const pad = (number) => String(number).padStart(2, '0');
+  return formatDate(`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`);
+}
+
 // The number on the navbar bell: nothing at 0, and "9+" above 9 so the badge stays small.
 function badgeText(count) {
   if (!count) return '';
@@ -33,5 +51,5 @@ function badgeText(count) {
 // Available in every view.
 module.exports = {
   lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel,
-  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate,
+  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate, timeAgo,
 };

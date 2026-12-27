@@ -1,0 +1,14 @@
+<%# An empty list: an icon, what is missing, what to do about it, and the buttons that do it.
+    Locals: icon, title, text, actions (optional list of { href, label, kind }). %>
+<div class="empty">
+  <span class="empty-icon"><%- include('icon', { name: icon }) %></span>
+  <h2><%= title %></h2>
+  <p><%= text %></p>
+  <% if (locals.actions && actions.length > 0) { %>
+    <div class="actions">
+      <% actions.forEach((action) => { %>
+        <a class="button <%= action.kind ? `button-${action.kind}` : '' %>" href="<%= action.href %>"><%= action.label %></a>
+      <% }) %>
+    </div>
+  <% } %>
+</div>
