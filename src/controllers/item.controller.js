@@ -7,6 +7,7 @@ const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.servic
 const { validateItem, parseSearch, today } = require('../validators/item.validator');
 const { UPLOAD_DIR } = require('../config/multer');
 const { TYPES } = require('../config/lists');
+const { capitalize, toDisplayDate } = require('../config/view-helpers');
 const { canSee, notFoundError } = require('../middleware/item');
 
 const PER_PAGE = 12;
@@ -34,7 +35,28 @@ async function showSearch(req, res) {
   const pageUrl = (page) => `/items?${new URLSearchParams({ ...filters, page })}`;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
-  res.render('items/index', { title: 'Browse items', filters, items, total, pages, pageUrl });
+  // The filters that are set, as removable chips. Status is only a filter when it is not "open".
+  const labels = {
+    q: 'Keyword', type: 'Type', category: 'Category', color: 'Color', campus: 'Campus', building: 'Building',
+    spot: 'Spot', room: 'Room', from: 'From', to: 'To', status: 'Status',
+  };
+  const chipValue = (name, value) => {
+    if (name === 'from' || name === 'to') return toDisplayDate(value);
+    return name === 'type' || name === 'status' ? capitalize(value) : value;
+  };
+  const activeFilters = Object.keys(labels)
+    .filter((name) => filters[name] && !(name === 'status' && filters.status === 'open'))
+    .map((name) => {
+      // The same search without this one filter (and back on page 1).
+      const rest = Object.fromEntries(Object.entries(filters).filter(([key, value]) => key !== name && key !== 'page' && value));
+      return { label: labels[name], value: chipValue(name, filters[name]), removeUrl: `/items?${new URLSearchParams(rest)}` };
+    });
+  // The filters kept in "More filters", so it can start open when one of them is set.
+  const moreSet = ['color', 'campus', 'building', 'spot', 'room'].some((name) => filters[name]) || filters.status !== 'open';
+
+  res.render('items/index', {
+    title: 'Browse items', filters, items, total, pages, pageUrl, activeFilters, moreSet,
+  });
 }
 
 async function showMine(req, res) {

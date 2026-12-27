@@ -5,14 +5,14 @@
       <% if (item.photo_path) { %>
         <img class="photo" src="/items/<%= item.id %>/photo" alt="" loading="lazy">
       <% } else { %>
-        <div class="photo photo-none">No photo</div>
+        <div class="photo photo-none"><%- include('icon', { name: 'image' }) %>No photo</div>
       <% } %>
       <div class="card-body">
         <%- include('badges', { item }) %>
         <h<%= level %>><a href="/items/<%= item.id %>"><%= item.title %></a></h<%= level %>>
-        <p><%= item.category %></p>
-        <p><%= placeText(item) %></p>
-        <p><%= capitalize(item.type) %> on <%= formatDate(item.event_date) %></p>
+        <%# Two short lines: where, then when and what kind of thing. %>
+        <p class="meta"><%- include('icon', { name: 'pin' }) %><span><%= placeText(item) %></span></p>
+        <p class="meta"><%- include('icon', { name: 'calendar' }) %><span><%= capitalize(item.type) %> on <%= formatDate(item.event_date) %> · <%= item.category %></span></p>
       </div>
     </li>
   <% }) %>

@@ -3,14 +3,15 @@
 <% if (items.length > 0) { %>
   <%- include('../partials/item-grid', { items }) %>
 <% } else { %>
-  <div class="empty">
-    <h2>You have not reported anything</h2>
-    <p>Items you report as lost or found are listed here, where you can edit or delete them.</p>
-    <div class="actions">
-      <a class="button button-lost" href="/items/new?type=lost">Report Lost</a>
-      <a class="button button-found" href="/items/new?type=found">Report Found</a>
-    </div>
-  </div>
+  <%- include('../partials/empty-state', {
+    icon: 'package',
+    title: 'You have not reported anything yet',
+    text: 'Lost something, or found something? Report it, and the items you report are listed here, where you can edit or delete them.',
+    actions: [
+      { href: '/items/new?type=lost', label: 'Report Lost', kind: 'lost' },
+      { href: '/items/new?type=found', label: 'Report Found', kind: 'found' },
+    ],
+  }) %>
 <% } %>
 
 <% if (claims.length > 0) { %>

@@ -1,6 +1,7 @@
 <%- include('../partials/header', { width: 'auth' }) %>
+<section class="panel auth-card">
 <h1>Log in</h1>
-<form class="panel form" method="post" action="/login">
+<form class="form form-auth" method="post" action="/login">
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
   <div class="field">
     <label for="email">Email</label>
@@ -12,5 +13,6 @@
   </div>
   <button class="button" type="submit">Log in</button>
 </form>
-<p>No account yet? <a href="/register">Register</a></p>
+<p class="auth-switch">No account yet? <a href="/register">Register</a></p>
+</section>
 <%- include('../partials/footer') %>

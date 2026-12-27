@@ -10,7 +10,6 @@
     <% const selects = [
       ['type', 'Type', lists.TYPES, 'Any type'],
       ['category', 'Category', lists.CATEGORIES, 'Any category'],
-      ['color', 'Color', lists.COLORS, 'Any color'],
     ]; %>
     <% selects.forEach(([name, label, options, any]) => { %>
       <div class="field">
@@ -24,71 +23,100 @@
       </div>
     <% }) %>
     <div class="field">
-      <label for="campus">Campus</label>
-      <select id="campus" name="campus">
-        <option value="">Any campus</option>
-        <%- include('../partials/campus-options', { value: filters.campus }) %>
-      </select>
-    </div>
-    <div class="field">
-      <label for="building">Building</label>
-      <select id="building" name="building">
-        <option value="">Any building</option>
-        <%- include('../partials/place-options', { kind: 'building', value: filters.building, campus: filters.campus }) %>
-      </select>
-    </div>
-    <div class="field">
-      <label for="spot">Spot</label>
-      <select id="spot" name="spot">
-        <option value="">Any spot</option>
-        <%- include('../partials/place-options', { kind: 'spot', value: filters.spot, campus: filters.campus }) %>
-      </select>
-    </div>
-    <div class="field">
-      <label for="room">Room</label>
-      <input id="room" name="room" maxlength="5" placeholder="H202" autocomplete="off" value="<%= filters.room %>">
-    </div>
-    <div class="field">
-      <label for="status">Status</label>
-      <select id="status" name="status">
-        <% [...lists.STATUSES, 'any'].forEach((option) => { %>
-          <option value="<%= option %>" <%= filters.status === option ? 'selected' : '' %>><%= capitalize(option) %></option>
-        <% }) %>
-      </select>
-    </div>
-    <div class="field field-wide">
       <label for="from">Date from</label>
       <input id="from" name="from" type="text" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy" data-date-field value="<%= toDisplayDate(filters.from) %>">
     </div>
-    <div class="field field-wide">
+    <div class="field">
       <label for="to">Date to</label>
       <input id="to" name="to" type="text" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy" data-date-field value="<%= toDisplayDate(filters.to) %>">
     </div>
   </div>
+
+  <%# The less used filters, folded away. Open at the start when one of them is set. %>
+  <details class="more-filters" <%= moreSet ? 'open' : '' %>>
+    <summary>More filters</summary>
+    <div class="field-row">
+      <div class="field">
+        <label for="color">Color</label>
+        <select id="color" name="color">
+          <option value="">Any color</option>
+          <% lists.COLORS.forEach((option) => { %>
+            <option value="<%= option %>" <%= filters.color === option ? 'selected' : '' %>><%= option %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="campus">Campus</label>
+        <select id="campus" name="campus">
+          <option value="">Any campus</option>
+          <%- include('../partials/campus-options', { value: filters.campus }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="building">Building</label>
+        <select id="building" name="building">
+          <option value="">Any building</option>
+          <%- include('../partials/place-options', { kind: 'building', value: filters.building, campus: filters.campus }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="spot">Spot</label>
+        <select id="spot" name="spot">
+          <option value="">Any spot</option>
+          <%- include('../partials/place-options', { kind: 'spot', value: filters.spot, campus: filters.campus }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="room">Room</label>
+        <input id="room" name="room" maxlength="5" placeholder="H202" autocomplete="off" value="<%= filters.room %>">
+      </div>
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <% [...lists.STATUSES, 'any'].forEach((option) => { %>
+            <option value="<%= option %>" <%= filters.status === option ? 'selected' : '' %>><%= capitalize(option) %></option>
+          <% }) %>
+        </select>
+      </div>
+    </div>
+  </details>
+
   <div class="actions">
     <button class="button" type="submit">Search</button>
-    <a href="/items">Clear filters</a>
+    <a class="button button-secondary" href="/items">Clear filters</a>
   </div>
 </form>
+
+<%# What is being filtered, each with a way to drop just that one. %>
+<% if (activeFilters.length > 0) { %>
+  <ul class="chips chips-filters" aria-label="Active filters">
+    <% activeFilters.forEach((filter) => { %>
+      <li><%= filter.label %>: <%= filter.value %> <a href="<%= filter.removeUrl %>" aria-label="Remove filter <%= filter.label %>: <%= filter.value %>">&times;</a></li>
+    <% }) %>
+  </ul>
+<% } %>
 
 <p role="status"><%= total %> <%= total === 1 ? 'item' : 'items' %> found</p>
 
 <% if (items.length > 0) { %>
   <%- include('../partials/item-grid', { items }) %>
 <% } else if (total > 0) { %>
-  <div class="empty">
-    <h2>There is no page <%= filters.page %></h2>
-    <p><a href="<%= pageUrl(1) %>">Go to the first page</a></p>
-  </div>
+  <%- include('../partials/empty-state', {
+    icon: 'search',
+    title: `There is no page ${filters.page}`,
+    text: 'That is further than the results go.',
+    actions: [{ href: pageUrl(1), label: 'Go to the first page', kind: 'secondary' }],
+  }) %>
 <% } else { %>
-  <div class="empty">
-    <h2>No items match this search</h2>
-    <p>Try fewer filters, or set Status to "Any". If yours is not here, report it so others can find it.</p>
-    <div class="actions">
-      <a class="button button-secondary" href="/items">Clear filters</a>
-      <a class="button" href="/items/new?type=lost">Report Lost</a>
-    </div>
-  </div>
+  <%- include('../partials/empty-state', {
+    icon: 'search',
+    title: 'No items match these filters',
+    text: 'Try fewer filters, or set Status to "Any". If yours is not here, report it so others can find it.',
+    actions: [
+      { href: '/items', label: 'Clear filters', kind: 'secondary' },
+      { href: '/items/new?type=lost', label: 'Report Lost', kind: 'lost' },
+    ],
+  }) %>
 <% } %>
 
 <% if (pages > 1 && items.length > 0) { %>

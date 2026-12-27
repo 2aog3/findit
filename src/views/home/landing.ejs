@@ -1,14 +1,31 @@
 <%- include('../partials/header') %>
 <section class="landing">
-  <p class="badges" aria-hidden="true">
-    <span class="tag tag-lost">Lost</span>
-    <span class="tag tag-found">Found</span>
-  </p>
-  <h1>Lost something on campus? Someone may have picked it up.</h1>
-  <p>Report what you lost or found, add a photo, and search what other students have reported.</p>
-  <div class="actions">
-    <a class="button button-large" href="/register">Register</a>
-    <a class="button button-large button-secondary" href="/login">Log in</a>
+  <div class="landing-text">
+    <p class="badges" aria-hidden="true">
+      <span class="tag tag-lost">Lost</span>
+      <span class="tag tag-found">Found</span>
+    </p>
+    <h1>Lost something on campus? Someone may have picked it up.</h1>
+    <p>Report what you lost or found, add a photo, and search what other students have reported.</p>
+    <div class="actions">
+      <a class="button button-large" href="/register">Register</a>
+      <a class="button button-large button-secondary" href="/login">Log in</a>
+    </div>
+  </div>
+
+  <%# An example of what the site does: a lost report and a found report that match. Static, so it is not read as real items. %>
+  <div class="match-example" role="img" aria-label="Example: a lost black wallet and a found black wallet, a 95% match">
+    <div class="example-card" aria-hidden="true">
+      <span class="tag tag-lost">Lost</span>
+      <strong>Black wallet</strong>
+      <span class="meta"><%- include('../partials/icon', { name: 'pin' }) %>Building H · Corridor</span>
+    </div>
+    <div class="example-link" aria-hidden="true"><%- include('../partials/icon', { name: 'link' }) %><span class="match-pill">95% match</span></div>
+    <div class="example-card" aria-hidden="true">
+      <span class="tag tag-found">Found</span>
+      <strong>Black wallet</strong>
+      <span class="meta"><%- include('../partials/icon', { name: 'pin' }) %>Building H · Room H204</span>
+    </div>
   </div>
 </section>
 <%- include('../partials/footer') %>

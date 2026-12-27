@@ -85,7 +85,7 @@ body {
 h1, h2, h3 { line-height: 1.15; margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
 h1 { font-size: var(--text-xl); font-weight: 800; }
 /* The page title, under the navbar or the flash message. */
-main > h1 { margin-bottom: var(--gap-block); }
+main > h1, .auth-card > h1 { margin-bottom: var(--gap-block); }
 h2 { font-size: var(--text-lg); font-weight: 750; }
 h3 { font-size: var(--text-base); font-weight: 700; }
 p { margin: 0 0 var(--space-4); max-width: 65ch; }
@@ -293,8 +293,14 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 }
 .notice p { margin: 0; }
 
-.filters { margin-bottom: var(--space-5); }
-.filters .field-row { margin-bottom: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+.filters { display: grid; gap: var(--gap-field); margin-bottom: var(--gap-block); }
+.filters .field-row { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.filters .field-row > .field-wide { grid-column: span 2; }
+.more-filters > summary { display: inline-block; padding: var(--space-1) 0; font-weight: 700; color: var(--primary); }
+.more-filters[open] > summary { margin-bottom: var(--space-3); }
+.chips-filters { margin-bottom: var(--gap-block); }
+.chips-filters li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.chips-filters a { font-weight: 800; text-decoration: none; color: var(--ink-soft); }
 
 /* ---------- Badges ---------- */
 .badges { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
@@ -361,11 +367,16 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 .photo-none .icon { width: 2rem; height: 2rem; opacity: 0.7; }
 
 .card-body { display: grid; gap: var(--space-2); padding: var(--space-4); }
+.card-body > .badges { margin-bottom: var(--space-1); }
 .card h2, .card h3 { margin: 0; font-size: var(--text-base); }
 .card h2 a, .card h3 a { color: var(--ink); text-decoration: none; }
 .card h2 a::after, .card h3 a::after { content: ''; position: absolute; inset: 0; }
 .card a:focus-visible { outline: none; }
 .card p { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
+/* A line with a small icon in front: the place, the date. */
+.meta { display: flex; align-items: flex-start; gap: var(--space-2); }
+.meta .icon { flex: none; width: 1rem; height: 1rem; margin-top: 0.2rem; }
+.meta span { min-width: 0; overflow-wrap: anywhere; }
 
 .pagination { display: flex; gap: var(--space-4); justify-content: center; align-items: center; margin-top: var(--space-6); }
 .pagination p { margin: 0; }
@@ -405,11 +416,39 @@ summary { cursor: pointer; color: var(--danger); }
 details form { margin-top: var(--space-3); }
 
 /* ---------- Home ---------- */
-.choices { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); margin-bottom: var(--space-7); }
+.choices { display: grid; gap: var(--gap-block); grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); margin-bottom: var(--gap-section); }
+/* The signature: a luggage tag with a notch on the left and a punched hole, like the lost and found badges. */
+.tag-cta {
+  display: grid; gap: var(--space-1); padding: var(--space-5) var(--space-5) var(--space-5) 4.25rem;
+  color: #fff; text-decoration: none; min-height: 7rem; align-content: center;
+  clip-path: polygon(2.25rem 0, 100% 0, 100% 100%, 2.25rem 100%, 0 50%);
+  border-radius: var(--radius-control);
+}
+.tag-cta:hover { color: #fff; }
+.tag-cta-lost { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, var(--lost) 0.66rem); }
+.tag-cta-found { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, var(--found) 0.66rem); }
+.tag-cta-lost:hover { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, #7f2719 0.66rem); }
+.tag-cta-found:hover { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, #0b4c36 0.66rem); }
+.tag-cta:focus-visible { outline-offset: -6px; outline-color: #fff; }
+.tag-cta-title { font-size: var(--text-lg); font-weight: 800; }
+.tag-cta-text { font-size: var(--text-sm); opacity: 0.95; }
 
-.landing { max-width: 44rem; padding-block: var(--space-6); }
+/* The pitch on the left, an example match on the right; one column on a phone. */
+.landing { display: grid; gap: var(--gap-section); grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: center; padding-block: var(--space-6); }
 .landing h1 { font-size: var(--text-hero); letter-spacing: -0.02em; }
-.landing > p { font-size: var(--text-lg); color: var(--ink-soft); margin-bottom: var(--space-5); }
+.landing-text > p { font-size: var(--text-lg); color: var(--ink-soft); margin-bottom: var(--gap-block); }
+.landing-text > .badges { font-size: var(--text-base); margin-bottom: var(--gap-field); }
+.match-example { display: grid; gap: var(--space-3); justify-items: stretch; max-width: 24rem; width: 100%; justify-self: center; }
+.example-card { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-4) var(--space-5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
+.example-card strong { font-size: var(--text-lg); }
+.example-card .meta { font-size: var(--text-sm); color: var(--ink-soft); }
+.example-link { display: flex; align-items: center; justify-content: center; gap: var(--space-3); color: var(--primary); }
+.example-link .icon { width: 1.4rem; height: 1.4rem; }
+
+/* ---------- Log in and register ---------- */
+.auth-card h1 { margin-bottom: var(--gap-block); }
+.form-auth > .button { justify-self: stretch; }
+.auth-switch { margin: var(--gap-block) 0 0; padding-top: var(--gap-field); border-top: 1px solid var(--line); text-align: center; }
 
 /* ---------- Messages ---------- */
 .flash { max-width: none; margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); border: 1px solid; }
@@ -419,10 +458,12 @@ ul.flash { list-style: none; }
 
 .empty {
   text-align: center;
-  padding: var(--space-7) var(--space-5);
-  border: 2px dashed var(--line-strong);
+  padding: var(--space-6) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius-surface);
 }
+.empty h2 { margin-bottom: var(--space-2); }
 .empty p { margin-inline: auto; }
 .empty .actions { justify-content: center; }
 

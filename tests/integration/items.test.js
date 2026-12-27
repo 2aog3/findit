@@ -741,3 +741,85 @@ describe('report and edit form layout', () => {
     expect(page).toContain(`<a class="button button-secondary" href="/items/${id}">Cancel</a>`);
   });
 });
+
+describe('cards, browse filters and empty states', () => {
+  test('a card shows the place and the date with their icons, and the category', async () => {
+    await createItem(owner, { title: 'Card test bag', room: 'h204', event_date: '20/12/2026' });
+    const page = (await other.get('/items?q=Card+test+bag')).text;
+    const card = page.match(/<li class="card">[\s\S]*?<\/li>/)[0];
+    expect(card).toMatch(/<p class="meta">\s*<svg class="icon icon-pin[\s\S]*?<span>Building H · Room H204 · Corridor<\/span>/);
+    expect(card).toMatch(/<p class="meta">\s*<svg class="icon icon-calendar[\s\S]*?<span>Found on 20 Dec 2026 · Bags<\/span>/);
+  });
+
+  test('the main filters are always shown, the others are under More filters', async () => {
+    const page = (await other.get('/items')).text;
+    const more = page.match(/<details class="more-filters"[\s\S]*?<\/details>/)[0];
+    ['color', 'campus', 'building', 'spot', 'room', 'status'].forEach((id) => expect(more).toContain(`id="${id}"`));
+    const rest = page.replace(more, '');
+    ['q', 'type', 'category', 'from', 'to'].forEach((id) => expect(rest).toContain(`id="${id}"`));
+    expect(more).not.toMatch(/^<details class="more-filters" open/);
+  });
+
+  test('More filters starts open when one of its filters is set', async () => {
+    expect((await other.get('/items?color=Black')).text).toMatch(/<details class="more-filters" open>/);
+    expect((await other.get('/items?status=any')).text).toMatch(/<details class="more-filters" open>/);
+    expect((await other.get('/items?type=lost')).text).not.toMatch(/<details class="more-filters" open>/);
+  });
+
+  test('active filters are chips that each remove just that filter', async () => {
+    const page = (await other.get('/items?type=lost&color=Black&from=2026-10-01&q=bag')).text;
+    const chips = page.match(/<ul class="chips chips-filters"[\s\S]*?<\/ul>/)[0];
+    expect(chips).toContain('Type: Lost');
+    expect(chips).toContain('Color: Black');
+    expect(chips).toContain('From: 01/10/2026');
+    expect(chips).toContain('Keyword: bag');
+    // Removing the color keeps the rest, and no empty parameters.
+    expect(chips).toContain('href="/items?q=bag&amp;type=lost&amp;from=2026-10-01&amp;status=open"');
+    expect(chips).toContain('aria-label="Remove filter Color: Black"');
+  });
+
+  test('there are no chips without filters, and the default status is not a chip', async () => {
+    expect((await other.get('/items')).text).not.toContain('chips-filters');
+    expect((await other.get('/items?status=returned')).text).toContain('Status: Returned');
+  });
+
+  test('a search with no results explains what to do and offers the next step', async () => {
+    const page = (await other.get('/items?q=nothingmatchesthis')).text;
+    expect(page).toContain('No items match these filters');
+    expect(page).toContain('icon-search');
+    expect(page).toContain('href="/items"');
+  });
+
+  test('my items with nothing reported shows an empty state with both report buttons', async () => {
+    const fresh = await signIn('Nina Newcomer');
+    const page = (await fresh.get('/items/mine')).text;
+    expect(page).toContain('You have not reported anything yet');
+    expect(page).toContain('icon-package');
+    expect(page).toContain('href="/items/new?type=lost"');
+    expect(page).toContain('href="/items/new?type=found"');
+  });
+
+  test('the home page report buttons are luggage tags that link to the forms', async () => {
+    const page = (await other.get('/')).text;
+    expect(page).toMatch(/<a class="tag-cta tag-cta-lost" href="\/items\/new\?type=lost">/);
+    expect(page).toMatch(/<a class="tag-cta tag-cta-found" href="\/items\/new\?type=found">/);
+  });
+
+  test('the landing page shows an example match, hidden from screen readers except for one description', async () => {
+    const page = (await request(app).get('/')).text;
+    expect(page).toContain('class="match-example" role="img"');
+    expect(page).toContain('aria-label="Example: a lost black wallet and a found black wallet, a 95% match"');
+    expect(page).toContain('95% match');
+    expect(page).toContain('href="/register"');
+  });
+
+  test('log in and register show their title inside one panel, with the other page linked below', async () => {
+    const login = (await request(app).get('/login')).text;
+    expect(login).toMatch(/<section class="panel auth-card">\s*<h1>Log in<\/h1>\s*<form class="form form-auth"/);
+    expect(login).toMatch(/<p class="auth-switch">No account yet\? <a href="\/register">Register<\/a><\/p>/);
+    const register = (await request(app).get('/register')).text;
+    expect(register).toMatch(/<section class="panel auth-card">\s*<h1>Create an account<\/h1>/);
+    expect(register).toContain('<p class="auth-switch">Already registered?');
+  });
+});
+

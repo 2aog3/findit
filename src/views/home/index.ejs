@@ -1,8 +1,15 @@
 <%- include('../partials/header') %>
 <h1>What happened?</h1>
+<%# The one bold element of the site: the report buttons are luggage tags, the same shape as the lost and found badges. %>
 <div class="choices">
-  <a class="button button-large button-lost" href="/items/new?type=lost">Report Lost</a>
-  <a class="button button-large button-found" href="/items/new?type=found">Report Found</a>
+  <a class="tag-cta tag-cta-lost" href="/items/new?type=lost">
+    <span class="tag-cta-title">Report Lost</span>
+    <span class="tag-cta-text">I lost something. We will look for matches.</span>
+  </a>
+  <a class="tag-cta tag-cta-found" href="/items/new?type=found">
+    <span class="tag-cta-title">Report Found</span>
+    <span class="tag-cta-text">I found something. Help it get home.</span>
+  </a>
 </div>
 
 <div class="page-head">
@@ -12,9 +19,14 @@
 <% if (items.length > 0) { %>
   <%- include('../partials/item-grid', { items, headingLevel: 3 }) %>
 <% } else { %>
-  <div class="empty">
-    <h3>Nothing has been reported yet</h3>
-    <p>New lost and found reports will show up here.</p>
-  </div>
+  <%- include('../partials/empty-state', {
+    icon: 'package',
+    title: 'Nothing has been reported yet',
+    text: 'New lost and found reports will show up here. Be the first.',
+    actions: [
+      { href: '/items/new?type=lost', label: 'Report Lost', kind: 'lost' },
+      { href: '/items/new?type=found', label: 'Report Found', kind: 'found' },
+    ],
+  }) %>
 <% } %>
 <%- include('../partials/footer') %>

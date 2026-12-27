@@ -20,8 +20,8 @@
           <ul class="chips" aria-label="Why it matches">
             <% match.reasons.forEach((reason) => { %><li><%= reason %></li><% }) %>
           </ul>
-          <p><%= placeText(match.item) %></p>
-          <p><%= capitalize(match.item.type) %> on <%= formatDate(match.item.event_date) %></p>
+          <p class="meta"><%- include('icon', { name: 'pin' }) %><span><%= placeText(match.item) %></span></p>
+          <p class="meta"><%- include('icon', { name: 'calendar' }) %><span><%= capitalize(match.item.type) %> on <%= formatDate(match.item.event_date) %> · <%= match.item.category %></span></p>
         </div>
       </li>
     <% }) %>
