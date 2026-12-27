@@ -1,5 +1,4 @@
-// Reads the admin lists' filters from the address, and the ids and values of the admin forms.
-// Nothing here trusts the input: every choice is checked against a fixed list.
+// Filters of the admin lists, and the ids and values of the admin forms. Every choice is checked against a fixed list.
 const { TYPES, STATUSES, CATEGORIES } = require('../config/lists');
 const {
   z, idSchema, pageSchema, searchText, choice,
@@ -24,19 +23,17 @@ const itemFiltersSchema = z.object({
   page: pageSchema,
 });
 
-// Reports waiting for a decision are the default; "all" shows the whole history.
+// pending reports by default; "all" shows the history
 const reportFiltersSchema = z.object({
   status: choice([...REPORT_STATUSES, 'all'], 'pending'),
   page: pageSchema,
 });
 
-// After a POST the admin goes back to the list they were on, with its filters. Only an admin
-// list address is accepted, so a forged form cannot turn this into a redirect to another site.
+// After a POST the admin returns to their list. Only an admin list address is accepted, so a forged form cannot redirect elsewhere.
 const backSchema = z.string().trim().regex(/^\/admin\/(users|items|reports)(\?[\w=&%.+-]*)?$/);
 
-// The id in an address, as a number, or null (the controller then answers 404).
-// The status chosen in the override form. A value outside the list reaches the service as '',
-// which it refuses with a message.
+// id from an address as a number, or null (the controller answers 404)
+// status of the override form; anything outside the list becomes '' and the service refuses it
 const statusBody = z.object({ status: choice(STATUSES) });
 
 const parseId = (value) => {

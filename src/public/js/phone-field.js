@@ -1,17 +1,15 @@
-// Formats the phone number as it is typed, for the chosen country, using the same library
-// as the server (loaded first, from /vendor). The server parses and checks the number
-// again whatever is sent, so the form still works without this file.
+// Formats the number as it is typed, with the same library as the server (loaded first from /vendor).
+// The server parses it again anyway, so the form works without this file.
 (() => {
   const input = document.getElementById('phone');
   const select = document.getElementById('phone_country');
   if (!input || !select || !window.libphonenumber) return;
   const { AsYouType } = window.libphonenumber;
 
-  // Only digits, and a "+" at the very start.
+  // digits only, and "+" at the very start
   const clean = (text) => text.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
 
-  // How many digits (and "+") come before position `end`, so the cursor can be put back
-  // in the same place after the spaces have changed.
+  // digits (and "+") before position `end`, to put the cursor back after spaces change
   const significantBefore = (text, end) => clean(text.slice(0, end)).length;
 
   function positionAfter(text, count) {
@@ -27,7 +25,7 @@
   function format() {
     const typer = new AsYouType(select.value);
     const formatted = typer.input(clean(input.value));
-    // A pasted "+44..." says which country it is for: follow it, if the list has it.
+    // a pasted "+44..." names its country: follow it if the list has it
     const detected = typer.getCountry();
     if (clean(input.value).startsWith('+') && detected && select.querySelector(`option[value="${detected}"]`)) {
       select.value = detected;
@@ -36,7 +34,7 @@
   }
 
   input.addEventListener('input', (event) => {
-    // Formatting while deleting would put back the space just deleted.
+    // formatting while deleting would put the deleted space back
     if (event.inputType && event.inputType.startsWith('delete')) return;
     const count = significantBefore(input.value, input.selectionStart);
     input.value = format();
@@ -44,7 +42,7 @@
     input.setSelectionRange(position, position);
   });
 
-  // Changing the country keeps the digits and lays them out for the new country.
+  // a new country keeps the digits and lays them out again
   select.addEventListener('change', () => {
     input.value = format();
   });

@@ -1,7 +1,6 @@
-// Turns the two language links next to "Chat on WhatsApp" into a toggle: choosing a language
-// changes the address of the main button, and nothing opens until the button is pressed.
-// Without this file each language link simply opens WhatsApp in that language.
-// One listener on the whole page serves every chat box on it.
+// Turns the two language links next to "Chat on WhatsApp" into a toggle: picking one changes the main button's address and
+// opens nothing until the button is pressed. Without this file each link opens WhatsApp in its language.
+// One listener serves every chat box on the page.
 document.addEventListener('click', (event) => {
   const choice = event.target.closest('[data-chat-lang]');
   const box = choice && choice.closest('[data-chat]');

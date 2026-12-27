@@ -11,7 +11,7 @@ async function findByEmail(email) {
   return rows[0] || null;
 }
 
-// Leaves out password_hash: this row is attached to every logged-in request.
+// no password_hash: this row rides on every logged-in request
 async function findById(id) {
   const [rows] = await pool.execute(
     `SELECT id, first_name, last_name, ${fullNameSql('users')} AS name, email, role, is_active
@@ -21,7 +21,7 @@ async function findById(id) {
   return rows[0] || null;
 }
 
-// There is no role parameter on purpose: the column default makes a student.
+// no role parameter on purpose: the column default makes a student
 async function create({
   first_name: firstName, last_name: lastName, email, passwordHash,
 }) {
@@ -32,14 +32,13 @@ async function create({
   return result.insertId;
 }
 
-// Kept out of findById, which is attached to every request: a phone number is only read
-// where it is needed (the profile page, and a claim once it is approved).
+// not in findById (on every request): a phone is read only where needed (profile, an approved claim)
 async function findPhone(id) {
   const [rows] = await pool.execute('SELECT phone FROM users WHERE id = ?', [id]);
   return rows[0]?.phone || null;
 }
 
-// phone is an E.164 string, or null to remove the number.
+// phone: E.164 string, or null to remove
 async function updatePhone(id, phone) {
   await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [phone, id]);
 }
@@ -48,8 +47,7 @@ async function updateName(id, firstName, lastName) {
   await pool.execute('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?', [firstName, lastName, id]);
 }
 
-// Admin list: every account, newest first. `filters.status` is 'active', 'disabled' or ''.
-// The email is shown to admins only, and the password hash is never selected.
+// admin list: every account, newest first; shows the email, never the hash. status: active, disabled or ''
 async function searchForAdmin(filters, { limit, offset = 0 }) {
   const conditions = ['1 = 1'];
   const params = [];
@@ -62,7 +60,7 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   const where = conditions.join(' AND ');
 
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM users WHERE ${where}`, params);
-  // query(), not execute(): prepared statements handle LIMIT ? badly on some servers.
+  // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [users] = await pool.query(
     `SELECT users.id, ${fullNameSql('users')} AS name, users.email, users.role, users.is_active,
             users.created_at, (SELECT COUNT(*) FROM items WHERE items.user_id = users.id) AS item_count
@@ -73,10 +71,8 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   return { users, total };
 }
 
-// Only a student can be switched, and the WHERE clause says so, so it holds even if a request
-// skips the service's checks: an admin account is never disabled here, and the row must be
-// in the opposite state (so a second click changes nothing and is not logged twice).
-// `db` is the pool, or a transaction's connection.
+// Only a student can be switched, and the WHERE says so even if a request skips the service. The row must be
+// in the opposite state, so a second click changes nothing and is not logged twice. `db` is the pool or a transaction.
 async function setActive(id, active, db = pool) {
   const [result] = await db.execute(
     "UPDATE users SET is_active = ? WHERE id = ? AND role = 'student' AND is_active = ?",

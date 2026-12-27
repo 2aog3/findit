@@ -1,11 +1,10 @@
-// Shows only the chosen campus's buildings and spots, and hides Room where there
-// are no numbered rooms. The server checks the same rules, so the forms still
-// work without this file.
+// Shows only the chosen campus's buildings and spots, and hides Room where there are no numbered rooms.
+// The server checks the same rules, so the form works without this file.
 document.querySelectorAll('form[data-campus-fields]').forEach((form) => {
   const { campus, building, spot, room } = form.elements;
   const roomField = room.closest('.field');
 
-  // Leaves only one campus's group usable in a building or spot list.
+  // leaves only one campus's group usable in a list
   function showGroup(select) {
     const { value } = select;
     select.querySelectorAll('optgroup').forEach((group) => {
@@ -16,14 +15,14 @@ document.querySelectorAll('form[data-campus-fields]').forEach((form) => {
 
     const selected = select.selectedOptions[0];
     if (!selected?.parentElement.disabled) return;
-    // Keep "Other", "Classroom" and so on if the new campus has it too.
+    // keep "Other", "Classroom" etc. if the new campus has them
     const same = [...select.options]
       .find((option) => option.value === value && !option.parentElement.disabled);
     if (same) same.selected = true;
     else select.value = '';
   }
 
-  // True if something is chosen in the list and it has no numbered rooms.
+  // something is chosen and it has no numbered rooms
   const rulesOutRooms = (select) => select.value !== '' && !select.selectedOptions[0].dataset.rooms;
 
   function update() {

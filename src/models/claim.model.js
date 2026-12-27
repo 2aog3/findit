@@ -1,18 +1,16 @@
 const pool = require('../config/db');
 const { fullNameSql } = require('./name-sql');
 
-// The claimant's email and phone are only selected once the claim is approved, so a page
-// that forgets to check cannot leak them. The photo's file name is never selected here:
-// the page links to /claims/:id/photo, which checks who is asking.
+// The claimant's email and phone are selected only once approved, so a page that forgets to check can't leak them.
+// The photo file name is never selected: pages link to /claims/:id/photo, which checks the viewer.
 const CLAIM_WITH_PEOPLE = `claims.id, claims.item_id, claims.claimant_id, claims.proof, claims.status,
   claims.decided_at, claims.created_at, ${fullNameSql('users')} AS claimant_name,
   claims.proof_photo_path IS NOT NULL AS has_proof_photo,
   CASE WHEN claims.status = 'approved' THEN users.email END AS claimant_email,
   CASE WHEN claims.status = 'approved' THEN users.phone END AS claimant_phone`;
 
-// The WHERE clause repeats the claiming rules (found, open, visible, not your own), so an
-// item that changed since the page loaded cannot be claimed. Returns false if a rule failed.
-// A second claim by the same student throws ER_DUP_ENTRY (the unique key).
+// The WHERE repeats the claim rules (found, open, visible, not your own), so a stale page cannot claim.
+// Returns false if a rule failed; a second claim by the same student throws ER_DUP_ENTRY.
 async function create(itemId, claimantId, proof, proofPhotoPath = null) {
   const [result] = await pool.execute(
     `INSERT INTO claims (item_id, claimant_id, proof, proof_photo_path)
@@ -23,7 +21,7 @@ async function create(itemId, claimantId, proof, proofPhotoPath = null) {
   return result.affectedRows === 1;
 }
 
-// A claim with the item it is about. Used to check who may decide it.
+// a claim with its item, to check who may decide it
 async function findById(id) {
   const [rows] = await pool.execute(
     `SELECT claims.id, claims.item_id, claims.claimant_id, claims.status, claims.proof_photo_path,
@@ -36,7 +34,7 @@ async function findById(id) {
   return rows[0] || null;
 }
 
-// Every claim on an item, with proof. Callers must check that the viewer is the finder or an admin.
+// every claim on an item, with proof: callers must check the viewer is the finder or an admin
 async function findByItem(itemId) {
   const [rows] = await pool.execute(
     `SELECT ${CLAIM_WITH_PEOPLE}
@@ -47,7 +45,6 @@ async function findByItem(itemId) {
   return rows;
 }
 
-// One student's claim on one item, or null.
 async function findByClaimant(itemId, claimantId) {
   const [rows] = await pool.execute(
     `SELECT ${CLAIM_WITH_PEOPLE}
@@ -58,7 +55,7 @@ async function findByClaimant(itemId, claimantId) {
   return rows[0] || null;
 }
 
-// The claims a student made, with the item and, once approved, the finder's email.
+// a student's claims, with the item and (once approved) the finder's email
 async function findAllByClaimant(claimantId) {
   const [rows] = await pool.execute(
     `SELECT claims.id, claims.item_id, claims.status, claims.created_at,
@@ -76,7 +73,7 @@ async function findAllByClaimant(claimantId) {
   return rows;
 }
 
-// The finder's email and phone, for the approved claimant of this item only.
+// the finder's email and phone, for the approved claimant only
 async function findFinderContact(itemId) {
   const [rows] = await pool.execute(
     `SELECT finder.email, finder.phone
@@ -89,8 +86,7 @@ async function findFinderContact(itemId) {
   return rows[0] || null;
 }
 
-// The proof photo files of an item's claims. Deleting the item deletes its claims in the
-// database, so the caller reads this first and removes the files afterwards.
+// proof photo files of an item's claims; read before deleting the item, which deletes the claims
 async function findPhotoPathsByItem(itemId) {
   const [rows] = await pool.execute(
     'SELECT proof_photo_path FROM claims WHERE item_id = ? AND proof_photo_path IS NOT NULL',
@@ -99,11 +95,9 @@ async function findPhotoPathsByItem(itemId) {
   return rows.map((row) => row.proof_photo_path);
 }
 
-// Approving is three writes that must happen together: this claim is approved, every
-// other pending claim on the item is rejected, and the item becomes claimed. The item
-// row is locked first, so two approvals cannot both win. Returns false if the claim is
-// no longer pending, the item is no longer open, or the user is not the finder. Otherwise
-// it returns who was approved and who was rejected along with them, so they can be told.
+// Approving is three writes in one transaction: approve this claim, reject the other pending ones, mark the item
+// claimed. The item row is locked first so two approvals cannot both win. Returns false if the claim is no longer
+// pending, the item not open, or the user not the finder; else who was approved and who was rejected (to notify).
 async function approve(claimId, finderId) {
   const connection = await pool.getConnection();
   try {
@@ -145,7 +139,7 @@ async function approve(claimId, finderId) {
   }
 }
 
-// Rejecting changes one claim only; the item stays open for other claims.
+// rejecting changes one claim; the item stays open
 async function reject(claimId, finderId) {
   const [result] = await pool.execute(
     `UPDATE claims JOIN items ON items.id = claims.item_id
@@ -157,9 +151,8 @@ async function reject(claimId, finderId) {
   return result.affectedRows === 1;
 }
 
-// An admin moved the item back to open, so the claim that made it "claimed" no longer holds.
-// Rejecting it (not deleting it) keeps the history, and stops a second claim from being
-// approved next to it. `db` is the pool, or a transaction's connection.
+// An admin moved the item back to open, so the claim that made it "claimed" no longer holds. It is rejected,
+// not deleted (keeps history), so a second claim cannot be approved next to it. `db` is the pool or a transaction.
 async function rejectApprovedForItem(itemId, db = pool) {
   const [result] = await db.execute(
     "UPDATE claims SET status = 'rejected', decided_at = NOW() WHERE item_id = ? AND status = 'approved'",

@@ -3,10 +3,9 @@ const { validatePhone, splitPhone } = require('../validators/phone.validator');
 const { validateName } = require('../validators/name.validator');
 const { COUNTRIES } = require('../config/phone-countries');
 
-// A saved number is shown read-only. The phone form appears when there is no number yet,
-// after "Change" (?edit=1), and again after a failed save so the mistake can be fixed.
-// The name form is always there. After a failed save, `old` holds what was typed in
-// whichever form failed, so each form checks for its own fields.
+// A saved number is read-only; the phone form shows when there is none, after "Change" (?edit=1),
+// or after a failed save. The name form is always there. After a failed save `old` holds what
+// was typed, so each form checks for its own fields.
 async function show(req, res) {
   const phone = await userModel.findPhone(req.user.id);
   const typed = res.locals.flash?.old || {};

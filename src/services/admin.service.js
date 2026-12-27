@@ -1,10 +1,8 @@
-// Everything an admin can change. Each function does the change and writes its admin_actions
-// entry in ONE transaction, so there is never a change without its log line, or a log line for a
-// change that was rolled back. No req or res in here.
+// Everything an admin can change. Each function makes the change and writes its admin_actions row in ONE
+// transaction, so there is never one without the other. No req or res here.
 //
-// Every function returns { ok: true, message } or { ok: false, message }: the controller only
-// flashes the message. A "refusal" (you cannot disable yourself, the item is already hidden) is
-// a normal result, not an exception.
+// Returns { ok, message }: the controller just flashes it. A refusal (disable yourself, already hidden)
+// is a normal result, not an exception.
 const pool = require('../config/db');
 const userModel = require('../models/user.model');
 const itemModel = require('../models/item.model');
@@ -19,10 +17,10 @@ const { STATUSES } = require('../config/lists');
 const ok = (message) => ({ ok: true, message });
 const refuse = (message) => ({ ok: false, message });
 
-// Titles and names are typed by users, so they are cut to keep a summary under 255 characters.
+// titles and names are user text, cut to keep a summary under 255 characters
 const quote = (title) => `"${clip(title, 80)}"`;
 
-// Runs `work(connection)` in a transaction: commit if it returns, roll back if it throws.
+// commit if `work` returns, roll back if it throws
 async function inTransaction(work) {
   const connection = await pool.getConnection();
   try {
@@ -38,9 +36,7 @@ async function inTransaction(work) {
   }
 }
 
-// ----------------------------------------------------------------- users
-
-// `active` false disables, true enables. Students only, and never yourself.
+// false disables, true enables; students only, never yourself
 async function setUserActive(admin, userId, active) {
   const user = await userModel.findById(userId);
   if (!user) return refuse('That account does not exist.');
@@ -62,8 +58,6 @@ async function setUserActive(admin, userId, active) {
   return ok(active ? 'Account enabled.' : 'Account disabled. They are logged out and cannot log in.');
 }
 
-// ----------------------------------------------------------------- items
-
 async function setItemHidden(admin, itemId, hidden) {
   const item = await itemModel.findById(itemId);
   if (!item) return refuse('That item does not exist.');
@@ -83,8 +77,7 @@ async function setItemHidden(admin, itemId, hidden) {
   return ok(hidden ? 'Item hidden. Only its owner and admins can see it now.' : 'Item is visible again.');
 }
 
-// Any status to any other. Going back to "open" also rejects the approved claim: otherwise the
-// item would be open again with an approved claim on it, and a second claim could be approved.
+// Any status to any other. Back to "open" also rejects the approved claim, or a second one could be approved.
 async function setItemStatus(admin, itemId, status) {
   if (!STATUSES.includes(status)) return refuse('Choose open, claimed or returned.');
   const item = await itemModel.findById(itemId);
@@ -110,10 +103,8 @@ async function setItemStatus(admin, itemId, status) {
     : `Status set to ${status}.`);
 }
 
-// Deletes the item, its claims, reports and notifications (foreign keys), then its files: the
-// item photo and every claim's proof photo. The file names are read first, because the rows
-// that hold them are gone after the delete. A file that cannot be removed is logged by
-// removePhoto and does not undo the delete.
+// Deletes the item (claims, reports and notifications go with it via foreign keys), then its files. The file
+// names are read first because those rows are gone after the delete. A file that fails to delete is logged only.
 async function deleteItem(admin, itemId) {
   const item = await itemModel.findById(itemId);
   if (!item) return refuse('That item does not exist.');
@@ -137,8 +128,6 @@ async function deleteItem(admin, itemId) {
   return ok('Item deleted, with its claims and photos.');
 }
 
-// ----------------------------------------------------------------- reports
-
 async function dismissReport(admin, reportId) {
   const report = await reportModel.findForAdmin(reportId);
   if (!report) return refuse('That report does not exist.');
@@ -157,7 +146,7 @@ async function dismissReport(admin, reportId) {
   return changed ? ok('Report dismissed. The item stays as it is.') : refuse('That report was already reviewed.');
 }
 
-// "Take action" means hiding the item. Every other pending report on it is closed with this one.
+// "take action" hides the item and closes every other pending report on it
 async function actionReport(admin, reportId) {
   const report = await reportModel.findForAdmin(reportId);
   if (!report) return refuse('That report does not exist.');

@@ -1,5 +1,4 @@
-// The admin area. Read the request, call the models (lists) or the admin service (changes),
-// then render or redirect. The routes already require an admin and a CSRF token.
+// Admin pages: read the request, call the models (lists) or admin.service (changes), render or redirect.
 const userModel = require('../models/user.model');
 const itemModel = require('../models/item.model');
 const reportModel = require('../models/report.model');
@@ -12,7 +11,7 @@ const {
 const { PER_PAGE, RECENT_ACTIONS } = require('../config/admin');
 const { STATUSES, CATEGORIES, TYPES } = require('../config/lists');
 
-// The address of another page of the same list, keeping the filters that are set.
+// link to another page of the same list, keeping the filters
 function pageUrlFor(base, filters) {
   return (page) => {
     const params = new URLSearchParams(Object.entries({ ...filters, page }).filter(([, value]) => value));
@@ -20,22 +19,20 @@ function pageUrlFor(base, filters) {
   };
 }
 
-// The address the admin is on, to come back to after a POST (page 1 is the default, so it is left out).
+// where the admin was, to return to after a POST (page 1 is left out)
 function currentList(base, filters) {
   const kept = Object.entries(filters).filter(([name, value]) => value && !(name === 'page' && value === 1));
   const query = new URLSearchParams(kept).toString();
   return query ? `${base}?${query}` : base;
 }
 
-// Runs one admin service call for the item or user in the address, flashes its message and
-// goes back to where the admin was. `change` receives (admin, id) and returns { ok, message }.
+// Runs one service call for the id in the address, flashes its message, goes back to the list.
+// `change` gets (admin, id) and returns { ok, message }.
 async function act(req, res, fallback, change) {
   const result = await change(req.user, req.valid.params.id);
   req.flash(result.ok ? { success: result.message } : { errors: [result.message] });
   return res.redirect(safeBack(req.body.back, fallback));
 }
-
-// ----------------------------------------------------------------- dashboard
 
 async function dashboard(req, res) {
   const [counts, recent] = await Promise.all([
@@ -44,8 +41,6 @@ async function dashboard(req, res) {
   ]);
   res.render('admin/dashboard', { title: 'Admin', counts, recent });
 }
-
-// ----------------------------------------------------------------- users
 
 async function showUsers(req, res) {
   const filters = req.valid.query;
@@ -65,8 +60,6 @@ async function showUsers(req, res) {
 
 const disableUser = (req, res) => act(req, res, '/admin/users', (adminUser, id) => admin.setUserActive(adminUser, id, false));
 const enableUser = (req, res) => act(req, res, '/admin/users', (adminUser, id) => admin.setUserActive(adminUser, id, true));
-
-// ----------------------------------------------------------------- items
 
 async function showItems(req, res) {
   const filters = req.valid.query;
@@ -91,8 +84,6 @@ const hideItem = (req, res) => act(req, res, '/admin/items', (adminUser, id) => 
 const unhideItem = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.setItemHidden(adminUser, id, false));
 const changeStatus = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.setItemStatus(adminUser, id, statusBody.parse(req.body).status));
 const deleteItem = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.deleteItem(adminUser, id));
-
-// ----------------------------------------------------------------- reports
 
 async function showReports(req, res) {
   const filters = req.valid.query;

@@ -1,10 +1,9 @@
-// Date picker for inputs marked data-date-field (flatpickr, served from /vendor).
-// The person sees and types dd/mm/yyyy. The real input, the one that is sent, is hidden by
-// flatpickr and holds YYYY-MM-DD, which is what the server stores.
+// Date picker for inputs marked data-date-field (flatpickr from /vendor). People see and type dd/mm/yyyy;
+// the hidden real input sends YYYY-MM-DD.
 (function () {
-  if (typeof flatpickr === 'undefined') return; // The text field still works without it.
+  if (typeof flatpickr === 'undefined') return; // the text field still works without it
 
-  // The server may have put in what was typed. Read it as dd/mm/yyyy (or as ISO) first.
+  // the server may have put back what was typed: read dd/mm/yyyy or ISO
   function toIso(text) {
     var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
     if (iso) return text;
@@ -13,8 +12,7 @@
     return match[3] + '-' + ('0' + match[2]).slice(-2) + '-' + ('0' + match[1]).slice(-2);
   }
 
-  // flatpickr reads 31/02/2026 as 03/03/2026 without a word, so the person would save a date
-  // they never typed. This reader refuses a day that does not exist instead.
+  // flatpickr silently turns 31/02/2026 into 03/03/2026; this reader refuses a day that does not exist
   function realDate(year, month, day) {
     var date = new Date(year, month - 1, day);
     var real = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
@@ -35,30 +33,29 @@
     input.value = '';
 
     var picker = flatpickr(input, {
-      dateFormat: 'Y-m-d', // what is sent
+      dateFormat: 'Y-m-d', // sent
       altInput: true,
-      altFormat: 'd/m/Y', // what is shown and typed
+      altFormat: 'd/m/Y', // shown and typed
       allowInput: true,
-      disableMobile: true, // the phone's own picker would show the phone's date order
+      disableMobile: true, // the phone's picker would use its own date order
       minDate: input.dataset.min || null,
       maxDate: input.dataset.max || null,
       defaultDate: iso || null,
       parseDate: readStrictly,
-      errorHandler: function () {}, // a refused date is explained below, not logged
+      errorHandler: function () {}, // refused dates are explained in the form, not logged
     });
 
-    // The label points at the visible box, not the hidden one.
+    // the label points at the visible box
     var id = input.id;
     input.id = id + '-iso';
     picker.altInput.id = id;
     picker.altInput.setAttribute('inputmode', 'numeric');
     picker.altInput.setAttribute('autocomplete', 'off');
 
-    // A refused date is shown again as typed, next to the error message.
+    // a refused date comes back as typed, next to the error
     if (!iso && typed) picker.altInput.value = typed;
 
-    // A typed date that is not a real day: keep what was typed and say so, instead of clearing
-    // the box. The browser then refuses to send the form until it is fixed.
+    // a typed date that is not a real day is kept as typed, so the browser blocks the form until it is fixed
     var lastTyped = '';
     picker.altInput.addEventListener('input', function () {
       lastTyped = picker.altInput.value;

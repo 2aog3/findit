@@ -9,16 +9,16 @@ function normalizeEmail(value) {
   return asText(value).trim().toLowerCase();
 }
 
-// The password is a parameter because "confirm" is checked against it.
+// the password is a parameter because "confirm" is compared with it
 const accountSchema = (password) => z.object({
   email: z.string()
     .max(150, INVALID_EMAIL)
     .regex(EMAIL_PATTERN, INVALID_EMAIL)
-    // One @ only (the pattern), so this is the whole domain, not name@gju.edu.jo.example.com.
+    // one @ only, so this is the whole domain and not name@gju.edu.jo.example.com
     .endsWith(`@${ALLOWED_EMAIL_DOMAIN}`, `Use your GJU email address (ending in @${ALLOWED_EMAIL_DOMAIN}).`),
   password: z.string()
     .min(8, 'Password must be at least 8 characters.')
-    // bcrypt ignores everything after 72 bytes (not characters).
+    // bcrypt ignores everything after 72 bytes (bytes, not characters)
     .refine((value) => Buffer.byteLength(value) <= 72, 'Password is too long (72 bytes at most).'),
   confirm_password: z.string().refine((value) => value === password, 'The passwords do not match.'),
 });
@@ -33,7 +33,7 @@ function validateRegistration(body = {}) {
   const values = { ...names, email: normalizeEmail(body.email) };
   const password = asText(body.password);
 
-  // The name has its own schema (it is shared with the profile page); its messages come first.
+  // the name has its own schema (the profile page shares it); its messages come first
   const fields = { email: values.email, password, confirm_password: asText(body.confirm_password) };
   return { values, password, errors: [...nameErrors, ...formErrors(accountSchema(password), fields)] };
 }

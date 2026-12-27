@@ -5,8 +5,7 @@ const { validateRegistration, validateLogin } = require('../validators/auth.vali
 const { BCRYPT_COST } = require('../config/security');
 const { SESSION_COOKIE } = require('../config/session');
 
-// Compared against when the email is unknown, so that case takes as long as a
-// wrong password and response time does not reveal who has an account.
+// compared against for an unknown email, so it takes as long as a wrong password and timing reveals nothing
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_COST);
 
 function showRegister(req, res) {
@@ -29,7 +28,7 @@ async function register(req, res) {
   try {
     await userModel.create({ ...values, passwordHash });
   } catch (error) {
-    // The UNIQUE key decides, so two requests at the same moment cannot both win.
+    // the UNIQUE key decides, so two simultaneous requests cannot both win
     if (error.code === 'ER_DUP_ENTRY') return fail(['That email is already registered.']);
     throw error;
   }
@@ -51,11 +50,11 @@ async function login(req, res) {
   if (!user || !passwordMatches) return fail(['Email or password is incorrect.']);
   if (!user.is_active) return fail(['This account has been disabled.']);
 
-  // A new session ID stops session fixation: an ID planted before login is useless.
+  // new session id: one planted before login is useless (session fixation)
   await promisify(req.session.regenerate.bind(req.session))();
   req.session.userId = user.id;
   req.flash({ success: `Welcome, ${user.name}.` });
-  // Save before redirecting, so the next request is sure to find the session.
+  // save first, so the next request finds the session
   await promisify(req.session.save.bind(req.session))();
 
   res.locals.loginSucceeded = true;

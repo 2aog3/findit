@@ -1,9 +1,8 @@
 const pool = require('../config/db');
 const { fullNameSql } = require('./name-sql');
 
-// The WHERE clause repeats the rule "not your own item", so it holds even if a request
-// skips the controller's check. Returns false if the rule failed. A second report by the
-// same student throws ER_DUP_ENTRY (the unique key on item and reporter).
+// The WHERE repeats "not your own item", so it holds even if a request skips the controller.
+// Returns false if it failed; a second report by the same student throws ER_DUP_ENTRY.
 async function create(itemId, reporterId, reason) {
   const [result] = await pool.execute(
     `INSERT INTO reports (item_id, reporter_id, reason)
@@ -13,7 +12,7 @@ async function create(itemId, reporterId, reason) {
   return result.affectedRows === 1;
 }
 
-// The report this student made on this item, or null. Never another student's.
+// this student's report on this item, or null
 async function findByReporter(itemId, reporterId) {
   const [rows] = await pool.execute(
     'SELECT id, reason, status, created_at FROM reports WHERE item_id = ? AND reporter_id = ?',
@@ -22,14 +21,13 @@ async function findByReporter(itemId, reporterId) {
   return rows[0] || null;
 }
 
-// Admin review list. The reporter's name and email are selected here and only here: this model
-// function is called from admin routes only, and nothing on a student page reads them.
-// `status` is 'pending', 'dismissed', 'actioned' or '' for all.
+// Admin review list. The reporter's name and email are selected here and nowhere else; only admin routes call this.
+// `status`: 'pending', 'dismissed', 'actioned' or '' for all.
 async function searchForAdmin(status, { limit, offset = 0 }) {
   const where = status ? 'WHERE reports.status = ?' : '';
   const params = status ? [status] : [];
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM reports ${where}`, params);
-  // query(), not execute(): prepared statements handle LIMIT ? badly on some servers.
+  // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [reports] = await pool.query(
     `SELECT reports.id, reports.item_id, reports.reason, reports.status, reports.created_at,
             items.title AS item_title, items.type AS item_type, items.is_hidden AS item_is_hidden,
@@ -47,7 +45,7 @@ async function searchForAdmin(status, { limit, offset = 0 }) {
   return { reports, total };
 }
 
-// One report with its item title, for the log entry and the checks.
+// one report with its item title, for the log and checks
 async function findForAdmin(id, db = pool) {
   const [rows] = await db.execute(
     `SELECT reports.id, reports.item_id, reports.status, items.title AS item_title
@@ -57,7 +55,7 @@ async function findForAdmin(id, db = pool) {
   return rows[0] || null;
 }
 
-// Only a pending report can be decided, once: the second click finds nothing to change.
+// only a pending report can be decided, once: a second click finds nothing
 async function decide(id, status, db = pool) {
   const [result] = await db.execute(
     "UPDATE reports SET status = ? WHERE id = ? AND status = 'pending'",
@@ -66,8 +64,7 @@ async function decide(id, status, db = pool) {
   return result.affectedRows === 1;
 }
 
-// Hiding an item settles every other open report on it, so none is left pending for
-// an item that is already hidden. Returns how many were settled.
+// hiding an item settles its other open reports; returns how many
 async function actionPendingForItem(itemId, db = pool) {
   const [result] = await db.execute(
     "UPDATE reports SET status = 'actioned' WHERE item_id = ? AND status = 'pending'",

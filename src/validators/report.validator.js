@@ -10,7 +10,6 @@ const reportSchema = z.object({
     .max(REASON_MAX, `The reason must be ${REASON_MAX} characters or fewer.`),
 });
 
-// The column holds 255 characters.
 function validateReport(body = {}) {
   const reason = asText(body.reason).replace(/\r\n/g, '\n').trim();
   return { values: { reason }, errors: formErrors(reportSchema, { reason }) };

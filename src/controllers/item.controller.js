@@ -12,7 +12,7 @@ const { canSee, notFoundError } = require('../middleware/item');
 
 const PER_PAGE = 12;
 
-// Form errors, including the ones about the photo, and the photo ready to save.
+// form errors (photo ones too) and the photo ready to save
 async function checkForm(req) {
   const { values, errors } = validateItem(req.body);
   let photo = null;
@@ -31,11 +31,10 @@ async function showSearch(req, res) {
     offset: (filters.page - 1) * PER_PAGE,
   });
 
-  // The address of another page of the same search.
   const pageUrl = (page) => `/items?${new URLSearchParams({ ...filters, page })}`;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
-  // The filters that are set, as removable chips. Status is only a filter when it is not "open".
+  // set filters as removable chips; status counts only when it is not "open"
   const labels = {
     q: 'Keyword', type: 'Type', category: 'Category', color: 'Color', campus: 'Campus', building: 'Building',
     spot: 'Spot', room: 'Room', from: 'From', to: 'To', status: 'Status',
@@ -47,11 +46,11 @@ async function showSearch(req, res) {
   const activeFilters = Object.keys(labels)
     .filter((name) => filters[name] && !(name === 'status' && filters.status === 'open'))
     .map((name) => {
-      // The same search without this one filter (and back on page 1).
+      // same search without this filter, back on page 1
       const rest = Object.fromEntries(Object.entries(filters).filter(([key, value]) => key !== name && key !== 'page' && value));
       return { label: labels[name], value: chipValue(name, filters[name]), removeUrl: `/items?${new URLSearchParams(rest)}` };
     });
-  // The filters kept in "More filters", so it can start open when one of them is set.
+  // filters inside "More filters", which starts open when one is set
   const moreSet = ['color', 'campus', 'building', 'spot', 'room'].some((name) => filters[name]) || filters.status !== 'open';
 
   res.render('items/index', {
@@ -96,16 +95,15 @@ async function create(req, res) {
     throw error;
   }
 
-  // Tell the owners of matching items about this new one.
+  // tell the owners of matching items
   await notifications.notifyMatches(await itemModel.findById(id));
 
   req.flash({ success: `Your ${type} item was reported.` });
   return res.redirect(`/items/${id}`);
 }
 
-// What the item page shows depends on who is looking. Proof goes only to the finder and
-// admins (and a claimant sees their own); an email goes only to the finder and the
-// approved claimant, and only after approval.
+// What the page shows depends on the viewer: proof goes to the finder and admins (a claimant sees their own),
+// an email only to the finder and approved claimant, after approval.
 async function show(req, res) {
   const { item, user } = req;
   const isOwner = item.user_id === user.id;
@@ -115,10 +113,10 @@ async function show(req, res) {
   let claims = [];
   let myClaim = null;
   let finderContact = null;
-  // Anyone but the owner may report an item. A report already made is shown, not offered again.
+  // anyone but the owner may report; an existing report is shown, not offered again
   const myReport = isOwner ? null : await reportModel.findByReporter(item.id, user.id);
 
-  // Matches are suggestions for the owner of an item that is still open.
+  // matches: only for the owner of an open item
   if (isOwner && item.status === 'open') {
     matches = rankMatches(item, await itemModel.findMatchCandidates(item));
   }
@@ -147,7 +145,7 @@ async function show(req, res) {
   });
 }
 
-// claimed -> returned. The model's WHERE clause is the transition rule.
+// claimed -> returned; the model's WHERE is the transition rule
 async function markReturned(req, res) {
   const finderOnly = can(req.user, 'item:return-any') ? null : req.user.id;
   const returned = await itemModel.markReturned(req.item.id, finderOnly);
@@ -162,7 +160,7 @@ function showEdit(req, res) {
     title: 'Edit item',
     type: req.item.type,
     item: req.item,
-    // After a failed save, show what was typed rather than what is stored.
+    // after a failed save show what was typed, not what is stored
     values: res.locals.flash?.old || req.item,
     today: today(),
   });
@@ -185,7 +183,7 @@ async function update(req, res) {
   try {
     saved = await itemModel.update(item.id, req.user.id, { ...values, photoPath });
   } finally {
-    // Whichever file the database no longer points to is deleted.
+    // delete whichever file the database no longer points to
     if (!saved) await removePhoto(newPhoto);
     else if (photoPath !== item.photo_path) await removePhoto(item.photo_path);
   }
@@ -197,7 +195,7 @@ async function update(req, res) {
 }
 
 async function remove(req, res) {
-  // The claims go with the item, so their proof photos are listed before they are gone.
+  // claims go with the item, so list their proof photos before they are gone
   const claimPhotos = await claimModel.findPhotoPathsByItem(req.item.id);
   const deleted = await itemModel.remove(req.item.id, req.user.id);
   if (!deleted) {
@@ -210,8 +208,7 @@ async function remove(req, res) {
   return res.redirect('/items/mine');
 }
 
-// Photos are sent through here, not as public files, so that they follow the
-// same visibility rules as their item.
+// photos go through here, not as static files, so they follow the item's visibility
 async function sendPhoto(req, res, next) {
   const item = req.user ? await itemModel.findById(req.valid.params.id) : null;
   if (!item || !item.photo_path || !canSee(item, req.user)) return next(notFoundError());

@@ -10,9 +10,8 @@ const claimSchema = z.object({
     .max(PROOF_MAX, `The proof must be ${PROOF_MAX} characters or fewer.`),
 });
 
-// The proof is what the claimant says only the owner would know.
 function validateClaim(body = {}) {
-  // Browsers send line breaks as two characters; count them as one.
+  // browsers send a line break as two characters, count it as one
   const proof = asText(body.proof).trim().replace(/\r\n/g, '\n');
   return { values: { proof }, errors: formErrors(claimSchema, { proof }) };
 }

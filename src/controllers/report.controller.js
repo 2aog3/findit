@@ -1,7 +1,7 @@
 const reportModel = require('../models/report.model');
 const { validateReport } = require('../validators/report.validator');
 
-// Flags an item for an admin to review. Nothing is hidden or changed by a report.
+// flags an item for admin review; a report changes nothing else
 async function create(req, res) {
   const { item } = req;
   const back = `/items/${item.id}`;
@@ -23,7 +23,7 @@ async function create(req, res) {
       ? { success: 'Thank you. An admin will review this item.' }
       : { errors: ['You cannot report this item.'] });
   } catch (error) {
-    // The unique key (item, reporter) stops a second report.
+    // unique (item, reporter) stops a second report
     if (error.code !== 'ER_DUP_ENTRY') throw error;
     req.flash({ errors: ['You have already reported this item.'] });
   }

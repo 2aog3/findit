@@ -18,7 +18,7 @@ async function create(item) {
   return result.insertId;
 }
 
-// Includes the reporter's name, never their email.
+// includes the reporter's name, never their email
 async function findById(id) {
   const [rows] = await pool.execute(
     `SELECT items.*, ${fullNameSql('users')} AS reporter_name
@@ -29,8 +29,7 @@ async function findById(id) {
   return rows[0] || null;
 }
 
-// The WHERE clause repeats the permission rules (own item, still open), so a
-// status change between the check and the write cannot slip through.
+// the WHERE repeats the rules (own item, still open), so a status change between check and write cannot slip through
 async function update(id, ownerId, item) {
   const [result] = await pool.execute(
     `UPDATE items
@@ -52,7 +51,7 @@ async function remove(id, ownerId) {
   return result.affectedRows === 1;
 }
 
-// Column names are written here; only the values come from the user.
+// column names are ours, only values come from the user
 function buildWhere(filters) {
   const conditions = ['is_hidden = FALSE'];
   const params = [];
@@ -76,11 +75,11 @@ function buildWhere(filters) {
   return { where: conditions.join(' AND '), params };
 }
 
-// One page of visible items, newest first, plus how many match in total.
+// one page of visible items, newest first, plus the total
 async function search(filters, { limit, offset = 0 }) {
   const { where, params } = buildWhere(filters);
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM items WHERE ${where}`, params);
-  // query(), not execute(): prepared statements handle LIMIT ? badly on some servers.
+  // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [items] = await pool.query(
     `SELECT ${COLUMNS} FROM items WHERE ${where}
      ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
@@ -89,7 +88,7 @@ async function search(filters, { limit, offset = 0 }) {
   return { items, total };
 }
 
-// Everything the user reported, including items an admin has hidden.
+// everything the user reported, hidden items too
 async function findByOwner(userId) {
   const [rows] = await pool.execute(
     `SELECT ${COLUMNS} FROM items WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
@@ -98,8 +97,7 @@ async function findByOwner(userId) {
   return rows;
 }
 
-// The status guard in the WHERE clause is the transition rule: only a claimed item can be
-// returned. ownerId limits it to the finder; pass null for an admin.
+// the status guard in the WHERE is the transition rule: only a claimed item can be returned; null ownerId = admin
 async function markReturned(id, ownerId) {
   const [result] = await pool.execute(
     `UPDATE items SET status = 'returned', returned_at = NOW()
@@ -109,12 +107,11 @@ async function markReturned(id, ownerId) {
   return result.affectedRows === 1;
 }
 
-// Open, visible items of the opposite type from another student, close enough in date
-// to be a possible pair. This is only a prefilter: the match service scores them.
-// Category is not filtered, because 60 points are possible without it.
+// open, visible items of the other type from another student, close enough in date to pair; only a prefilter,
+// the match service scores them. Category is not filtered: 60 points are possible without it.
 async function findMatchCandidates(item) {
   const oppositeType = item.type === 'lost' ? 'found' : 'lost';
-  // A found item may be up to a day older than the lost report it answers.
+  // a found item may be a day older than the lost report
   const dateCondition = item.type === 'lost'
     ? 'event_date >= DATE_SUB(?, INTERVAL ? DAY)'
     : 'event_date <= DATE_ADD(?, INTERVAL ? DAY)';
@@ -130,9 +127,8 @@ async function findMatchCandidates(item) {
   return rows;
 }
 
-// Admin list: unlike browse it includes hidden items. Filters are all optional; the column names
-// are written here, only the values come from the user.
-//   visibility: 'visible', 'hidden' or 'flagged' (has a pending report); '' means all
+// admin list: includes hidden items, filters optional, column names ours and values the user's
+//   visibility: 'visible', 'hidden' or 'flagged' (pending report); '' = all
 async function searchForAdmin(filters, { limit, offset = 0 }) {
   const conditions = ['1 = 1'];
   const params = [];
@@ -151,7 +147,7 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   const where = conditions.join(' AND ');
 
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM items WHERE ${where}`, params);
-  // query(), not execute(): prepared statements handle LIMIT ? badly on some servers.
+  // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [items] = await pool.query(
     `SELECT items.id, items.type, items.title, items.category, items.status, items.is_hidden,
             items.created_at, ${fullNameSql('users')} AS reporter_name,
@@ -165,9 +161,8 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   return { items, total };
 }
 
-// The three admin writes below take `db`: the pool, or the connection of the admin service's
-// transaction. The WHERE clause names the state the row must be in, so a double click or two
-// admins at once change it once and the second gets false (and writes no log entry).
+// The admin writes below take `db` (pool or transaction connection). The WHERE names the state the row must
+// be in, so a double click or two admins change it once; the second gets false and no log entry.
 async function setHidden(id, hidden, db = pool) {
   const [result] = await db.execute(
     'UPDATE items SET is_hidden = ? WHERE id = ? AND is_hidden = ?',
@@ -176,8 +171,7 @@ async function setHidden(id, hidden, db = pool) {
   return result.affectedRows === 1;
 }
 
-// Any status to any other (an admin override). returned_at follows the status. Returns the
-// status the item had, or null if there is no such item or it already has this status.
+// any status to any other (admin override); returned_at follows. Returns the old status, or null if missing or unchanged
 async function setStatus(id, status, db = pool) {
   const [rows] = await db.execute('SELECT status FROM items WHERE id = ? FOR UPDATE', [id]);
   if (rows.length === 0 || rows[0].status === status) return null;
@@ -188,8 +182,7 @@ async function setStatus(id, status, db = pool) {
   return rows[0].status;
 }
 
-// No owner or status check: this is the admin's delete. Claims, reports and the item's
-// notifications go with it through the foreign keys; the photo files are the caller's job.
+// no owner or status check: the admin's delete. Claims, reports and notifications go via foreign keys; files are the caller's job
 async function removeAny(id, db = pool) {
   const [result] = await db.execute('DELETE FROM items WHERE id = ?', [id]);
   return result.affectedRows === 1;

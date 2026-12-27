@@ -18,12 +18,11 @@ async function list(req, res) {
   });
 }
 
-// Clicking a notification: mark it read, then go to its item. It is a POST because it
-// changes something. A notification that is not the user's is a 404, as if it did not exist.
+// Opening one: mark read, go to its item. A POST because it changes data; someone else's is a 404.
 async function open(req, res, next) {
   const notification = await notificationModel.markRead(req.valid.params.id, req.user.id);
   if (!notification) return next(Object.assign(new Error('Notification not found'), { status: 404 }));
-  // item_id is empty once the item has been deleted.
+  // item_id is null once the item is deleted
   return res.redirect(notification.item_id ? `/items/${notification.item_id}` : '/notifications');
 }
 
