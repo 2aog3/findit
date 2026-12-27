@@ -10,6 +10,7 @@ beforeAll(() => {
     jest.doMock('../../src/config/env', () => ({
       ...jest.requireActual('../../src/config/env'),
       isProduction: true,
+      secureCookies: true,
       trustProxy: 1,
     }));
     app = require('../../src/app');

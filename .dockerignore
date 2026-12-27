@@ -1,0 +1,16 @@
+node_modules
+.git
+.github
+.env
+.env.*
+!.env.example
+seed-data
+uploads
+tests
+docs
+scripts
+coverage
+*.log
+CLAUDE.md
+Dockerfile
+docker-compose.yml

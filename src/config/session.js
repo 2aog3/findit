@@ -23,8 +23,8 @@ const sessionMiddleware = session({
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
-    // HTTPS only in production; needs "trust proxy" (app.js) behind a proxy
-    secure: env.isProduction,
+    // HTTPS only when the site is served over HTTPS; needs "trust proxy" (app.js) behind a proxy
+    secure: env.secureCookies,
     maxAge: IDLE_MS,
   },
 });

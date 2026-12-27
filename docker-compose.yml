@@ -1,0 +1,54 @@
+# FindIt with its own MariaDB 10.11. Start with: docker compose up --build
+# Put the secrets in a .env file next to this one (copy .env.example): compose reads it for the
+# ${...} values below. They are not baked into the image.
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      # the database server's admin account: used by "npm run db:setup" only, never by the app
+      MARIADB_ROOT_PASSWORD: ${DB_ADMIN_PASSWORD:?Set DB_ADMIN_PASSWORD in .env}
+    volumes:
+      - findit-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    # starts only once the database answers
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: findit
+      DB_USER: ${DB_USER:-findit_app}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_ADMIN_USER: root
+      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?Set DB_ADMIN_PASSWORD in .env}
+      # the app container is not "localhost" to the database
+      DB_USER_HOST: "%"
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@findit.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      # http://localhost has no HTTPS, so a Secure cookie would never come back. Behind an HTTPS
+      # proxy set SECURE_COOKIES=true and TRUST_PROXY=1 in .env.
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    volumes:
+      - findit-uploads:/app/uploads
+    # creates the tables, the limited database user and the admin (safe to repeat), then starts
+    command: ["sh", "-c", "node database/setup.js && node src/server.js"]
+
+volumes:
+  findit-db:
+  findit-uploads:

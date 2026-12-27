@@ -50,6 +50,10 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 const env = {
   isProduction,
+  // true when the site is served over HTTPS: the session cookie is then Secure and browsers are told
+  // to stay on HTTPS (HSTS). Defaults to production. A production run on plain http (the Docker setup
+  // on localhost) sets SECURE_COOKIES=false: a Secure cookie would never come back.
+  secureCookies: process.env.SECURE_COOKIES ? process.env.SECURE_COOKIES === 'true' : isProduction,
   port: Number(process.env.PORT) || 3000,
   // proxies in front of the app (a host's load balancer is 1); production only, see app.js
   trustProxy: Number(process.env.TRUST_PROXY ?? 1),

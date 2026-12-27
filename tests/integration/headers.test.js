@@ -55,7 +55,7 @@ describe('production headers', () => {
     let policy;
     let hsts;
     jest.isolateModules(() => {
-      jest.doMock('../../src/config/env', () => ({ isProduction: production }));
+      jest.doMock('../../src/config/env', () => ({ secureCookies: production }));
       const middleware = require('../../src/middleware/security-headers');
       const headers = {};
       const res = { setHeader: (name, value) => { headers[name.toLowerCase()] = value; }, removeHeader: () => {} };

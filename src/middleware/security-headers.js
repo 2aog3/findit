@@ -16,7 +16,7 @@ const directives = {
   frameAncestors: ["'none'"],
 };
 // upgrades http:// subresources; only safe behind HTTPS
-if (env.isProduction) directives.upgradeInsecureRequests = [];
+if (env.secureCookies) directives.upgradeInsecureRequests = [];
 
 module.exports = helmet({
   contentSecurityPolicy: { useDefaults: false, directives },
@@ -24,7 +24,7 @@ module.exports = helmet({
   frameguard: { action: 'deny' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   // HSTS in production only: over http://localhost it is ignored, and a wrong one is hard to undo
-  strictTransportSecurity: env.isProduction ? { maxAge: 15552000, includeSubDomains: true } : false,
+  strictTransportSecurity: env.secureCookies ? { maxAge: 15552000, includeSubDomains: true } : false,
   // photos are fetched only by our own pages
   crossOriginResourcePolicy: { policy: 'same-origin' },
 });

@@ -193,6 +193,14 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
 
 `npm run db:setup -- --reset` drops both databases and creates them again.
 
+**Run with Docker.** If you prefer not to install MySQL, Docker runs the app and its own MariaDB 10.11 together:
+
+1. Copy `.env.example` to `.env` and set `DB_PASSWORD`, `DB_ADMIN_PASSWORD` (the password the database container gets for its `root`), `SESSION_SECRET` (32 or more random characters) and `ADMIN_PASSWORD` (12 or more characters).
+2. `docker compose up --build`
+3. Open http://localhost:3000 and log in as `ADMIN_EMAIL`. The admin must set up two-factor login first.
+
+The app container starts only when the database reports healthy, then runs `db:setup` (tables, the limited database user, the admin) and the server. It runs as a non-root user, with a health check on `/healthz`. The database and the uploaded photos live in the named volumes `findit-db` and `findit-uploads`, so they survive `docker compose down` (add `--volumes` to delete them). `.dockerignore` keeps `.env`, `seed-data/`, `uploads/` and `node_modules/` out of the image. Behind an HTTPS proxy set `SECURE_COOKIES=true` and `TRUST_PROXY=1` in `.env`; on plain `http://localhost` they stay off, because a Secure cookie would never come back.
+
 **Demo data.** `npm run db:demo` fills the dev database with about 200 lost and found reports, rewritten from a real campus group chat without names, numbers or quotes, with their real photos. The chat export and the photos are private and are not in this repository, so the command works only where `seed-data/` exists. Without it, `npm run screenshots` still gives you a complete demo on the test database. The demo accounts are:
 
 - `demo1@findit.local` to `demo5@findit.local` (students)
