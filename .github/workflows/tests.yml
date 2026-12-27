@@ -1,0 +1,79 @@
+# Runs the whole test suite on every push and pull request to master.
+# Nothing here is a real secret: the database is a throwaway container that exists only
+# for this run, and the values below are made up for it.
+name: tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+# A newer push to the same branch makes an older, unfinished run pointless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ci-only-password
+      SESSION_SECRET: ci-only-session-secret-not-a-real-secret
+      ADMIN_EMAIL: admin@findit.local
+      ADMIN_PASSWORD: ci-only-admin-password
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+          MYSQL_DATABASE: findit_test
+        ports:
+          - 3306:3306
+        # The tests start only when the server answers.
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      # The tests read .env.test, so write it from the values above. DB_NAME is the test database.
+      - name: Write .env.test
+        run: |
+          {
+            echo "DB_HOST=$DB_HOST"
+            echo "DB_PORT=$DB_PORT"
+            echo "DB_USER=$DB_USER"
+            echo "DB_PASSWORD=$DB_PASSWORD"
+            echo "DB_NAME=findit_test"
+            echo "SESSION_SECRET=$SESSION_SECRET"
+            echo "ADMIN_EMAIL=$ADMIN_EMAIL"
+            echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
+          } > .env.test
+
+      # db:setup creates "<DB_NAME>_test" and "<DB_NAME>", so DB_NAME=findit gives findit_test with all tables.
+      - name: Create the test database
+        run: npm run db:setup
+        env:
+          DB_NAME: findit
+
+      - run: npm test

@@ -1,5 +1,7 @@
 # FindIt – Campus Lost & Found
 
+[![tests](https://github.com/<your-username>/findit/actions/workflows/tests.yml/badge.svg)](https://github.com/<your-username>/findit/actions/workflows/tests.yml)
+
 A web app where students at the German Jordanian University (GJU) report lost and found items, get suggested matches, claim what is theirs with proof, and follow each item until it is handed back. Admins moderate users, items and suspicious reports.
 
 CS342 Software Engineering course project, and a portfolio project.
