@@ -4,7 +4,7 @@ const {
   placeText,
 } = require('./locations');
 
-const { whatsappUrl } = require('../validators/phone.validator');
+const { whatsappUrl, whatsappMessage } = require('../validators/phone.validator');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -25,5 +25,5 @@ function phoneDisplay(e164) {
 // Available in every view.
 module.exports = {
   lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel,
-  spotLabel, spotOptionLabel, placeText, whatsappUrl, phoneDisplay,
+  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay,
 };

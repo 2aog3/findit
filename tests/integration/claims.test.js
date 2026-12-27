@@ -656,6 +656,9 @@ describe('WhatsApp contact after approval', () => {
   const FINDER_PHONE = '+962791234567';
   const CLAIMANT_PHONE = '+442071838750';
   const link = (phone) => `https://wa.me/${phone.slice(1)}`;
+  // The message is written out by hand here, so the test does not repeat the app's own code.
+  const FINDER_SAYS = 'Hi%2C%20I%27m%20Fiona%20Finder%20from%20FindIt%2C%20about%20Black%20wallet.';
+  const CLAIMANT_SAYS = 'Hi%2C%20I%27m%20Carl%20Claimant%20from%20FindIt%2C%20about%20Black%20wallet.';
 
   let itemId;
   let claimId;
@@ -685,7 +688,7 @@ describe('WhatsApp contact after approval', () => {
   it('shows the finder the claimant\'s number with a Chat on WhatsApp link', async () => {
     await post(finder, `/claims/${claimId}/approve`);
     const page = await pageOf(finder);
-    expect(page).toContain(`href="${link(CLAIMANT_PHONE)}"`);
+    expect(page).toContain(`href="${link(CLAIMANT_PHONE)}?text=${FINDER_SAYS}"`);
     expect(page).toContain('Chat on WhatsApp');
     expect(page).toContain('+44 20 7183 8750');
     expect(page).toContain(claimant.email);
@@ -695,7 +698,7 @@ describe('WhatsApp contact after approval', () => {
   it('shows the approved claimant the finder\'s number', async () => {
     await post(finder, `/claims/${claimId}/approve`);
     const page = await pageOf(claimant);
-    expect(page).toContain(`href="${link(FINDER_PHONE)}"`);
+    expect(page).toContain(`href="${link(FINDER_PHONE)}?text=${CLAIMANT_SAYS}"`);
     expect(page).toContain(finder.email);
   });
 
@@ -722,6 +725,20 @@ describe('WhatsApp contact after approval', () => {
     expect((await claimant.get('/items/mine')).text).not.toContain('wa.me');
     await post(finder, `/claims/${claimId}/approve`);
     const page = (await claimant.get('/items/mine')).text;
-    expect(page).toContain(`href="${link(FINDER_PHONE)}"`);
+    expect(page).toContain(`href="${link(FINDER_PHONE)}?text=${CLAIMANT_SAYS}"`);
+  });
+
+  it('encodes a name or item title that has special characters, so it cannot change the link', async () => {
+    const trickyItem = await addItem(finder.id, { title: 'Keys & wallet #1 "x" <b>' });
+    const trickyClaim = await addClaim(trickyItem, claimant.id);
+    await post(finder, `/claims/${trickyClaim}/approve`);
+    const page = (await finder.get(`/items/${trickyItem}`)).text;
+    const href = page.match(/href="(https:\/\/wa\.me\/[^"]*)"/)[1];
+
+    expect(href).toBe(`${link(CLAIMANT_PHONE)}?text=Hi%2C%20I%27m%20Fiona%20Finder%20from%20FindIt%2C%20about%20`
+      + 'Keys%20%26%20wallet%20%231%20%22x%22%20%3Cb%3E.');
+    // Exactly one query parameter, and no raw markup from the title in the address.
+    expect(href.split('?')).toHaveLength(2);
+    expect(href).not.toMatch(/[&<>"#\s]/);
   });
 });

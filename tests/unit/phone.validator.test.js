@@ -1,4 +1,6 @@
-const { validatePhone, splitPhone, whatsappUrl } = require('../../src/validators/phone.validator');
+const {
+  validatePhone, splitPhone, whatsappUrl, whatsappMessage,
+} = require('../../src/validators/phone.validator');
 const { COUNTRIES, DEFAULT_COUNTRY } = require('../../src/config/phone-countries');
 
 const check = (phone, phone_country = 'JO') => validatePhone({ phone, phone_country });
@@ -103,6 +105,43 @@ describe('whatsappUrl', () => {
     expect(whatsappUrl('962791234567')).toBeNull();
     expect(whatsappUrl('+962791234567/../x')).toBeNull();
     expect(whatsappUrl('+9627"onmouseover="x')).toBeNull();
+  });
+});
+
+describe('whatsappUrl with a message', () => {
+  const NUMBER = '+962791234567';
+
+  it('adds the message, percent-encoded, as the text parameter', () => {
+    expect(whatsappUrl(NUMBER, 'Hi, I\'m Sara from FindIt, about Black wallet.'))
+      .toBe('https://wa.me/962791234567?text=Hi%2C%20I%27m%20Sara%20from%20FindIt%2C%20about%20Black%20wallet.');
+  });
+
+  it('encodes characters that could end or add a parameter', () => {
+    const url = whatsappUrl(NUMBER, 'a&b=c#d e?f/g\\h"i<j>k(l)m*n!o\np');
+    const [, text] = url.split('?text=');
+    expect(url.split('?')).toHaveLength(2);
+    expect(text).not.toMatch(/[&=#?/\\"<>()*!\s]/);
+    expect(decodeURIComponent(text)).toBe('a&b=c#d e?f/g\\h"i<j>k(l)m*n!o\np');
+  });
+
+  it('encodes Arabic and emoji so that they survive', () => {
+    const message = 'مرحبا 👋';
+    const text = whatsappUrl(NUMBER, message).split('?text=')[1];
+    expect(text).toMatch(/^[A-Za-z0-9%._~-]+$/);
+    expect(decodeURIComponent(text)).toBe(message);
+  });
+
+  it('gives the plain link without a message, and nothing without a valid number', () => {
+    expect(whatsappUrl(NUMBER)).toBe('https://wa.me/962791234567');
+    expect(whatsappUrl(NUMBER, '')).toBe('https://wa.me/962791234567');
+    expect(whatsappUrl(null, 'Hi')).toBeNull();
+    expect(whatsappUrl('0791234567', 'Hi')).toBeNull();
+  });
+});
+
+describe('whatsappMessage', () => {
+  it('says who is writing and which item it is about', () => {
+    expect(whatsappMessage('Sara Ali', 'Black wallet')).toBe("Hi, I'm Sara Ali from FindIt, about Black wallet.");
   });
 });
 

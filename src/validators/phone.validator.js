@@ -57,10 +57,25 @@ function splitPhone(e164) {
   return { phone_country: country, phone: parsed.formatNational() };
 }
 
-// "https://wa.me/962791234567". Built from the stored number only, and only digits
-// are kept, so nothing a user typed can change the address.
-function whatsappUrl(e164) {
-  return /^\+[1-9]\d{6,14}$/.test(e164 || '') ? `https://wa.me/${e164.slice(1)}` : null;
+// "https://wa.me/962791234567", or with a message that is typed into the chat box for the
+// sender to read and send: "...?text=Hi%2C%20I%27m...". The number is built from the stored
+// digits only, and the message is percent-encoded, so nothing typed by a user (a name or an
+// item title) can add a parameter or change the address. encodeURIComponent leaves ! ' ( ) *
+// as they are, so those are encoded too.
+function whatsappUrl(e164, message = null) {
+  if (!/^\+[1-9]\d{6,14}$/.test(e164 || '')) return null;
+  const url = `https://wa.me/${e164.slice(1)}`;
+  if (!message) return url;
+  const text = encodeURIComponent(message).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${url}?text=${text}`;
 }
 
-module.exports = { validatePhone, splitPhone, whatsappUrl };
+// What the chat starts with. `sender` is the person clicking, `itemTitle` the item they
+// are talking about.
+function whatsappMessage(sender, itemTitle) {
+  return `Hi, I'm ${sender} from FindIt, about ${itemTitle}.`;
+}
+
+module.exports = {
+  validatePhone, splitPhone, whatsappUrl, whatsappMessage,
+};
