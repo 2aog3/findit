@@ -4,6 +4,8 @@
   "description": "Campus Lost & Found System",
   "main": "src/server.js",
   "private": true,
+  "author": "Ahmad Abuzaid",
+  "license": "MIT",
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",

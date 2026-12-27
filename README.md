@@ -1,39 +1,66 @@
-# FindIt – Campus Lost & Found System
+# FindIt – Campus Lost & Found
 
-A web app where students report lost and found items, get suggested matches and claim what is theirs. CS342 Software Engineering course project.
+A web app where students at the German Jordanian University (GJU) report lost and found items, get suggested matches, claim what is theirs with proof, and follow each item until it is handed back. Admins moderate users, items and suspicious reports.
 
-Built around the German Jordanian University: each report has a campus (Mushaqar or Jabal Amman), a building, a spot and, an optional room.
+CS342 Software Engineering course project, and a portfolio project.
 
-**Status:** Phase 3 of 6. Students can register, report lost and found items with a photo, edit or delete their own, and search all reports. Matches and claims come next.
+![FindIt home page: two luggage-tag buttons to report a lost or found item, and the latest open items](docs/screenshots/home-desktop.png)
 
-## Stack
+> The screenshots in this README use made-up items drawn for the purpose. No real student data is in this repository.
 
-Node.js, Express 5, MySQL/MariaDB (XAMPP), EJS, bcrypt, express-session (stored in MySQL), multer, sharp (removes location data from photos), Jest and Supertest.
+## The problem
 
-The interface uses Atkinson Hyperlegible Next, included under the SIL Open Font License (`src/public/fonts/LICENSE.txt`).
+Today, lost and found at GJU lives in a WhatsApp group. Every post is a photo and a line of text, and a new post buries the old one. There is no search and no way to see whether an item is still waiting or already returned. People post phone numbers and photos of their ID cards in front of hundreds of members, and anyone can answer "that's mine".
 
-## Setup
+## How FindIt solves it
 
-1. Start MySQL from the XAMPP Control Panel.
-2. `npm install`
-3. Copy `.env.example` to `.env` and fill it in, including `SESSION_SECRET` and `ADMIN_PASSWORD`.
-4. Copy `.env` to `.env.test` and change `DB_NAME` to `findit_test`.
-5. `npm run db:setup` (run it again after pulling changes: it upgrades an existing database)
-6. `npm run dev`, then open http://localhost:3000
+| In the group chat | In FindIt |
+|---|---|
+| Posts scroll away | Every report is kept, with a status: open, claimed, returned |
+| Scrolling to look | Search by keyword, type, category, color, campus, building, date and status |
+| You guess who owns it | Suggested matches with a score and the reasons for it |
+| "That's mine" in public | A claim with private proof that only the finder, the claimant and admins can read |
+| Phone numbers in public | Contact details are shared only after the finder approves a claim, and only with that claimant |
+| Nobody moderates | Admins can hide an item, disable an account and review suspicious reports |
 
-`npm run db:setup -- --reset` deletes both databases and creates them again.
+Places are real GJU places: a campus (Main Campus in Mushaqar, or Jabal Amman), a building, a spot such as "Corridor" or "Cafeteria", and an optional room such as `H202` or `SI202`. The form checks that the room fits the building.
 
-`npm run db:demo` loads demo items into the dev database. Their photos are private and not part of this repository, so the command only works where `seed-data/whatsapp/` exists.
+## Features
 
-## Admin area
+### Students
 
-An admin logs in through the same form as a student and gets an **Admin** link in the navbar. The first admin is created by `npm run db:setup` from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Every page under `/admin` is for admins only (a student gets 403) and every action needs a CSRF token.
+- **Register and log in.** Registration is limited to `@gju.edu.jo` addresses. Sessions are stored in MySQL and expire after 2 idle hours.
+- **Report a lost or found item** with category, color, place, date, description and an optional photo.
+- **Browse and search** all open items, with filters and pages.
+- **Suggested matches** on each open item, scored out of 100 (category, color, building, room, date). Only matches of 60 or more are shown, each with its reasons.
+- **Claim a found item** by describing proof, with an optional private photo. The finder approves or rejects. Approving one claim rejects the others in the same transaction.
+- **Track status:** open, then claimed, then returned when the finder confirms the handover.
+- **Contact after approval.** The finder and the approved claimant see each other's email and, if they added one on their Profile page, a "Chat on WhatsApp" link with a ready message in English or Arabic.
+- **Notifications** for new claims, decisions and matches, with an unread count in the navbar.
+- **Report an item as suspicious** with a reason. The owner never sees who reported.
+- **Profile page** to edit first and last name and add an optional WhatsApp number.
 
-- **Overview:** counts of users, items (lost and found, open, claimed, returned), claims waiting, suspicious reports waiting and items returned this month, plus the latest admin actions.
-- **Users:** search by name or email, disable or enable a student. A disabled student is logged out at once and cannot log in. An admin cannot disable themselves or another admin.
-- **Items:** search and filter (type, status, category, hidden or with a pending report), hide or unhide, delete (also removes the item photo and all claim proof photos), or override the status. Setting a claimed item back to Open rejects its approved claim.
-- **Reports:** each suspicious report with its item and reason. Only admins see who reported. Dismiss it, or hide the item (which closes every waiting report on that item).
-- **Log:** every admin change is written to `admin_actions` in the same transaction as the change.
+| Browse and filter | Suggested matches |
+|---|---|
+| ![Browse items](docs/screenshots/browse-filters-desktop.png) | ![Suggested matches with a score](docs/screenshots/item-matches-desktop.png) |
+| **Report an item** | **Claim with proof** |
+| ![Report form](docs/screenshots/report-form-desktop.png) | ![Claim form](docs/screenshots/claim-form-desktop.png) |
+| **Finder reviews claims** | **Contact after approval** |
+| ![Finder reviews claims](docs/screenshots/claims-finder-desktop.png) | ![Contact details and WhatsApp link after approval](docs/screenshots/contact-whatsapp-desktop.png) |
+| **My items** | **Notifications** |
+| ![My items](docs/screenshots/my-items-desktop.png) | ![Notifications](docs/screenshots/notifications-desktop.png) |
+
+Every page also has a phone layout: see `docs/screenshots/*-phone.png`.
+
+### Admins
+
+An admin logs in through the same form and gets an **Admin** link. Every page under `/admin` is for admins only (a student gets 403) and every action needs a CSRF token.
+
+- **Overview:** users, items (lost and found, open, claimed, returned), claims waiting, suspicious reports waiting and items returned this month, plus the latest admin actions.
+- **Users:** search, disable or enable a student. A disabled student is logged out at once. An admin cannot disable themselves or another admin.
+- **Items:** search and filter (including hidden items and items with a pending report), hide or unhide, delete (this also removes the item photo and every claim proof photo), or override the status. Setting a claimed item back to Open rejects its approved claim.
+- **Reports:** each suspicious report with its reason. Only admins see who reported. Dismiss it, or hide the item (which closes every waiting report on that item).
+- **Action log:** every admin change is written to `admin_actions` in the same transaction as the change.
 
 | Overview | Items |
 |---|---|
@@ -41,8 +68,141 @@ An admin logs in through the same form as a student and gets an **Admin** link i
 | **Users** | **Reports** |
 | ![Manage users](docs/screenshots/admin-users-desktop.png) | ![Suspicious reports](docs/screenshots/admin-reports-desktop.png) |
 
-`npm run screenshots` logs in as the demo admin, tries every admin action and rewrites these pictures (phone versions are in `docs/screenshots/` too).
+## Tech stack
 
-## Tests
+| Part | Choice |
+|---|---|
+| Server | Node.js, Express 5 |
+| Database | MySQL (MariaDB in XAMPP) through `mysql2/promise`, parameterized queries only |
+| Pages | EJS templates and plain CSS: no frontend framework, no build step |
+| Accounts | `bcrypt`, `express-session` stored with `express-mysql-session`, `express-rate-limit` |
+| Photos | `multer` for uploads, `sharp` to re-encode them |
+| Input | `libphonenumber-js` for WhatsApp numbers, `flatpickr` for the date picker |
+| Tests | Jest and Supertest, plus a Playwright walkthrough that makes the screenshots |
+| Font | Atkinson Hyperlegible Next, self-hosted under the SIL Open Font License (`src/public/fonts/LICENSE.txt`) |
 
-Run `npm test` (after `npm run db:setup`).
+## Architecture
+
+The code is layered, and each layer has one job:
+
+```
+route  →  middleware  →  controller  →  model / service  →  MySQL
+URL       login, admin,    reads the      all SQL is in       InnoDB,
+only      CSRF, upload     request,       models/; services   utf8mb4
+                           renders or     hold the rules
+                           redirects      (matching, photos,
+                                          notifications, admin)
+```
+
+- No SQL outside `models/`, and no `req` or `res` inside models or services, so the rules can be tested without a browser.
+- Every form is POST, redirect, GET, with a flash message.
+- One error handler renders the 404, 403 and 500 pages.
+
+A claim, step by step: the claimant submits `POST /items/:id/claims`. The route checks the login, reads the upload and checks the CSRF token. The controller validates the proof and the optional photo. The claim model saves it, the notification service tells the finder (best effort: a failure is logged, never shown), and the user is redirected to the item page. The finder's approval (`POST /claims/:id/approve`) runs in one transaction: approve this claim, reject the other pending ones, set the item to `claimed`.
+
+```
+findit/
+├── database/        schema.sql, setup and migrate scripts, demo data loader
+├── docs/            diagrams and screenshots
+├── src/
+│   ├── config/      env, DB pool, session, upload rules, fixed lists, matching weights
+│   ├── routes/      URL → controller
+│   ├── controllers/ read the request, call models and services
+│   ├── models/      all SQL, one file per table
+│   ├── services/    matching score, photos, notifications, admin changes and log
+│   ├── middleware/  requireLogin, requireAdmin, CSRF, errors
+│   ├── validators/  input checks, one per form
+│   ├── views/       EJS pages and partials
+│   └── public/      CSS, small scripts, fonts
+├── scripts/         Playwright walkthrough that makes the screenshots
+└── tests/           unit and integration tests
+```
+
+Tables: `users`, `items`, `claims`, `notifications`, `reports`, `admin_actions`, and `sessions` (used by the session store).
+
+## Course diagrams
+
+The use case diagram, the context diagram and the level 1 DFD were made before the code. FindIt follows them, with the differences listed below.
+
+| Use case diagram | Context diagram (level 0) |
+|---|---|
+| ![Use case diagram](docs/diagrams/use%20case%20diagram.png) | ![Context diagram](docs/diagrams/Context%20Diagram%20%28LEVEL%200%29.png) |
+
+![Level 1 DFD](docs/diagrams/Level%201%20DFD.drawio.png)
+
+The PDF of the use case diagram is in `docs/diagrams/`.
+
+**Where the code goes beyond the diagrams**
+
+- A log out action (the use case diagram has none), and the admin logs in through the same form as a student.
+- A `sessions` table (technical only) and a `reports` table with a "Report as suspicious" button. The DFD has no flow for these.
+- The admin action log, the admin status override and `items.returned_at` (for "returned this month").
+- A Profile page, an optional private proof photo on a claim, and sharing email and WhatsApp number once a claim is approved.
+- Registration limited to `@gju.edu.jo` addresses.
+
+## Security and privacy
+
+- **Passwords** are hashed with bcrypt and never logged. The session is regenerated on login and destroyed on logout. The cookie is `httpOnly` and `sameSite: 'lax'`.
+- **CSRF token** on every POST form. Login is limited to 5 failed attempts per IP in 15 minutes.
+- **SQL injection:** parameterized queries only, and sort and filter columns are whitelisted.
+- **XSS:** EJS escapes all user data. Notification texts are plain text.
+- **Ownership is checked** on every edit, claim decision and status change, not only at login.
+- **Uploads:** JPEG, PNG or WebP only (checked from the first bytes of the file, not the name), 2 MB at most, server-generated file names. Every photo is re-encoded with `sharp`, which drops EXIF and GPS data.
+- **Photos are not static files.** `GET /items/:id/photo` applies the item's visibility rules, and a claim's proof photo is served only to the claimant, the finder and admins.
+- **Contact details** (email and phone) are read from the database only for an approved claim. A pending or rejected claimant never sees them, and an item page shows a reporter's name, never an email.
+- **No identity documents:** the app never asks for student ID numbers, and the proof form tells students not to upload photos of ID cards.
+- **Moderation:** hidden items return 404 to everyone except their owner and admins; disabled users are logged out on their next request.
+
+Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the person owns it. See the future improvements.
+
+## Testing
+
+```bash
+npm test
+```
+
+668 tests in 23 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
+
+```bash
+npm run screenshots
+```
+
+starts the app on the test database with made-up items and random passwords, walks through every student and admin flow as the demo accounts with Playwright (checking the result of each step against the database) and rewrites `docs/screenshots/`. Run `npx playwright install chromium` once before the first time.
+
+## Setup
+
+You need Node.js and MySQL or MariaDB (XAMPP is enough).
+
+1. Start MySQL from the XAMPP Control Panel.
+2. Get the code and install it:
+   ```bash
+   git clone https://github.com/<your-username>/findit.git
+   cd findit
+   npm install
+   ```
+3. Copy `.env.example` to `.env` and fill it in: the database settings, a long random `SESSION_SECRET`, and the admin account (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+4. Copy `.env` to `.env.test` and change `DB_NAME` to `findit_test`.
+5. Create the databases and the admin: `npm run db:setup` (run it again after pulling changes: it also upgrades an older database).
+6. `npm run dev`, then open http://localhost:3000.
+
+`npm run db:setup -- --reset` drops both databases and creates them again.
+
+**Demo data.** `npm run db:demo` fills the dev database with about 200 lost and found reports, rewritten from a real campus group chat without names, numbers or quotes, with their real photos. The chat export and the photos are private and are not in this repository, so the command works only where `seed-data/` exists. Without it, `npm run screenshots` still gives you a complete demo on the test database. The demo accounts are:
+
+- `demo1@findit.local` to `demo5@findit.local` (students)
+- `demo.admin@findit.local` (admin)
+
+Their passwords are the ones you set as `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `.env`.
+
+## Future improvements
+
+- **Email verification link on registration.** Email a one-time token and activate the account only after the link is clicked. This would close the gap in the `@gju.edu.jo` rule.
+- **Full Arabic and English site with a right-to-left layout.** Today only the WhatsApp message has both languages. A full version needs translated pages, a language switch saved per user, and RTL styles.
+
+## Author
+
+Ahmad Abuzaid, CS342 Software Engineering, German Jordanian University.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
