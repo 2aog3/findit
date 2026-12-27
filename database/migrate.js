@@ -41,6 +41,13 @@ async function migrate(connection) {
     changed = true;
   }
 
+  // The index that serves the unread count in the navbar.
+  const [indexes] = await connection.query("SHOW INDEX FROM notifications WHERE Key_name = 'idx_notifications_user_read'");
+  if (indexes.length === 0) {
+    await connection.query(readSql('migrations/006_notification_index.sql'));
+    changed = true;
+  }
+
   return changed;
 }
 

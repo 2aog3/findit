@@ -9,6 +9,9 @@ const authRoutes = require('./routes/auth.routes');
 const itemRoutes = require('./routes/item.routes');
 const profileRoutes = require('./routes/profile.routes');
 const claimRoutes = require('./routes/claim.routes');
+const notificationRoutes = require('./routes/notification.routes');
+const reportRoutes = require('./routes/report.routes');
+const { loadUnreadCount } = require('./middleware/notifications');
 const photoRoutes = require('./routes/photo.routes');
 const viewHelpers = require('./config/view-helpers');
 const { notFound, errorHandler } = require('./middleware/errors');
@@ -33,6 +36,7 @@ app.use(loadUser);
 app.use(photoRoutes);
 app.use(flash);
 app.use(csrfLocals);
+app.use(loadUnreadCount);
 // Lets the navbar mark the current page.
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
@@ -43,6 +47,8 @@ app.use('/', homeRoutes);
 app.use('/', authRoutes);
 app.use('/', itemRoutes);
 app.use('/', claimRoutes);
+app.use('/', reportRoutes);
+app.use('/', notificationRoutes);
 app.use('/', profileRoutes);
 
 // Keep these two last.

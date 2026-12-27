@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   message    VARCHAR(255) NOT NULL,
   is_read    BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- The unread count on every page, and the newest-first list of one user.
+  INDEX idx_notifications_user_read (user_id, is_read, created_at),
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -27,7 +27,8 @@ async function create(itemId, claimantId, proof, proofPhotoPath = null) {
 async function findById(id) {
   const [rows] = await pool.execute(
     `SELECT claims.id, claims.item_id, claims.claimant_id, claims.status, claims.proof_photo_path,
-            items.user_id AS finder_id, items.status AS item_status, items.is_hidden AS item_is_hidden
+            items.user_id AS finder_id, items.status AS item_status, items.is_hidden AS item_is_hidden,
+            items.title AS item_title
      FROM claims JOIN items ON items.id = claims.item_id
      WHERE claims.id = ?`,
     [id],
@@ -101,13 +102,14 @@ async function findPhotoPathsByItem(itemId) {
 // Approving is three writes that must happen together: this claim is approved, every
 // other pending claim on the item is rejected, and the item becomes claimed. The item
 // row is locked first, so two approvals cannot both win. Returns false if the claim is
-// no longer pending, the item is no longer open, or the user is not the finder.
+// no longer pending, the item is no longer open, or the user is not the finder. Otherwise
+// it returns who was approved and who was rejected along with them, so they can be told.
 async function approve(claimId, finderId) {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      `SELECT claims.item_id
+      `SELECT claims.item_id, claims.claimant_id
        FROM claims JOIN items ON items.id = claims.item_id
        WHERE claims.id = ? AND claims.status = 'pending'
          AND items.user_id = ? AND items.status = 'open'
@@ -118,7 +120,11 @@ async function approve(claimId, finderId) {
       await connection.rollback();
       return false;
     }
-    const itemId = rows[0].item_id;
+    const { item_id: itemId, claimant_id: claimantId } = rows[0];
+    const [others] = await connection.execute(
+      "SELECT claimant_id FROM claims WHERE item_id = ? AND id <> ? AND status = 'pending'",
+      [itemId, claimId],
+    );
     await connection.execute(
       "UPDATE claims SET status = 'approved', decided_at = NOW() WHERE id = ?",
       [claimId],
@@ -130,7 +136,7 @@ async function approve(claimId, finderId) {
     );
     await connection.execute("UPDATE items SET status = 'claimed' WHERE id = ?", [itemId]);
     await connection.commit();
-    return true;
+    return { itemId, claimantId, rejectedClaimantIds: others.map((row) => row.claimant_id) };
   } catch (error) {
     await connection.rollback();
     throw error;

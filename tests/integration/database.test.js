@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 
 // Temporary tables hide the real ones, so they must go even if a test fails halfway.
-afterEach(() => connection.query('DROP TEMPORARY TABLE IF EXISTS items, users, claims'));
+afterEach(() => connection.query('DROP TEMPORARY TABLE IF EXISTS items, users, claims, notifications'));
 
 afterAll(async () => {
   await connection.end();
@@ -119,6 +119,17 @@ test('one name column becomes a first and a last name, once', async () => {
   const [[first]] = await connection.query("SHOW COLUMNS FROM users LIKE 'first_name'");
   expect(first).toMatchObject({ Type: 'varchar(50)', Null: 'NO', Default: null });
   await connection.query('DROP TEMPORARY TABLE items, users, claims');
+});
+
+test('an older database gets the notifications index, once', async () => {
+  await connection.query('CREATE TEMPORARY TABLE notifications (id INT, user_id INT, is_read BOOLEAN, created_at TIMESTAMP)');
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  const [indexes] = await connection.query("SHOW INDEX FROM notifications WHERE Key_name = 'idx_notifications_user_read'");
+  expect(indexes.map((row) => row.Column_name)).toEqual(['user_id', 'is_read', 'created_at']);
+  await connection.query('DROP TEMPORARY TABLE notifications');
 });
 
 test('the old Jabal Amman building becomes its own campus', async () => {

@@ -393,3 +393,23 @@ ul.flash { list-style: none; }
 .lang-toggle a { padding: var(--space-1) var(--space-3); color: var(--ink); text-decoration: none; background: var(--surface); }
 .lang-toggle a + a { border-inline-start: 1px solid var(--line); }
 .lang-toggle a[aria-current="true"] { background: var(--primary); color: #fff; font-weight: 700; }
+
+/* ---------- Notifications and reports ---------- */
+.bell { position: relative; display: inline-flex; align-items: center; }
+.bell-count {
+  position: absolute; top: -0.35rem; right: -0.5rem; min-width: 1.15rem; padding: 0 0.3rem;
+  border-radius: 999px; background: var(--lost); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.15rem; text-align: center;
+}
+.notifications { list-style: none; padding: 0; display: grid; gap: var(--space-3); max-width: 44rem; }
+.notification { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
+.notification form { margin: 0; }
+.notification-unread { border-left: 0.35rem solid var(--primary); background: #eef1fb; }
+.notification-unread .notification-message { font-weight: 700; }
+.notification-button {
+  display: grid; gap: var(--space-1); width: 100%; padding: var(--space-4); text-align: left;
+  font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer;
+}
+.notification-button:hover .notification-message { text-decoration: underline; }
+.notification-button small { color: var(--ink-soft); }
+.report-box { margin-top: var(--space-5); }
+.report-done { margin-top: var(--space-5); color: var(--ink-soft); }

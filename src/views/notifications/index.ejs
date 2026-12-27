@@ -1,0 +1,43 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <h1>Notifications</h1>
+  <% if (locals.unreadCount) { %>
+    <form method="post" action="/notifications/read-all">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <button class="button button-secondary" type="submit">Mark all as read</button>
+    </form>
+  <% } %>
+</div>
+
+<% if (notifications.length > 0) { %>
+  <ul class="notifications">
+    <% notifications.forEach((notification) => { %>
+      <li class="notification <%= notification.is_read ? '' : 'notification-unread' %>">
+        <%# A form, not a link: opening a notification marks it read, which changes data. %>
+        <form method="post" action="/notifications/<%= notification.id %>/open">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <button class="notification-button" type="submit">
+            <% if (!notification.is_read) { %><span class="visually-hidden">Unread: </span><% } %>
+            <span class="notification-message"><%= notification.message %></span>
+            <small><%= formatDate(notification.created_at.toISOString().slice(0, 10)) %></small>
+          </button>
+        </form>
+      </li>
+    <% }) %>
+  </ul>
+  <% if (pages > 1) { %>
+    <nav class="pagination" aria-label="Pages">
+      <% if (page > 1) { %><a class="button button-secondary" href="<%= pageUrl(page - 1) %>">Previous</a><% } %>
+      <p>Page <%= page %> of <%= pages %></p>
+      <% if (page < pages) { %><a class="button button-secondary" href="<%= pageUrl(page + 1) %>">Next</a><% } %>
+    </nav>
+  <% } %>
+<% } else if (page > 1) { %>
+  <p><a href="/notifications">Go to the first page</a></p>
+<% } else { %>
+  <div class="empty">
+    <h2>No notifications yet</h2>
+    <p>You will be told here when someone claims your found item, when your claim is decided, and when a new report matches one of your items.</p>
+  </div>
+<% } %>
+<%- include('../partials/footer') %>

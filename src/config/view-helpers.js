@@ -22,8 +22,14 @@ function phoneDisplay(e164) {
   return parsePhoneNumberFromString(e164)?.formatInternational() || e164;
 }
 
+// The number on the navbar bell: nothing at 0, and "9+" above 9 so the badge stays small.
+function badgeText(count) {
+  if (!count) return '';
+  return count > 9 ? '9+' : String(count);
+}
+
 // Available in every view.
 module.exports = {
   lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel,
-  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay,
+  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText,
 };

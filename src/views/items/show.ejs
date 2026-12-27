@@ -42,6 +42,10 @@
     <% } %>
 
     <%- include('../partials/claim-section') %>
+
+    <% if (canReport) { %>
+      <%- include('../partials/report-form') %>
+    <% } %>
   </article>
 </div>
 

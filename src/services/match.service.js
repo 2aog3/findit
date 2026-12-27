@@ -55,8 +55,9 @@ function scoreMatch(a, b) {
 }
 
 // The candidates worth showing for `item`: scored, 60 or more, best first.
-// Ties go to the newest report.
-function rankMatches(item, candidates) {
+// Ties go to the newest report. The page shows the best few; notifications pass a larger
+// limit, because every owner of a matching item should hear about it.
+function rankMatches(item, candidates, limit = MATCH.maxResults) {
   return candidates
     .filter((candidate) => isCandidate(item, candidate))
     .map((candidate) => ({ item: candidate, ...scoreMatch(item, candidate) }))
@@ -65,7 +66,7 @@ function rankMatches(item, candidates) {
       // created_at is a Date from the database, so compare times, not text.
       || new Date(y.item.created_at) - new Date(x.item.created_at)
       || y.item.id - x.item.id)
-    .slice(0, MATCH.maxResults);
+    .slice(0, limit);
 }
 
 module.exports = { isCandidate, scoreMatch, rankMatches, daysBetween };

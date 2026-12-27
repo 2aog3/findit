@@ -1,5 +1,7 @@
 const itemModel = require('../models/item.model');
 const claimModel = require('../models/claim.model');
+const reportModel = require('../models/report.model');
+const notifications = require('../services/notification.service');
 const { rankMatches } = require('../services/match.service');
 const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
 const { validateItem, parseSearch, today } = require('../validators/item.validator');
@@ -71,6 +73,9 @@ async function create(req, res) {
     throw error;
   }
 
+  // Tell the owners of matching items about this new one.
+  await notifications.notifyMatches(await itemModel.findById(id));
+
   req.flash({ success: `Your ${type} item was reported.` });
   return res.redirect(`/items/${id}`);
 }
@@ -87,6 +92,8 @@ async function show(req, res) {
   let claims = [];
   let myClaim = null;
   let finderContact = null;
+  // Anyone but the owner may report an item. A report already made is shown, not offered again.
+  const myReport = isOwner ? null : await reportModel.findByReporter(item.id, user.id);
 
   // Matches are suggestions for the owner of an item that is still open.
   if (isOwner && item.status === 'open') {
@@ -109,6 +116,8 @@ async function show(req, res) {
     claims,
     myClaim,
     finderContact,
+    canReport: !isOwner,
+    myReport,
     canClaim: item.type === 'found' && item.status === 'open' && !isOwner && !myClaim,
     canReturn: item.status === 'claimed' && (isOwner || isAdmin),
     values: res.locals.flash?.old || {},
