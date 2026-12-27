@@ -1,6 +1,6 @@
 const express = require('express');
 const adminController = require('../controllers/admin.controller');
-const { requireAdmin } = require('../middleware/auth');
+const { authorize } = require('../middleware/auth');
 const { verifyCsrf } = require('../middleware/csrf');
 const { validate } = require('../middleware/validate');
 const { idParams } = require('../validators/schema');
@@ -9,7 +9,7 @@ const { userFiltersSchema, itemFiltersSchema, reportFiltersSchema } = require('.
 const router = express.Router();
 
 // Every address under /admin is for admins only: a visitor is sent to log in, a student gets 403.
-router.use(requireAdmin);
+router.use(authorize('admin:access'));
 
 router.get('/', adminController.dashboard);
 

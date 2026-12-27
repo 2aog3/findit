@@ -1,4 +1,5 @@
-const { requireLogin, requireAdmin } = require('../../src/middleware/auth');
+const { requireLogin, authorize } = require('../../src/middleware/auth');
+const requireAdmin = authorize('admin:access');
 
 function run(middleware, user) {
   const req = { user, flash: jest.fn() };

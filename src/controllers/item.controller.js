@@ -1,3 +1,4 @@
+const { can } = require('../config/permissions');
 const itemModel = require('../models/item.model');
 const claimModel = require('../models/claim.model');
 const reportModel = require('../models/report.model');
@@ -108,7 +109,7 @@ async function create(req, res) {
 async function show(req, res) {
   const { item, user } = req;
   const isOwner = item.user_id === user.id;
-  const isAdmin = user.role === 'admin';
+  const isAdmin = can(user, 'claim:view-any-proof');
 
   let matches = [];
   let claims = [];
@@ -148,7 +149,7 @@ async function show(req, res) {
 
 // claimed -> returned. The model's WHERE clause is the transition rule.
 async function markReturned(req, res) {
-  const finderOnly = req.user.role === 'admin' ? null : req.user.id;
+  const finderOnly = can(req.user, 'item:return-any') ? null : req.user.id;
   const returned = await itemModel.markReturned(req.item.id, finderOnly);
   req.flash(returned
     ? { success: 'The item is marked as returned.' }

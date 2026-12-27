@@ -1,3 +1,4 @@
+const { can } = require('../config/permissions');
 const claimModel = require('../models/claim.model');
 const { validateClaim } = require('../validators/claim.validator');
 const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
@@ -83,7 +84,7 @@ async function reject(req, res) {
 async function sendProofPhoto(req, res, next) {
   const claim = req.user ? await claimModel.findById(req.valid.params.id) : null;
   const allowed = claim && claim.proof_photo_path && (
-    [claim.claimant_id, claim.finder_id].includes(req.user.id) || req.user.role === 'admin'
+    [claim.claimant_id, claim.finder_id].includes(req.user.id) || can(req.user, 'claim:view-any-proof')
   ) && canSee({ is_hidden: claim.item_is_hidden, user_id: claim.finder_id }, req.user);
   if (!allowed) return next(notFoundError());
 

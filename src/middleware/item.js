@@ -1,11 +1,12 @@
 const itemModel = require('../models/item.model');
+const { can } = require('../config/permissions');
 const { validate } = require('./validate');
 const { idParams } = require('../validators/schema');
 
 const notFoundError = () => Object.assign(new Error('Item not found'), { status: 404 });
 
 function canSee(item, user) {
-  return !item.is_hidden || item.user_id === user.id || user.role === 'admin';
+  return !item.is_hidden || item.user_id === user.id || can(user, 'item:see-hidden');
 }
 
 // Puts the item on req.item. A hidden item looks like a missing one.
@@ -28,7 +29,7 @@ function requireOwner(req, res, next) {
 
 // The finder, or an admin, may mark a claimed item as returned.
 function requireOwnerOrAdmin(req, res, next) {
-  if (req.item.user_id !== req.user.id && req.user.role !== 'admin') {
+  if (req.item.user_id !== req.user.id && !can(req.user, 'item:return-any')) {
     return next(Object.assign(new Error('Not your item'), { status: 403 }));
   }
   return next();
