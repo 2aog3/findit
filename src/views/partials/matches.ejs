@@ -9,7 +9,7 @@
         <% if (match.item.photo_path) { %>
           <img class="photo" src="/items/<%= match.item.id %>/photo" alt="" loading="lazy">
         <% } else { %>
-          <div class="photo photo-none"><%- include('icon', { name: 'image' }) %>No photo</div>
+          <%- include('no-photo', { category: match.item.category }) %>
         <% } %>
         <div class="card-body">
           <div class="badges">

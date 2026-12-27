@@ -4,7 +4,7 @@
     <% if (item.photo_path) { %>
       <img class="photo" src="/items/<%= item.id %>/photo" alt="Photo of <%= item.title %>">
     <% } else { %>
-      <div class="photo photo-none"><%- include('../partials/icon', { name: 'image' }) %>No photo</div>
+      <%- include('../partials/no-photo', { category: item.category }) %>
     <% } %>
   </div>
   <article class="item-main">

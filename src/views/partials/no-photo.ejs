@@ -1,0 +1,18 @@
+<%# The picture area of an item without a photo: a light icon for its category on a neutral
+    background, and a small caption, so it cannot be mistaken for a real photo of the item.
+    Pass `category` (the item's category). An unknown or "Other" category gets the box icon. %>
+<%
+  const categoryIcons = {
+    'Electronics': 'cat-electronics',
+    'ID & Cards': 'cat-cards',
+    'Keys': 'cat-keys',
+    'Bags': 'cat-bags',
+    'Books & Stationery': 'cat-books',
+    'Clothing': 'cat-clothing',
+    'Accessories': 'cat-accessories',
+  };
+%>
+<div class="photo photo-none">
+  <%- include('icon', { name: categoryIcons[category] || 'package' }) %>
+  <span class="photo-none-caption">No photo</span>
+</div>

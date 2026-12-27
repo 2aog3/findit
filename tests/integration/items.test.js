@@ -680,9 +680,30 @@ describe('item page layout', () => {
     expect(panel).toContain('icon-calendar');
   });
 
-  test('has a photo placeholder with an icon when there is no photo', async () => {
-    const id = await createItem(owner);
-    expect((await other.get(`/items/${id}`)).text).toMatch(/photo-none[^>]*>\s*<svg class="icon icon-image/);
+  test.each([
+    ['Electronics', 'cat-electronics'],
+    ['ID & Cards', 'cat-cards'],
+    ['Keys', 'cat-keys'],
+    ['Bags', 'cat-bags'],
+    ['Books & Stationery', 'cat-books'],
+    ['Clothing', 'cat-clothing'],
+    ['Accessories', 'cat-accessories'],
+    ['Other', 'icon-package'],
+  ])('with no photo, a %s item shows its category icon and a "No photo" caption', async (category, icon) => {
+    const id = await createItem(owner, { category });
+    const page = (await other.get(`/items/${id}`)).text;
+    const box = page.match(/<div class="photo photo-none">[\s\S]*?<\/div>/)[0];
+    expect(box).toContain(icon);
+    expect(box).toContain('<span class="photo-none-caption">No photo</span>');
+    // It is not an image, so nothing can be mistaken for a photo of the item.
+    expect(page).not.toMatch(/<img class="photo"/);
+  });
+
+  test('the list and the matches use the same placeholder', async () => {
+    await createItem(owner, { category: 'Keys', title: 'Placeholder in the list' });
+    const list = (await other.get('/items?q=Placeholder+in+the+list')).text;
+    expect(list).toContain('icon-cat-keys');
+    expect(list).toContain('No photo');
   });
 
   test('the report link is the last thing in the details, after the claim form', async () => {
