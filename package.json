@@ -28,6 +28,7 @@
     "express-mysql-session": "^3.0.3",
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
+    "flatpickr": "^4.6.13",
     "libphonenumber-js": "^1.13.19",
     "multer": "^2.5.0",
     "mysql2": "^3.26.6",

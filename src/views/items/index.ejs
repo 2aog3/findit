@@ -58,11 +58,11 @@
     </div>
     <div class="field field-wide">
       <label for="from">Date from</label>
-      <input id="from" name="from" type="date" value="<%= filters.from %>">
+      <input id="from" name="from" type="text" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy" data-date-field value="<%= toDisplayDate(filters.from) %>">
     </div>
     <div class="field field-wide">
       <label for="to">Date to</label>
-      <input id="to" name="to" type="date" value="<%= filters.to %>">
+      <input id="to" name="to" type="text" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy" data-date-field value="<%= toDisplayDate(filters.to) %>">
     </div>
   </div>
   <div class="actions">
@@ -98,5 +98,6 @@
     <% if (filters.page < pages) { %><a class="button button-secondary" href="<%= pageUrl(filters.page + 1) %>">Next</a><% } %>
   </nav>
 <% } %>
+<%- include('../partials/date-picker') %>
 <script src="/js/location-fields.js" defer></script>
 <%- include('../partials/footer') %>

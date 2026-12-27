@@ -27,6 +27,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 // The phone library's own browser build, for formatting a number as it is typed. Only this
 // one file is served, not the rest of node_modules.
 const PHONE_BUNDLE = path.join(__dirname, '../node_modules/libphonenumber-js/bundle/libphonenumber-max.js');
+// The date picker, served from here (no CDN), one file each.
+const FLATPICKR_DIR = path.join(__dirname, '../node_modules/flatpickr/dist');
+app.get('/vendor/flatpickr.min.js', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.js'), { maxAge: '1d' }));
+app.get('/vendor/flatpickr.min.css', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.css'), { maxAge: '1d' }));
 app.get('/vendor/libphonenumber-max.js', (req, res) => res.sendFile(PHONE_BUNDLE, { maxAge: '1d' }));
 app.use(express.urlencoded({ extended: false }));
 

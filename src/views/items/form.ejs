@@ -36,7 +36,9 @@
     <% }) %>
     <div class="field">
       <label for="event_date">Date <%= type %></label>
-      <input id="event_date" name="event_date" type="date" required min="2000-01-01" max="<%= today %>" value="<%= values.event_date %>">
+      <input id="event_date" name="event_date" type="text" required inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy"
+        pattern="\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}" title="Day, month and year, such as 25/12/2026"
+        data-date-field data-min="2000-01-01" data-max="<%= today %>" value="<%= toDisplayDate(values.event_date) %>">
     </div>
   </div>
 
@@ -91,5 +93,6 @@
     <a href="<%= item ? `/items/${item.id}` : '/' %>">Cancel</a>
   </div>
 </form>
+<%- include('../partials/date-picker') %>
 <script src="/js/location-fields.js" defer></script>
 <%- include('../partials/footer') %>

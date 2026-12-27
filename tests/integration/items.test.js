@@ -509,6 +509,95 @@ describe('search', () => {
   });
 });
 
+describe('dates as dd/mm/yyyy', () => {
+  test('the form shows a text field with dd/mm/yyyy, the date picker and no native date input', async () => {
+    const page = (await owner.get('/items/new?type=lost')).text;
+    expect(page).toMatch(/<input id="event_date" name="event_date" type="text"[^>]*placeholder="dd\/mm\/yyyy"/);
+    expect(page).toMatch(/data-date-field[^>]*data-min="2000-01-01"[^>]*data-max="\d{4}-\d{2}-\d{2}"/);
+    expect(page).not.toContain('type="date"');
+    expect(page).toContain('/vendor/flatpickr.min.js');
+    expect(page).toContain('/vendor/flatpickr.min.css');
+    expect(page).toContain('/js/date-field.js');
+  });
+
+  test('a typed dd/mm/yyyy date is stored as ISO (no JavaScript needed)', async () => {
+    const id = await createItem(owner, { event_date: '05/10/2026' });
+    const [[row]] = await pool.execute("SELECT DATE_FORMAT(event_date, '%Y-%m-%d') AS day FROM items WHERE id = ?", [id]);
+    expect(row.day).toBe('2026-10-05');
+  });
+
+  test('other ways of typing it work too, and ISO from the date picker', async () => {
+    const day = async (event_date) => {
+      const id = await createItem(owner, { event_date });
+      return (await pool.execute("SELECT DATE_FORMAT(event_date, '%Y-%m-%d') AS day FROM items WHERE id = ?", [id]))[0][0].day;
+    };
+    expect(await day('5/3/2026')).toBe('2026-03-05');
+    expect(await day('05-03-2026')).toBe('2026-03-05');
+    expect(await day('2026-03-05')).toBe('2026-03-05');
+  });
+
+  test('the edit form shows the saved date as dd/mm/yyyy and saving it again keeps it', async () => {
+    const id = await createItem(owner, { event_date: '2026-10-05' });
+    const page = (await owner.get(`/items/${id}/edit`)).text;
+    expect(page).toContain('value="05/10/2026"');
+
+    await postItem(owner, `/items/${id}`, { event_date: '05/10/2026', title: 'Edited' });
+    const [[row]] = await pool.execute("SELECT DATE_FORMAT(event_date, '%Y-%m-%d') AS day FROM items WHERE id = ?", [id]);
+    expect(row.day).toBe('2026-10-05');
+  });
+
+  test('a refused date is shown again as typed, with a message, and nothing is saved', async () => {
+    const res = await postItem(owner, '/items', { event_date: '31/04/2026', title: 'Never saved' });
+    expect(res.status).toBe(302);
+    const page = (await owner.get(res.headers.location)).text;
+    expect(page).toContain('Enter a valid date, such as 25/12/2026.');
+    expect(page).toContain('value="31/04/2026"');
+    const [rows] = await pool.execute("SELECT id FROM items WHERE title = 'Never saved'");
+    expect(rows).toEqual([]);
+  });
+
+  test('a date in the future is refused when typed as dd/mm/yyyy', async () => {
+    await postItem(owner, '/items', { event_date: '01/01/2999', title: 'Future item' });
+    const [rows] = await pool.execute("SELECT id FROM items WHERE title = 'Future item'");
+    expect(rows).toEqual([]);
+  });
+
+  test('the search filters show dd/mm/yyyy and read it back', async () => {
+    await createItem(owner, { title: 'Sept item', event_date: '01/09/2026' });
+    await createItem(owner, { title: 'Oct item', event_date: '05/10/2026' });
+
+    const page = (await other.get('/items?from=01%2F10%2F2026&to=31%2F10%2F2026')).text;
+    expect(page).toContain('>Oct item</a>');
+    expect(page).not.toContain('>Sept item</a>');
+    expect(page).toContain('value="01/10/2026"');
+    expect(page).toContain('value="31/10/2026"');
+    expect(page).not.toContain('type="date"');
+
+    // The links to other pages carry ISO, which is read the same way.
+    expect((await other.get('/items?from=2026-10-01')).text).toContain('>Oct item</a>');
+  });
+
+  test('a filter that is not a date is ignored, and shown empty', async () => {
+    const page = (await other.get('/items?from=31%2F04%2F2026&to=soon')).text;
+    expect(page).toMatch(/id="from"[^>]*value=""/);
+    expect(page).toMatch(/id="to"[^>]*value=""/);
+  });
+
+  test('the date picker files are served from the project, not a CDN', async () => {
+    const script = await request(app).get('/vendor/flatpickr.min.js');
+    expect(script.status).toBe(200);
+    expect(script.headers['content-type']).toMatch(/javascript/);
+    expect(script.text).toContain('flatpickr');
+    const css = await request(app).get('/vendor/flatpickr.min.css');
+    expect(css.status).toBe(200);
+    expect(css.headers['content-type']).toMatch(/css/);
+    expect((await request(app).get('/js/date-field.js')).status).toBe(200);
+
+    const page = (await owner.get('/items/new?type=lost')).text;
+    expect(page).not.toMatch(/https?:\/\/[^"']*(cdn|jsdelivr|unpkg)/i);
+  });
+});
+
 describe('home page', () => {
   test('lists recent open items and both report actions when logged in', async () => {
     await createItem(owner);

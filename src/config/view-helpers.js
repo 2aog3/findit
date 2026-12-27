@@ -14,6 +14,8 @@ function formatDate(value) {
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
+const { toDisplayDate } = require('../validators/date.validator');
+
 const capitalize = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
 // "+962 7 9123 4567": the stored E.164 number, shown in international form.
@@ -31,5 +33,5 @@ function badgeText(count) {
 // Available in every view.
 module.exports = {
   lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel,
-  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText,
+  spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate,
 };
