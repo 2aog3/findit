@@ -1,8 +1,9 @@
 const path = require('path');
 const express = require('express');
 const env = require('./config/env');
+const pool = require('./config/db');
 const { sessionMiddleware } = require('./config/session');
-const { loadUser } = require('./middleware/auth');
+const { loadUser, requireAdminTwoFactor } = require('./middleware/auth');
 const flash = require('./middleware/flash');
 const { csrfLocals } = require('./middleware/csrf');
 const homeRoutes = require('./routes/home.routes');
@@ -31,6 +32,15 @@ Object.assign(app.locals, viewHelpers);
 
 // first, so every response has the headers (pages, static files, errors)
 app.use(securityHeaders);
+// for the Docker health check and uptime monitors: no session, no login, nothing private
+app.get('/healthz', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.type('text').send('ok');
+  } catch (error) {
+    res.status(503).type('text').send('database unavailable');
+  }
+});
 app.use(express.static(path.join(__dirname, 'public')));
 // the phone library's browser build, for formatting while typing; only this file is served, not node_modules
 const PHONE_BUNDLE = path.join(__dirname, '../node_modules/libphonenumber-js/bundle/libphonenumber-max.js');
@@ -50,6 +60,7 @@ app.use(siteLimiter);
 app.use(flash);
 app.use(csrfLocals);
 app.use(loadUnreadCount);
+app.use(requireAdminTwoFactor);
 // lets the navbar mark the current page
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;

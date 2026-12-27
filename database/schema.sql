@@ -10,6 +10,15 @@ CREATE TABLE IF NOT EXISTS users (
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
   -- optional WhatsApp number, E.164 (+962791234567)
   phone         VARCHAR(16) NULL,
+  -- sign-in protection: failed attempts in a row, and the end of a lockout
+  failed_logins SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  locked_until  DATETIME NULL,
+  -- raised when the password changes, so every older session stops working
+  session_version INT UNSIGNED NOT NULL DEFAULT 0,
+  -- two-factor login: the secret is stored encrypted; the last counter stops a code being reused
+  totp_secret   VARCHAR(255) NULL,
+  totp_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
+  totp_last_counter BIGINT UNSIGNED NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -89,6 +98,29 @@ CREATE TABLE IF NOT EXISTS admin_actions (
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_admin_actions_created (created_at),
   FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- one-time recovery codes for two-factor login, stored hashed
+CREATE TABLE IF NOT EXISTS recovery_codes (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NOT NULL,
+  code_hash  VARCHAR(255) NOT NULL,
+  used_at    TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_recovery_codes_user (user_id),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- sign-in and account security events. detail is a fixed text, never a password or a code.
+CREATE TABLE IF NOT EXISTS security_events (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NULL,
+  event      VARCHAR(40) NOT NULL,
+  ip         VARCHAR(45) NULL,
+  detail     VARCHAR(255) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_security_events_created (created_at),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- for express-mysql-session; the package fixes this layout (no id or created_at)

@@ -8,10 +8,10 @@ async function column(connection, name, table = 'items') {
 
 // ALTER TABLE cannot roll back, so a half-finished run must be able to finish. ADD COLUMN IF NOT EXISTS is MariaDB-only,
 // so missing columns are found first and added here (works on MySQL too).
-async function addMissingColumns(connection, columns) {
+async function addMissingColumns(connection, columns, table = 'items') {
   for (const [name, definition] of columns) {
-    if (!(await column(connection, name))) {
-      await connection.query(`ALTER TABLE items ADD COLUMN ${name} ${definition}`);
+    if (!(await column(connection, name, table))) {
+      await connection.query(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
     }
   }
 }
@@ -66,6 +66,19 @@ async function migrate(connection) {
   // when an item was returned (the dashboard counts them per month)
   if (!(await column(connection, 'returned_at'))) {
     await connection.query(readSql('migrations/007_returned_at.sql'));
+    changed = true;
+  }
+
+  // lockout, session version and two-factor login
+  if (!(await column(connection, 'totp_last_counter', 'users'))) {
+    await addMissingColumns(connection, [
+      ['failed_logins', 'SMALLINT UNSIGNED NOT NULL DEFAULT 0'],
+      ['locked_until', 'DATETIME NULL'],
+      ['session_version', 'INT UNSIGNED NOT NULL DEFAULT 0'],
+      ['totp_secret', 'VARCHAR(255) NULL'],
+      ['totp_enabled', 'BOOLEAN NOT NULL DEFAULT FALSE'],
+      ['totp_last_counter', 'BIGINT UNSIGNED NULL'],
+    ], 'users');
     changed = true;
   }
 

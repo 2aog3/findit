@@ -4,7 +4,7 @@ const pool = require('../../src/config/db');
 const { sessionStore } = require('../../src/config/session');
 const { loginAttempts } = require('../../src/config/rate-limit');
 
-const PASSWORD = 'password123';
+const PASSWORD = 'long-enough-pass1';
 
 // Loads a form and returns the CSRF token inside it.
 async function tokenFrom(agent, url) {

@@ -10,6 +10,8 @@ const LIMITS = {
   report: { windowMs: 60 * MINUTE, limit: 10 }, // suspicious reports
   upload: { windowMs: 10 * MINUTE, limit: 20 }, // item forms and claim photos
   profile: { windowMs: 15 * MINUTE, limit: 10 },
+  twoFactor: { windowMs: 15 * MINUTE, limit: 10 }, // code attempts, on top of the account lockout
+  password: { windowMs: 15 * MINUTE, limit: 5 }, // change password
   // safety net for everything else; a student is counted alone, visitors per address and fewer
   member: { windowMs: 15 * MINUTE, limit: 600 },
   visitor: { windowMs: 15 * MINUTE, limit: 300 },
@@ -66,6 +68,12 @@ const claimLimiter = limiter('claim', { message: 'You sent too many claims. Wait
 const reportLimiter = limiter('report', { message: 'You sent too many reports. Try again later.' });
 const uploadLimiter = limiter('upload', { message: 'You uploaded too many photos. Wait a few minutes and try again.' });
 const profileLimiter = limiter('profile', { message: WAIT });
+const passwordLimiter = limiter('password', { message: 'Too many password attempts. Wait a few minutes and try again.' });
+// before the code step nobody is logged in, so count per account being logged in to
+const twoFactorLimiter = limiter('twoFactor', {
+  message: 'Too many wrong codes. Wait a few minutes and try again.',
+  keyGenerator: (req) => (req.session?.pendingLogin ? `pending:${req.session.pendingLogin.userId}` : whoIsAsking(req)),
+});
 // needs the session, to tell a student from a visitor
 const memberLimiter = limiter('member', { message: WAIT });
 const visitorLimiter = limiter('visitor', { message: WAIT });
@@ -85,6 +93,8 @@ module.exports = {
   reportLimiter,
   uploadLimiter,
   profileLimiter,
+  passwordLimiter,
+  twoFactorLimiter,
   siteLimiter,
   resetAllLimits,
 };

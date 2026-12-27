@@ -28,6 +28,37 @@
   <button class="button" type="submit">Save name</button>
 </form>
 
+<form class="panel form" method="post" action="/profile/password">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <div>
+    <h2>Password</h2>
+    <p class="panel-intro">At least 10 characters, and not a common password. Changing it logs you out on your other devices.</p>
+  </div>
+  <div class="field">
+    <label for="current_password">Current password</label>
+    <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="field">
+    <label for="new_password">New password</label>
+    <input id="new_password" name="password" type="password" minlength="10" autocomplete="new-password" required>
+  </div>
+  <div class="field">
+    <label for="confirm_new_password">Repeat the new password</label>
+    <input id="confirm_new_password" name="confirm_password" type="password" minlength="10" autocomplete="new-password" required>
+  </div>
+  <button class="button" type="submit">Change password</button>
+</form>
+
+<section class="panel">
+  <div>
+    <h2>Two-factor login</h2>
+    <p class="panel-intro">
+      <% if (currentUser.totp_enabled) { %>On. A code from your authenticator app is needed to log in.<% } else { %>Off. Add a code from an authenticator app to make a stolen password useless.<% } %>
+    </p>
+  </div>
+  <a class="button button-secondary" href="/profile/2fa"><%= currentUser.totp_enabled ? 'Manage' : 'Set up' %></a>
+</section>
+
 <section class="panel phone-section">
   <div>
     <h2>WhatsApp number (optional)</h2>

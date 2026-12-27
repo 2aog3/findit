@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<h1>Security log</h1>
+<%- include('../partials/admin-nav', { current: 'security' }) %>
+
+<p role="status"><%= total %> <%= total === 1 ? 'event' : 'events' %>. Logins, lockouts, password and two-factor changes, and admin actions on accounts. Passwords and codes are never logged.</p>
+
+<% if (events.length === 0) { %>
+  <%- include('../partials/empty-state', { icon: 'inbox', title: 'Nothing logged yet', text: 'Security events appear here as they happen.' }) %>
+<% } else { %>
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Account</th><th scope="col">Address</th><th scope="col">Detail</th></tr></thead>
+    <tbody>
+      <% events.forEach((event) => { %>
+      <tr>
+        <td><time datetime="<%= event.created_at.toISOString() %>" title="<%= event.created_at.toLocaleString('en-GB') %>"><%= timeAgo(event.created_at) %></time></td>
+        <td><%= labels[event.event] || event.event %></td>
+        <td><%= event.email || '' %></td>
+        <td><%= event.ip || '' %></td>
+        <td><%= event.detail %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/pagination', { page, pages, pageUrl }) %>
+<% } %>
+<%- include('../partials/footer') %>

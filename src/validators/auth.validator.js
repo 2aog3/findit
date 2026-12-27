@@ -1,6 +1,7 @@
 const { ALLOWED_EMAIL_DOMAIN } = require('../config/security');
 const { z, asText, formErrors } = require('./schema');
 const { validateName } = require('./name.validator');
+const { passwordSchema } = require('./password.validator');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVALID_EMAIL = 'Enter a valid email address.';
@@ -9,18 +10,12 @@ function normalizeEmail(value) {
   return asText(value).trim().toLowerCase();
 }
 
-// the password is a parameter because "confirm" is compared with it
-const accountSchema = (password) => z.object({
+const emailSchema = z.object({
   email: z.string()
     .max(150, INVALID_EMAIL)
     .regex(EMAIL_PATTERN, INVALID_EMAIL)
     // one @ only, so this is the whole domain and not name@gju.edu.jo.example.com
     .endsWith(`@${ALLOWED_EMAIL_DOMAIN}`, `Use your GJU email address (ending in @${ALLOWED_EMAIL_DOMAIN}).`),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters.')
-    // bcrypt ignores everything after 72 bytes (bytes, not characters)
-    .refine((value) => Buffer.byteLength(value) <= 72, 'Password is too long (72 bytes at most).'),
-  confirm_password: z.string().refine((value) => value === password, 'The passwords do not match.'),
 });
 
 const loginSchema = z.object({
@@ -33,9 +28,13 @@ function validateRegistration(body = {}) {
   const values = { ...names, email: normalizeEmail(body.email) };
   const password = asText(body.password);
 
-  // the name has its own schema (the profile page shares it); its messages come first
-  const fields = { email: values.email, password, confirm_password: asText(body.confirm_password) };
-  return { values, password, errors: [...nameErrors, ...formErrors(accountSchema(password), fields)] };
+  // name, email and password each have their own schema (the profile page shares two); messages show in form order
+  const errors = [
+    ...nameErrors,
+    ...formErrors(emailSchema, { email: values.email }),
+    ...formErrors(passwordSchema(values.email, password), { password, confirm_password: asText(body.confirm_password) }),
+  ];
+  return { values, password, errors };
 }
 
 function validateLogin(body = {}) {

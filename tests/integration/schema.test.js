@@ -16,7 +16,7 @@ describe('database schema', () => {
     );
 
     expect(rows.map((row) => row.name).sort()).toEqual(
-      ['admin_actions', 'claims', 'items', 'notifications', 'reports', 'sessions', 'users'],
+      ['admin_actions', 'claims', 'items', 'notifications', 'recovery_codes', 'reports', 'security_events', 'sessions', 'users'],
     );
   });
 

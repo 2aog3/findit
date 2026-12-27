@@ -1,7 +1,7 @@
 const { validateRegistration, validateLogin } = require('../../src/validators/auth.validator');
 
 const valid = {
-  first_name: 'Sara', last_name: 'Ali', email: 'sara@gju.edu.jo', password: 'password123', confirm_password: 'password123',
+  first_name: 'Sara', last_name: 'Ali', email: 'sara@gju.edu.jo', password: 'long-enough-pass1', confirm_password: 'long-enough-pass1',
 };
 
 describe('validateRegistration', () => {
@@ -23,7 +23,7 @@ describe('validateRegistration', () => {
     ['bad email', { email: 'sara' }],
     ['long email', { email: `${'a'.repeat(150)}@gju.edu.jo` }],
     ['short password', { password: 'short', confirm_password: 'short' }],
-    ['mismatched passwords', { confirm_password: 'password124' }],
+    ['mismatched passwords', { confirm_password: 'long-enough-pass2' }],
     ['a field sent twice', { first_name: ['a', 'b'] }],
   ])('rejects %s', (_, change) => {
     expect(validateRegistration({ ...valid, ...change }).errors).toHaveLength(1);
@@ -62,6 +62,31 @@ describe('validateRegistration', () => {
 describe('validateLogin', () => {
   test('requires both fields', () => {
     expect(validateLogin({ email: 'sara@gju.edu.jo' }).errors).toHaveLength(1);
-    expect(validateLogin({ password: 'password123' }).errors).toHaveLength(1);
+    expect(validateLogin({ password: 'long-enough-pass1' }).errors).toHaveLength(1);
+  });
+});
+
+describe('password policy', () => {
+  const errorsFor = (password, email = 'sara@gju.edu.jo') => validateRegistration({
+    ...valid, email, password, confirm_password: password,
+  }).errors;
+
+  test('needs 10 characters', () => {
+    expect(errorsFor('abc12345X')[0]).toContain('at least 10');
+    expect(errorsFor('abc12345XY')).toEqual([]);
+  });
+
+  test.each(['password123', 'Password123!', 'welcome2026', 'Qwertyuiop', 'iloveyou12', '1234567890', 'p@ssw0rd!!!!', 'University2026!'])(
+    'refuses the common password %s',
+    (password) => expect(errorsFor(password)).toEqual(['That password is too common. Choose one that is harder to guess.']),
+  );
+
+  test('refuses the email, or its first part', () => {
+    expect(errorsFor('sara.haddad@gju.edu.jo', 'sara.haddad@gju.edu.jo')[0]).toContain('cannot be your email');
+    expect(errorsFor('Sara.Haddad', 'sara.haddad@gju.edu.jo')[0]).toContain('cannot be your email');
+  });
+
+  test('accepts a long phrase', () => {
+    expect(errorsFor('correct horse battery staple')).toEqual([]);
   });
 });

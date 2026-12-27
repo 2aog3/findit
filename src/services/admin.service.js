@@ -12,6 +12,9 @@ const adminLog = require('../models/admin-log.model');
 const { removePhoto } = require('./photo.service');
 const { clip } = require('./notification.service');
 const { ACTIONS } = require('../config/admin');
+const securityLog = require('./security-log.service');
+
+const { EVENTS } = securityLog;
 const { STATUSES } = require('../config/lists');
 
 const ok = (message) => ({ ok: true, message });
@@ -55,6 +58,7 @@ async function setUserActive(admin, userId, active) {
     return true;
   });
   if (!changed) return refuse(`That account is already ${active ? 'active' : 'disabled'}.`);
+  await securityLog.record(active ? EVENTS.adminEnabledUser : EVENTS.adminDisabledUser, { userId: admin.id, detail: `account #${userId}` });
   return ok(active ? 'Account enabled.' : 'Account disabled. They are logged out and cannot log in.');
 }
 
@@ -125,6 +129,7 @@ async function deleteItem(admin, itemId) {
 
   await removePhoto(item.photo_path);
   await Promise.all(proofPhotos.map(removePhoto));
+  await securityLog.record(EVENTS.adminDeletedItem, { userId: admin.id, detail: `item #${itemId}` });
   return ok('Item deleted, with its claims and photos.');
 }
 

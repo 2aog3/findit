@@ -1,17 +1,25 @@
 const { promisify } = require('util');
 const userModel = require('../models/user.model');
 const { can } = require('../config/permissions');
+const { SESSION_MAX_HOURS, settings } = require('../config/security');
+
+// A session ends when the password changed since it began (session_version), and a fixed time after
+// login however busy it is (the idle timeout is the cookie's, see config/session.js).
+function sessionStillValid(session, user) {
+  const age = Date.now() - (session.startedAt || 0);
+  return session.sessionVersion === user.session_version && age < SESSION_MAX_HOURS * 60 * 60 * 1000;
+}
 
 // Reads the user on every request, so disabling an account or changing a role applies at once.
 async function loadUser(req, res, next) {
   const { userId } = req.session;
   if (userId) {
     const user = await userModel.findById(userId);
-    if (user && user.is_active) {
+    if (user && user.is_active && sessionStillValid(req.session, user)) {
       req.user = user;
       res.locals.currentUser = user;
     } else {
-      // account gone or disabled: start over with an empty session
+      // account gone or disabled, password changed elsewhere, or the session is too old: start over
       await promisify(req.session.regenerate.bind(req.session))();
     }
   }
@@ -35,6 +43,16 @@ function authorize(permission) {
   };
 }
 
+// An admin must have two-factor login. Until it is on, the only pages open are the setup page,
+// log out and the health check, so a stolen admin password alone is not enough.
+const OPEN_TO_UNPROTECTED_ADMIN = /^\/(profile\/2fa(\/|$)|logout$|healthz$)/;
+function requireAdminTwoFactor(req, res, next) {
+  const needs = settings.requireAdminTwoFactor && req.user && req.user.role === 'admin' && !req.user.totp_enabled;
+  if (!needs || OPEN_TO_UNPROTECTED_ADMIN.test(req.path)) return next();
+  req.flash({ errors: ['Admin accounts need two-factor login. Set it up to continue.'] });
+  return res.redirect('/profile/2fa');
+}
+
 // keeps logged-in users off the register and login forms
 function requireGuest(req, res, next) {
   if (req.user) return res.redirect('/');
@@ -42,5 +60,5 @@ function requireGuest(req, res, next) {
 }
 
 module.exports = {
-  loadUser, requireLogin, authorize, requireGuest,
+  loadUser, requireLogin, authorize, requireGuest, requireAdminTwoFactor, sessionStillValid,
 };

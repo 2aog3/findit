@@ -1,0 +1,15 @@
+<%- include('../partials/header', { width: 'auth' }) %>
+<section class="panel auth-card">
+<h1>Two-factor login</h1>
+<form class="form form-auth" method="post" action="/login/2fa">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <div class="field">
+    <label for="code">Code from your authenticator app</label>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus aria-describedby="code-hint">
+    <p id="code-hint" class="hint">Lost your phone? Type one of your recovery codes instead. Each works once.</p>
+  </div>
+  <button class="button" type="submit">Continue</button>
+</form>
+<p class="auth-switch"><a href="/login">Back to log in</a></p>
+</section>
+<%- include('../partials/footer') %>

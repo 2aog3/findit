@@ -1,0 +1,67 @@
+<%- include('../partials/header', { width: 'form' }) %>
+<h1>Two-factor login</h1>
+<div class="stack">
+<% if (locals.flash && flash.recoveryCodes) { %>
+<section class="panel recovery" aria-label="Recovery codes">
+  <h2>Your recovery codes</h2>
+  <p class="panel-intro">Keep these somewhere safe. Each one works once if you lose your phone. This is the only time they are shown.</p>
+  <ul class="recovery-codes">
+    <% flash.recoveryCodes.forEach((code) => { %><li><code><%= code %></code></li><% }) %>
+  </ul>
+</section>
+<% } %>
+
+<% if (currentUser.totp_enabled) { %>
+<section class="panel">
+  <h2>Two-factor login is on</h2>
+  <p class="panel-intro"><%= remaining %> recovery <%= remaining === 1 ? 'code is' : 'codes are' %> left.</p>
+</section>
+<% if (required) { %>
+<p class="hint">Admin accounts must keep two-factor login on.</p>
+<% } else { %>
+<form class="panel form" method="post" action="/profile/2fa/disable">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <div>
+    <h2>Turn it off</h2>
+    <p class="panel-intro">You need your password and a current code (or a recovery code).</p>
+  </div>
+  <div class="field">
+    <label for="current_password">Password</label>
+    <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="field">
+    <label for="code">Code</label>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+  </div>
+  <button class="button button-danger" type="submit">Turn off two-factor login</button>
+</form>
+<% } %>
+
+<% } else if (qr) { %>
+<form class="panel form" method="post" action="/profile/2fa/enable">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <div>
+    <h2>Scan this code</h2>
+    <p class="panel-intro">Open an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, 1Password) and scan the picture. Then type the 6 digits it shows.</p>
+  </div>
+  <img class="qr" src="<%= qr %>" width="220" height="220" alt="QR code for your authenticator app">
+  <p class="hint">Cannot scan? Type this key into the app: <code><%= secret %></code></p>
+  <div class="field">
+    <label for="code">6-digit code</label>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+  </div>
+  <button class="button" type="submit">Turn on</button>
+</form>
+
+<% } else { %>
+<section class="panel">
+  <h2>Add a second step to your login</h2>
+  <p class="panel-intro">After your password, the site asks for a 6-digit code from an app on your phone.<%= required ? ' Admin accounts must have it.' : '' %></p>
+  <form method="post" action="/profile/2fa/start">
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <button class="button" type="submit">Set up</button>
+  </form>
+</section>
+<% } %>
+</div>
+<%- include('../partials/footer') %>

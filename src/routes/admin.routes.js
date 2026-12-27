@@ -4,6 +4,7 @@ const { authorize } = require('../middleware/auth');
 const { verifyCsrf } = require('../middleware/csrf');
 const { validate } = require('../middleware/validate');
 const { idParams } = require('../validators/schema');
+const { z, pageSchema } = require('../validators/schema');
 const { userFiltersSchema, itemFiltersSchema, reportFiltersSchema } = require('../validators/admin.validator');
 
 const router = express.Router();
@@ -26,5 +27,7 @@ router.post('/items/:id/delete', validate({ params: idParams }), verifyCsrf, adm
 router.get('/reports', validate({ query: reportFiltersSchema }), adminController.showReports);
 router.post('/reports/:id/dismiss', validate({ params: idParams }), verifyCsrf, adminController.dismissReport);
 router.post('/reports/:id/action', validate({ params: idParams }), verifyCsrf, adminController.actionReport);
+
+router.get('/security', validate({ query: z.object({ page: pageSchema }) }), adminController.showSecurity);
 
 module.exports = router;

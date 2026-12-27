@@ -627,3 +627,13 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .admin-log-summary { overflow-wrap: anywhere; }
 .admin-log-meta { font-size: var(--text-sm); color: var(--ink-soft); }
 .stack > section > h2 { margin-bottom: var(--space-3); }
+
+/* ---------- Two-factor login ---------- */
+.recovery-codes { list-style: none; padding: 0; margin: var(--gap-block) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; }
+.recovery-codes code, .qr + .hint code { font-size: 1rem; }
+.qr { display: block; border: 1px solid var(--border, #ddd); border-radius: 0.5rem; background: #fff; padding: 0.5rem; }
+
+/* Security log */
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.table th, .table td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line, #e3e3e3); vertical-align: top; }

@@ -1,4 +1,10 @@
+const bcrypt = require('bcrypt');
 const userModel = require('../models/user.model');
+const { validateNewPassword } = require('../validators/password.validator');
+const { breachedPasswordError } = require('../services/pwned.service');
+const securityLog = require('../services/security-log.service');
+const { startSession, saveSession } = require('../middleware/session-login');
+const { BCRYPT_COST } = require('../config/security');
 const { validatePhone, splitPhone } = require('../validators/phone.validator');
 const { validateName } = require('../validators/name.validator');
 const { COUNTRIES } = require('../config/phone-countries');
@@ -52,6 +58,31 @@ async function removePhone(req, res) {
   return res.redirect('/profile');
 }
 
+// Needs the current password, so someone at an unlocked computer cannot take the account over.
+// The new password ends every other session (session_version), and this one gets a fresh id.
+async function changePassword(req, res) {
+  const back = (messages) => {
+    req.flash({ errors: messages });
+    return res.redirect('/profile');
+  };
+  const current = String(req.body.current_password || '');
+  const hash = await userModel.findPasswordHash(req.user.id);
+  if (!(await bcrypt.compare(current, hash))) return back(['Your current password is not correct.']);
+
+  const errors = validateNewPassword(req.body, req.user.email);
+  if (current === req.body.password) errors.push('Choose a password you have not used on this account.');
+  if (errors.length > 0) return back(errors);
+  const breached = await breachedPasswordError(req.body.password);
+  if (breached) return back([breached]);
+
+  const version = await userModel.setPassword(req.user.id, await bcrypt.hash(req.body.password, BCRYPT_COST));
+  await securityLog.record(securityLog.EVENTS.passwordChanged, { userId: req.user.id, ip: req.ip });
+  await startSession(req, req.user, version);
+  req.flash({ success: 'Your password was changed. You were logged out on your other devices.' });
+  await saveSession(req);
+  return res.redirect('/profile');
+}
+
 module.exports = {
-  show, update, updateName, removePhone,
+  show, update, updateName, removePhone, changePassword,
 };

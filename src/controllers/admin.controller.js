@@ -4,6 +4,8 @@ const itemModel = require('../models/item.model');
 const reportModel = require('../models/report.model');
 const statsModel = require('../models/stats.model');
 const adminLog = require('../models/admin-log.model');
+const securityEvents = require('../models/security-event.model');
+const { LABELS } = require('../services/security-log.service');
 const admin = require('../services/admin.service');
 const {
   safeBack, statusBody,
@@ -104,7 +106,24 @@ async function showReports(req, res) {
 const dismissReport = (req, res) => act(req, res, '/admin/reports', (adminUser, id) => admin.dismissReport(adminUser, id));
 const actionReport = (req, res) => act(req, res, '/admin/reports', (adminUser, id) => admin.actionReport(adminUser, id));
 
+// ----------------------------------------------------------------- security log
+
+async function showSecurity(req, res) {
+  const { page } = req.valid.query;
+  const { events, total } = await securityEvents.findPage({ limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
+  res.render('admin/security', {
+    title: 'Security log',
+    events,
+    labels: LABELS,
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / PER_PAGE)),
+    pageUrl: (number) => `/admin/security?page=${number}`,
+  });
+}
+
 module.exports = {
+  showSecurity,
   dashboard, showUsers, disableUser, enableUser, showItems, hideItem, unhideItem, changeStatus,
   deleteItem, showReports, dismissReport, actionReport,
 };
