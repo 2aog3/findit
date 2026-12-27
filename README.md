@@ -1,6 +1,6 @@
 # FindIt – Campus Lost & Found
 
-[![tests](https://github.com/<your-username>/findit/actions/workflows/tests.yml/badge.svg)](https://github.com/<your-username>/findit/actions/workflows/tests.yml)
+[![tests](https://github.com/2aog3/findit/actions/workflows/tests.yml/badge.svg)](https://github.com/2aog3/findit/actions/workflows/tests.yml)
 
 A web app where students at the German Jordanian University (GJU) report lost and found items, get suggested matches, claim what is theirs with proof, and follow each item until it is handed back. Admins moderate users, items and suspicious reports.
 
@@ -163,7 +163,7 @@ Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the
 npm test
 ```
 
-668 tests in 23 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
+676 tests in 23 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
 
 ```bash
 npm run screenshots
@@ -178,7 +178,7 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
 1. Start MySQL from the XAMPP Control Panel.
 2. Get the code and install it:
    ```bash
-   git clone https://github.com/<your-username>/findit.git
+   git clone https://github.com/2aog3/findit.git
    cd findit
    npm install
    ```
