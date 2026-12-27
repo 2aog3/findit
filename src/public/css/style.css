@@ -580,3 +580,45 @@ ul.flash { list-style: none; }
 .matches .page-head { margin-bottom: var(--space-2); }
 .phone-section { display: grid; gap: var(--gap-field); }
 .phone-section > * { margin: 0; }
+
+/* ---------- Admin ---------- */
+/* The sections of the admin area, under the page title. */
+.subnav, .tabs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: calc(-1 * var(--space-2)) 0 var(--gap-block); border-bottom: 1px solid var(--line); }
+.subnav a, .tabs a { padding: var(--space-2) 0; margin-bottom: -1px; color: var(--ink-soft); text-decoration: none; border-bottom: 3px solid transparent; }
+.subnav a:hover, .tabs a:hover { color: var(--ink); }
+.subnav a[aria-current], .tabs a[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--primary); }
+.tabs { margin-top: 0; }
+
+/* Numbers on the dashboard. A tile with a link opens the list it counts. */
+.stats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.stat { display: grid; gap: var(--space-1); height: 100%; padding: var(--space-4) var(--space-5); color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
+a.stat:hover { border-color: var(--primary); color: var(--ink); }
+.stat-value { font-size: var(--text-xl); font-weight: 800; line-height: 1.1; }
+.stat-label { font-size: var(--text-sm); color: var(--ink-soft); }
+/* Reports waiting is the one number that asks for action. */
+.stat-alert { background: var(--danger-bg); border-color: var(--danger); }
+.stat-alert .stat-value { color: var(--danger); }
+
+/* Rows of users, items and reports: text on the left, actions on the right, stacked on a phone. */
+.admin-list { list-style: none; margin: 0 0 var(--gap-block); padding: 0; display: grid; gap: var(--space-3); }
+.admin-row { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); justify-content: space-between; align-items: flex-start; padding: var(--space-4) var(--space-5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
+.admin-row-main { flex: 1 1 18rem; min-width: 0; display: grid; gap: var(--space-1); }
+.admin-row-main > * { margin: 0; }
+.admin-row-title { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; overflow-wrap: anywhere; }
+.admin-row-meta { font-size: var(--text-sm); color: var(--ink-soft); overflow-wrap: anywhere; }
+.admin-row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: flex-start; }
+.admin-row-actions form { margin: 0; }
+.admin-row-actions .delete-box { flex: none; }
+.admin-row-actions .delete-box form { display: grid; gap: var(--space-2); max-width: 16rem; margin-top: var(--space-2); }
+.admin-row-actions .delete-box .hint { margin: 0; }
+.status-form { display: flex; gap: var(--space-2); align-items: center; }
+.status-form select { min-height: 2.25rem; padding-block: var(--space-1); }
+.report-reason { padding-left: var(--space-3); border-left: 3px solid var(--line-strong); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* What admins did, newest first. */
+.admin-log { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; }
+.admin-log li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); justify-content: space-between; padding-block: var(--space-3); border-top: 1px solid var(--line); }
+.admin-log li:first-child { border-top: 0; }
+.admin-log-summary { overflow-wrap: anywhere; }
+.admin-log-meta { font-size: var(--text-sm); color: var(--ink-soft); }
+.stack > section > h2 { margin-bottom: var(--space-3); }

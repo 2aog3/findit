@@ -1,0 +1,109 @@
+<%- include('../partials/header') %>
+<h1>Manage items</h1>
+<%- include('../partials/admin-nav', { current: 'items' }) %>
+
+<form class="panel filters" method="get" action="/admin/items" role="search">
+  <div class="field-row">
+    <div class="field field-wide">
+      <label for="q">Keyword</label>
+      <input id="q" name="q" type="search" maxlength="100" value="<%= filters.q %>">
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type" name="type">
+        <option value="">Any type</option>
+        <% types.forEach((option) => { %><option value="<%= option %>" <%= filters.type === option ? 'selected' : '' %>><%= capitalize(option) %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">Any status</option>
+        <% statuses.forEach((option) => { %><option value="<%= option %>" <%= filters.status === option ? 'selected' : '' %>><%= capitalize(option) %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">Any category</option>
+        <% categories.forEach((option) => { %><option value="<%= option %>" <%= filters.category === option ? 'selected' : '' %>><%= option %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="visibility">Visibility</label>
+      <select id="visibility" name="visibility">
+        <option value="">All items</option>
+        <option value="visible" <%= filters.visibility === 'visible' ? 'selected' : '' %>>Visible</option>
+        <option value="hidden" <%= filters.visibility === 'hidden' ? 'selected' : '' %>>Hidden</option>
+        <option value="flagged" <%= filters.visibility === 'flagged' ? 'selected' : '' %>>With a pending report</option>
+      </select>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="button" type="submit">Search</button>
+    <a class="button button-secondary" href="/admin/items">Clear filters</a>
+  </div>
+</form>
+
+<p role="status"><%= total %> <%= total === 1 ? 'item' : 'items' %> found</p>
+
+<% if (items.length > 0) { %>
+  <ul class="admin-list">
+    <% items.forEach((item) => { %>
+      <li class="admin-row admin-row-item">
+        <div class="admin-row-main">
+          <%- include('../partials/badges', { item }) %>
+          <p class="admin-row-title"><a href="/items/<%= item.id %>"><strong><%= item.title %></strong></a></p>
+          <p class="admin-row-meta">
+            <%= item.category %> · by <%= item.reporter_name %> · <%= timeAgo(item.created_at) %>
+            <% if (item.pending_reports > 0) { %>
+              · <a href="/admin/reports"><%= item.pending_reports %> pending <%= item.pending_reports === 1 ? 'report' : 'reports' %></a>
+            <% } %>
+          </p>
+        </div>
+        <div class="admin-row-actions">
+          <form method="post" action="/admin/items/<%= item.id %>/<%= item.is_hidden ? 'unhide' : 'hide' %>">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <input type="hidden" name="back" value="<%= back %>">
+            <button class="button button-secondary button-small" type="submit"><%= item.is_hidden ? 'Unhide' : 'Hide' %><span class="visually-hidden"> <%= item.title %></span></button>
+          </form>
+          <form class="status-form" method="post" action="/admin/items/<%= item.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <input type="hidden" name="back" value="<%= back %>">
+            <label class="visually-hidden" for="status-<%= item.id %>">Status of <%= item.title %></label>
+            <select id="status-<%= item.id %>" name="status">
+              <% statuses.forEach((option) => { %><option value="<%= option %>" <%= item.status === option ? 'selected' : '' %>><%= capitalize(option) %></option><% }) %>
+            </select>
+            <button class="button button-secondary button-small" type="submit">Set status</button>
+          </form>
+          <details class="delete-box">
+            <summary>Delete<span class="visually-hidden"> <%= item.title %></span></summary>
+            <form method="post" action="/admin/items/<%= item.id %>/delete">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <input type="hidden" name="back" value="<%= back %>">
+              <p class="hint">Removes the item, its claims, reports and every photo. It cannot be undone.</p>
+              <button class="button button-danger button-small" type="submit">Delete item</button>
+            </form>
+          </details>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+  <p class="hint">Setting a claimed item back to Open rejects its approved claim.</p>
+<% } else if (total > 0) { %>
+  <%- include('../partials/empty-state', {
+    icon: 'search',
+    title: `There is no page ${filters.page}`,
+    text: 'That is further than the results go.',
+    actions: [{ href: pageUrl(1), label: 'Go to the first page', kind: 'secondary' }],
+  }) %>
+<% } else { %>
+  <%- include('../partials/empty-state', {
+    icon: 'package',
+    title: 'No items match',
+    text: 'Try fewer filters. Hidden items are included in this list.',
+    actions: [{ href: '/admin/items', label: 'Clear filters', kind: 'secondary' }],
+  }) %>
+<% } %>
+<%- include('../partials/pagination', { page: filters.page, pages, pageUrl }) %>
+<%- include('../partials/footer') %>

@@ -1,0 +1,6 @@
+<%# The admin sections, as links under the page title. Locals: current ('overview', 'users', 'items' or 'reports'). %>
+<nav class="subnav" aria-label="Admin sections">
+  <% [['overview', '/admin', 'Overview'], ['users', '/admin/users', 'Users'], ['items', '/admin/items', 'Items'], ['reports', '/admin/reports', 'Reports']].forEach(([name, href, label]) => { %>
+    <a href="<%= href %>" <%= current === name ? 'aria-current=page' : '' %>><%= label %></a>
+  <% }) %>
+</nav>

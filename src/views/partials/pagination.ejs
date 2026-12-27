@@ -1,0 +1,8 @@
+<%# Previous / Next for a list. Locals: page, pages, pageUrl (a function from a page number to an address). %>
+<% if (pages > 1) { %>
+  <nav class="pagination" aria-label="Pages">
+    <% if (page > 1) { %><a class="button button-secondary" href="<%= pageUrl(page - 1) %>">Previous</a><% } %>
+    <p>Page <%= page %> of <%= pages %></p>
+    <% if (page < pages) { %><a class="button button-secondary" href="<%= pageUrl(page + 1) %>">Next</a><% } %>
+  </nav>
+<% } %>

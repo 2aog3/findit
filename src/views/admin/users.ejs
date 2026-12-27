@@ -1,0 +1,75 @@
+<%- include('../partials/header') %>
+<h1>Manage users</h1>
+<%- include('../partials/admin-nav', { current: 'users' }) %>
+
+<form class="panel filters" method="get" action="/admin/users" role="search">
+  <div class="field-row">
+    <div class="field field-wide">
+      <label for="q">Name or email</label>
+      <input id="q" name="q" type="search" maxlength="100" value="<%= filters.q %>">
+    </div>
+    <div class="field">
+      <label for="status">Account</label>
+      <select id="status" name="status">
+        <option value="">All accounts</option>
+        <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
+        <option value="disabled" <%= filters.status === 'disabled' ? 'selected' : '' %>>Disabled</option>
+      </select>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="button" type="submit">Search</button>
+    <a class="button button-secondary" href="/admin/users">Clear filters</a>
+  </div>
+</form>
+
+<p role="status"><%= total %> <%= total === 1 ? 'account' : 'accounts' %> found</p>
+
+<% if (users.length > 0) { %>
+  <ul class="admin-list">
+    <% users.forEach((user) => { %>
+      <li class="admin-row">
+        <div class="admin-row-main">
+          <p class="admin-row-title">
+            <strong><%= user.name %></strong>
+            <% if (user.role === 'admin') { %><span class="status status-open">Admin</span><% } %>
+            <% if (!user.is_active) { %><span class="status status-hidden">Disabled</span><% } %>
+          </p>
+          <p class="admin-row-meta"><%= user.email %> · <%= user.item_count %> <%= user.item_count === 1 ? 'item' : 'items' %> · joined <%= timeAgo(user.created_at) %></p>
+        </div>
+        <div class="admin-row-actions">
+          <%# Admins are never switched here, and nobody can disable themselves. %>
+          <% if (user.role === 'student' && user.is_active) { %>
+            <form method="post" action="/admin/users/<%= user.id %>/disable">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <input type="hidden" name="back" value="<%= back %>">
+              <button class="button button-danger button-small" type="submit">Disable<span class="visually-hidden"> <%= user.name %></span></button>
+            </form>
+          <% } else if (user.role === 'student') { %>
+            <form method="post" action="/admin/users/<%= user.id %>/enable">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <input type="hidden" name="back" value="<%= back %>">
+              <button class="button button-secondary button-small" type="submit">Enable<span class="visually-hidden"> <%= user.name %></span></button>
+            </form>
+          <% } %>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+<% } else if (total > 0) { %>
+  <%- include('../partials/empty-state', {
+    icon: 'search',
+    title: `There is no page ${filters.page}`,
+    text: 'That is further than the results go.',
+    actions: [{ href: pageUrl(1), label: 'Go to the first page', kind: 'secondary' }],
+  }) %>
+<% } else { %>
+  <%- include('../partials/empty-state', {
+    icon: 'search',
+    title: 'No accounts match',
+    text: 'Try a shorter name or part of the email address.',
+    actions: [{ href: '/admin/users', label: 'Clear filters', kind: 'secondary' }],
+  }) %>
+<% } %>
+<%- include('../partials/pagination', { page: filters.page, pages, pageUrl }) %>
+<%- include('../partials/footer') %>
