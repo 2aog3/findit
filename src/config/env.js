@@ -63,6 +63,13 @@ const env = {
     user: required('DB_USER'),
     password: required('DB_PASSWORD', { allowEmpty: true }),
     database: required('DB_NAME'),
+    // Encrypt the connection to the database. Switch it on when the database is on another
+    // machine (a hosted database); on the same computer it is not needed.
+    ...(process.env.DB_SSL === 'true' && { ssl: { rejectUnauthorized: true } }),
+    // MySQL 8 asks a new user to log in with caching_sha2_password. Over a connection that is
+    // not encrypted, the driver refuses that unless this is set. Only for a database on this
+    // computer or on a private network, such as the one the CI tests start. Not for production.
+    ...(process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true' && { allowPublicKeyRetrieval: true }),
   },
   // Only "npm run db:setup" uses this one: it needs the right to create databases, tables and
   // users. The running app never does. The default is XAMPP's own root account.

@@ -20,7 +20,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
 
     env:
       DB_HOST: 127.0.0.1
@@ -33,6 +33,9 @@ jobs:
       DB_ADMIN_PASSWORD: ci-only-password
       # The database runs in a container, so the runner does not connect from "localhost".
       DB_USER_HOST: '%'
+      # MySQL 8 needs this for a login over a connection without TLS. The database is a container
+      # on the same machine, so nothing travels over a network.
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true'
       SESSION_SECRET: ci-only-session-secret-not-a-real-secret
       ADMIN_EMAIL: admin@findit.local
       ADMIN_PASSWORD: ci-only-admin-password
@@ -71,6 +74,7 @@ jobs:
             echo "DB_USER=$DB_USER"
             echo "DB_PASSWORD=$DB_PASSWORD"
             echo "DB_NAME=findit_test"
+            echo "DB_ALLOW_PUBLIC_KEY_RETRIEVAL=$DB_ALLOW_PUBLIC_KEY_RETRIEVAL"
             echo "SESSION_SECRET=$SESSION_SECRET"
             echo "ADMIN_EMAIL=$ADMIN_EMAIL"
             echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
