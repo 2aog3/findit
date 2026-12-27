@@ -3,6 +3,9 @@ const {
 } = require('../config/lists');
 const { isRealDate, normalizeDate } = require('./date.validator');
 const { findCampus, findBuilding, roomPrefix } = require('../config/locations');
+const {
+  z, asText, formErrors, pageSchema, searchText, choice,
+} = require('./schema');
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
@@ -11,14 +14,7 @@ const EARLIEST_DATE = '2000-01-01';
 // 2-digit room: H202, D013, SI005.
 const ROOM_PATTERN = /^(?:[A-Z]|SI)\d{3}$/;
 
-// A field can arrive missing, or as an array if it is sent twice.
-function text(value) {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function oneOf(list, value) {
-  return list.includes(value) ? value : '';
-}
+const text = (value) => asText(value).trim();
 
 // Today in the server's time zone, as YYYY-MM-DD.
 function today() {
@@ -41,6 +37,37 @@ function roomError(room, buildingName, campusName) {
   return null;
 }
 
+const oneOfList = (list, message) => z.string().refine((value) => list.includes(value), message);
+
+// Built for each request: the building, spot and room are checked against the chosen campus,
+// so the schema needs to know the values. Fields stay in form order, which is the order the
+// messages are shown in.
+function itemSchema(values) {
+  const campus = findCampus(values.campus);
+  const roomMessage = roomError(values.room, values.building, campus?.name);
+
+  return z.object({
+    title: z.string()
+      .min(1, 'Enter a title.')
+      .max(TITLE_MAX, `Title must be ${TITLE_MAX} characters or fewer.`),
+    category: oneOfList(CATEGORIES, 'Choose a category.'),
+    color: oneOfList(COLORS, 'Choose a color.'),
+    campus: z.string().refine(() => Boolean(campus), 'Choose a campus.'),
+    // The building and spot must belong to the chosen campus.
+    building: oneOfList(BUILDING_NAMES, 'Choose a building.')
+      .refine((value) => !campus || findBuilding(value, campus.name), `${values.building} is not on ${campus?.name}.`),
+    spot: oneOfList(SPOTS, 'Choose a spot.')
+      .refine((value) => !campus || campus.spots.includes(value), `${campus?.name} has no "${values.spot}" spot.`),
+    room: z.string().refine(() => !roomMessage, roomMessage || ''),
+    event_date: z.string()
+      .refine((value) => isRealDate(value) && value >= EARLIEST_DATE, 'Enter a valid date, such as 25/12/2026.')
+      .refine((value) => value <= today(), 'The date cannot be in the future.'),
+    description: z.string()
+      .min(1, 'Enter a description.')
+      .max(DESCRIPTION_MAX, `Description must be ${DESCRIPTION_MAX} characters or fewer.`),
+  });
+}
+
 // The item type is not checked here: it is chosen once, when the item is created.
 function validateItem(body = {}) {
   const values = {
@@ -56,64 +83,35 @@ function validateItem(body = {}) {
     // Browsers send line breaks as two characters; count them as one.
     description: text(body.description).replace(/\r\n/g, '\n'),
   };
-  const errors = [];
-
-  if (!values.title) errors.push('Enter a title.');
-  else if (values.title.length > TITLE_MAX) errors.push(`Title must be ${TITLE_MAX} characters or fewer.`);
-
-  if (!CATEGORIES.includes(values.category)) errors.push('Choose a category.');
-  if (!COLORS.includes(values.color)) errors.push('Choose a color.');
-  // The building and spot must belong to the chosen campus.
-  const campus = findCampus(values.campus);
-  if (!campus) errors.push('Choose a campus.');
-
-  if (!BUILDING_NAMES.includes(values.building)) errors.push('Choose a building.');
-  else if (campus && !findBuilding(values.building, campus.name)) {
-    errors.push(`${values.building} is not on ${campus.name}.`);
-  }
-
-  if (!SPOTS.includes(values.spot)) errors.push('Choose a spot.');
-  else if (campus && !campus.spots.includes(values.spot)) {
-    errors.push(`${campus.name} has no "${values.spot}" spot.`);
-  }
-
-  const badRoom = roomError(values.room, values.building, campus?.name);
-  if (badRoom) errors.push(badRoom);
-
-  if (!isRealDate(values.event_date) || values.event_date < EARLIEST_DATE) {
-    errors.push('Enter a valid date, such as 25/12/2026.');
-  } else if (values.event_date > today()) {
-    errors.push('The date cannot be in the future.');
-  }
-
-  if (!values.description) errors.push('Enter a description.');
-  else if (values.description.length > DESCRIPTION_MAX) {
-    errors.push(`Description must be ${DESCRIPTION_MAX} characters or fewer.`);
-  }
-
-  return { values, errors };
+  return { values, errors: formErrors(itemSchema(values), values) };
 }
 
 // Search filters come from the address bar. Anything unrecognized is ignored.
-function parseSearch(query = {}) {
-  const date = (value) => normalizeDate(value);
-  const page = text(query.page);
+const searchSchema = z.object({
+  q: searchText(100),
+  type: choice(TYPES),
+  category: choice(CATEGORIES),
+  color: choice(COLORS),
+  campus: choice(CAMPUS_NAMES),
+  building: choice(BUILDING_NAMES),
+  spot: choice(SPOTS),
+  room: z.preprocess((value) => text(value).toUpperCase(), z.string().regex(ROOM_PATTERN)).catch(''),
+  from: z.preprocess(normalizeDate, z.string()),
+  to: z.preprocess(normalizeDate, z.string()),
+  // Open items unless another status, or "any", is asked for.
+  status: choice([...STATUSES, 'any'], 'open'),
+  page: pageSchema,
+});
 
-  return {
-    q: text(query.q).slice(0, 100),
-    type: oneOf(TYPES, text(query.type)),
-    category: oneOf(CATEGORIES, text(query.category)),
-    color: oneOf(COLORS, text(query.color)),
-    campus: oneOf(CAMPUS_NAMES, text(query.campus)),
-    building: oneOf(BUILDING_NAMES, text(query.building)),
-    spot: oneOf(SPOTS, text(query.spot)),
-    room: ROOM_PATTERN.test(text(query.room).toUpperCase()) ? text(query.room).toUpperCase() : '',
-    from: date(query.from),
-    to: date(query.to),
-    // Open items unless another status, or "any", is asked for.
-    status: oneOf([...STATUSES, 'any'], text(query.status)) || 'open',
-    page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
-  };
-}
+const parseSearch = (query = {}) => searchSchema.parse(query);
 
-module.exports = { validateItem, parseSearch, today, TITLE_MAX, DESCRIPTION_MAX };
+// /items/new?type=found. Anything else shows the lost form.
+const newItemQuery = z.object({ type: choice(TYPES, 'lost') });
+
+// The hidden type field of the report form, and the optional "remove photo" tick box.
+const createBody = z.object({ type: z.enum(TYPES) });
+const removePhotoBody = z.object({ remove_photo: z.string().optional() });
+
+module.exports = {
+  validateItem, parseSearch, searchSchema, newItemQuery, createBody, removePhotoBody, today, TITLE_MAX, DESCRIPTION_MAX,
+};

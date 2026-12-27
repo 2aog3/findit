@@ -1,12 +1,10 @@
 const { parsePhoneNumberFromString } = require('libphonenumber-js/max');
 const { COUNTRIES, DEFAULT_COUNTRY } = require('../config/phone-countries');
+const { z, asText, formErrors } = require('./schema');
 
 const COUNTRY_CODES = COUNTRIES.map((country) => country.code);
 
-// A form field can arrive missing, or as an array if it is sent twice.
-function text(value) {
-  return typeof value === 'string' ? value.trim() : '';
-}
+const text = (value) => asText(value).trim();
 
 // Reads what a student typed for the chosen country and returns it in E.164.
 // The library does the work: it removes a national leading 0 where the country has one
@@ -25,6 +23,15 @@ function parseNumber(input, country) {
   return null;
 }
 
+const COUNTRY_ERROR = 'Choose a country from the list.';
+const NUMBER_ERROR = 'Enter a valid phone number for the chosen country, or start it with + and the country code.';
+
+// The country is checked first: a wrong country is reported on its own, without the number.
+const phoneSchema = z.object({
+  phone_country: z.string().refine((value) => !value || COUNTRY_CODES.includes(value), COUNTRY_ERROR),
+  phone: z.string(),
+});
+
 // The stored value is E.164 ("+962791234567"), or null when the field is left empty,
 // which is also how a user removes their number.
 function validatePhone(body = {}) {
@@ -34,18 +41,11 @@ function validatePhone(body = {}) {
   const values = { phone_country: country, phone: input };
 
   if (!input) return { values, phone: null, errors: [] };
-  if (chosen && !COUNTRY_CODES.includes(chosen)) {
-    return { values, phone: null, errors: ['Choose a country from the list.'] };
-  }
+  const errors = formErrors(phoneSchema, { phone_country: chosen, phone: input });
+  if (errors.length > 0) return { values, phone: null, errors };
 
   const parsed = parseNumber(input, country);
-  if (!parsed) {
-    return {
-      values,
-      phone: null,
-      errors: ['Enter a valid phone number for the chosen country, or start it with + and the country code.'],
-    };
-  }
+  if (!parsed) return { values, phone: null, errors: [NUMBER_ERROR] };
   return { values, phone: parsed.number, errors: [] };
 }
 
@@ -85,6 +85,9 @@ function whatsappMessage(firstName, itemTitle, language = 'en') {
   return MESSAGES[Object.hasOwn(MESSAGES, language) ? language : 'en'](firstName, itemTitle);
 }
 
+// /profile?edit=1 opens the phone form.
+const profileQuery = z.object({ edit: z.literal('1').transform(() => true).catch(false) });
+
 module.exports = {
-  validatePhone, splitPhone, whatsappUrl, whatsappMessage, MESSAGE_LANGUAGES,
+  profileQuery, validatePhone, splitPhone, whatsappUrl, whatsappMessage, MESSAGE_LANGUAGES,
 };

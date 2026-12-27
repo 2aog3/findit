@@ -1,47 +1,47 @@
 const { ALLOWED_EMAIL_DOMAIN } = require('../config/security');
+const { z, asText, formErrors } = require('./schema');
 const { validateName } = require('./name.validator');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// A form field can arrive missing, or as an array if it is sent twice.
-function text(value) {
-  return typeof value === 'string' ? value : '';
-}
+const INVALID_EMAIL = 'Enter a valid email address.';
 
 function normalizeEmail(value) {
-  return text(value).trim().toLowerCase();
+  return asText(value).trim().toLowerCase();
 }
 
+// The password is a parameter because "confirm" is checked against it.
+const accountSchema = (password) => z.object({
+  email: z.string()
+    .max(150, INVALID_EMAIL)
+    .regex(EMAIL_PATTERN, INVALID_EMAIL)
+    // One @ only (the pattern), so this is the whole domain, not name@gju.edu.jo.example.com.
+    .endsWith(`@${ALLOWED_EMAIL_DOMAIN}`, `Use your GJU email address (ending in @${ALLOWED_EMAIL_DOMAIN}).`),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    // bcrypt ignores everything after 72 bytes (not characters).
+    .refine((value) => Buffer.byteLength(value) <= 72, 'Password is too long (72 bytes at most).'),
+  confirm_password: z.string().refine((value) => value === password, 'The passwords do not match.'),
+});
+
+const loginSchema = z.object({
+  email: z.string().min(1, 'Enter your email and password.'),
+  password: z.string().min(1, 'Enter your email and password.'),
+});
+
 function validateRegistration(body = {}) {
-  const { values: names, errors } = validateName(body);
+  const { values: names, errors: nameErrors } = validateName(body);
   const values = { ...names, email: normalizeEmail(body.email) };
-  const password = text(body.password);
+  const password = asText(body.password);
 
-  if (values.email.length > 150 || !EMAIL_PATTERN.test(values.email)) {
-    errors.push('Enter a valid email address.');
-  } else if (!values.email.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`)) {
-    // The pattern allows one @ only, so this is the whole domain, not a longer one
-    // such as name@gju.edu.jo.example.com.
-    errors.push(`Use your GJU email address (ending in @${ALLOWED_EMAIL_DOMAIN}).`);
-  }
-
-  if (password.length < 8) errors.push('Password must be at least 8 characters.');
-  // bcrypt ignores everything after 72 bytes (not characters).
-  else if (Buffer.byteLength(password) > 72) errors.push('Password is too long (72 bytes at most).');
-
-  if (password !== text(body.confirm_password)) errors.push('The passwords do not match.');
-
-  return { values, password, errors };
+  // The name has its own schema (it is shared with the profile page); its messages come first.
+  const fields = { email: values.email, password, confirm_password: asText(body.confirm_password) };
+  return { values, password, errors: [...nameErrors, ...formErrors(accountSchema(password), fields)] };
 }
 
 function validateLogin(body = {}) {
   const values = { email: normalizeEmail(body.email) };
-  const password = text(body.password);
-  const errors = [];
-
-  if (!values.email || !password) errors.push('Enter your email and password.');
-
-  return { values, password, errors };
+  const password = asText(body.password);
+  return { values, password, errors: formErrors(loginSchema, { ...values, password }) };
 }
 
 module.exports = { validateRegistration, validateLogin };
