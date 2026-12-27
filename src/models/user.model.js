@@ -26,4 +26,18 @@ async function create({ name, email, passwordHash }) {
   return result.insertId;
 }
 
-module.exports = { findByEmail, findById, create };
+// Kept out of findById, which is attached to every request: a phone number is only read
+// where it is needed (the profile page, and a claim once it is approved).
+async function findPhone(id) {
+  const [rows] = await pool.execute('SELECT phone FROM users WHERE id = ?', [id]);
+  return rows[0]?.phone || null;
+}
+
+// phone is an E.164 string, or null to remove the number.
+async function updatePhone(id, phone) {
+  await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [phone, id]);
+}
+
+module.exports = {
+  findByEmail, findById, create, findPhone, updatePhone,
+};

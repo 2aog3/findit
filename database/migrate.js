@@ -1,8 +1,8 @@
 const readSql = require('./read-sql');
 
-async function column(connection, name) {
-  // The name is one of our own constants, never user input.
-  const [rows] = await connection.query(`SHOW COLUMNS FROM items LIKE '${name}'`);
+async function column(connection, name, table = 'items') {
+  // The names are our own constants, never user input.
+  const [rows] = await connection.query(`SHOW COLUMNS FROM ${table} LIKE '${name}'`);
   return rows[0];
 }
 
@@ -26,6 +26,12 @@ async function migrate(connection) {
   // Jabal Amman rooms such as SI202 are one character longer than H202.
   if ((await column(connection, 'room')).Type === 'char(4)') {
     await connection.query(readSql('migrations/003_longer_room.sql'));
+    changed = true;
+  }
+
+  // Phone numbers and claim photos arrived together, so one column stands for both.
+  if (!(await column(connection, 'phone', 'users'))) {
+    await connection.query(readSql('migrations/004_phone_and_proof_photo.sql'));
     changed = true;
   }
 

@@ -17,14 +17,14 @@ async function register(agent, overrides = {}) {
   return agent.post('/register').type('form').send({
     _csrf,
     name: 'Sara',
-    email: 'sara@auth.test',
+    email: 'sara.auth@gju.edu.jo',
     password: PASSWORD,
     confirm_password: PASSWORD,
     ...overrides,
   });
 }
 
-async function login(agent, email = 'sara@auth.test', password = PASSWORD) {
+async function login(agent, email = 'sara.auth@gju.edu.jo', password = PASSWORD) {
   const _csrf = await tokenFrom(agent, '/login');
   return agent.post('/login').type('form').send({ _csrf, email, password });
 }
@@ -37,12 +37,12 @@ async function findUser(email) {
 const sessionId = (res) => res.headers['set-cookie']?.[0].split(';')[0];
 
 beforeEach(async () => {
-  await pool.execute("DELETE FROM users WHERE email LIKE '%@auth.test'");
+  await pool.execute("DELETE FROM users WHERE email LIKE '%.auth@gju.edu.jo'");
   await loginAttempts.resetAll();
 });
 
 afterAll(async () => {
-  await pool.execute("DELETE FROM users WHERE email LIKE '%@auth.test'");
+  await pool.execute("DELETE FROM users WHERE email LIKE '%.auth@gju.edu.jo'");
   await pool.execute('DELETE FROM sessions');
   await sessionStore.close();
   await pool.end();
@@ -55,7 +55,7 @@ describe('registration', () => {
     const res = await register(agent);
 
     expect(res.headers.location).toBe('/login');
-    const user = await findUser('sara@auth.test');
+    const user = await findUser('sara.auth@gju.edu.jo');
     expect(user.role).toBe('student');
     expect(user.password_hash).not.toContain(PASSWORD);
     expect((await agent.get('/login')).text).toContain('Account created');
@@ -64,14 +64,53 @@ describe('registration', () => {
   test('ignores a role sent by the client', async () => {
     await register(request.agent(app), { role: 'admin' });
 
-    expect((await findUser('sara@auth.test')).role).toBe('student');
+    expect((await findUser('sara.auth@gju.edu.jo')).role).toBe('student');
+  });
+
+  test.each([
+    'sara.auth@gmail.com',
+    'sara.auth@student.gju.edu.jo',
+    'sara.auth@gju.edu.jo.example.com',
+  ])('refuses %s, which is not a @gju.edu.jo address', async (email) => {
+    const agent = request.agent(app);
+
+    const res = await register(agent, { email });
+
+    expect(res.headers.location).toBe('/register');
+    expect(await findUser(email)).toBeUndefined();
+    const page = (await agent.get('/register')).text;
+    expect(page).toContain('@gju.edu.jo');
+    expect(page).toContain(`value="${email}"`);
+  });
+
+  test('accepts the university address in capitals', async () => {
+    const res = await register(request.agent(app), { email: 'Sara.Auth@GJU.EDU.JO' });
+
+    expect(res.headers.location).toBe('/login');
+    expect(await findUser('sara.auth@gju.edu.jo')).toBeDefined();
+  });
+
+  test('an older account with another address can still log in', async () => {
+    // The admin and the demo students were created before the rule. Same table, same login.
+    const bcrypt = require('bcrypt');
+    await pool.execute(
+      'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+      ['Old', 'old.auth@gju.edu.jo', await bcrypt.hash(PASSWORD, 4)],
+    );
+    await pool.execute("UPDATE users SET email = 'legacy@findit.local' WHERE email = 'old.auth@gju.edu.jo'");
+    try {
+      const res = await login(request.agent(app), 'legacy@findit.local');
+      expect(res.headers.location).toBe('/');
+    } finally {
+      await pool.execute("DELETE FROM users WHERE email = 'legacy@findit.local'");
+    }
   });
 
   test('rejects a duplicate email and keeps the typed values, not the password', async () => {
     await register(request.agent(app));
     const agent = request.agent(app);
 
-    const res = await register(agent, { name: 'Other Sara', email: 'SARA@auth.test' });
+    const res = await register(agent, { name: 'Other Sara', email: 'SARA.AUTH@gju.edu.jo' });
 
     expect(res.headers.location).toBe('/register');
     const page = (await agent.get('/register')).text;
@@ -106,7 +145,7 @@ describe('login and logout', () => {
     const _csrf = form.text.match(/name="_csrf" value="([0-9a-f]+)"/)[1];
 
     const res = await agent.post('/login').type('form')
-      .send({ _csrf, email: 'sara@auth.test', password: PASSWORD });
+      .send({ _csrf, email: 'sara.auth@gju.edu.jo', password: PASSWORD });
 
     expect(res.headers.location).toBe('/');
     expect(sessionId(res)).not.toBe(sessionId(form));
@@ -116,7 +155,7 @@ describe('login and logout', () => {
   });
 
   test('gives the same message for a wrong password and an unknown email', async () => {
-    const attempts = [['sara@auth.test', 'wrong-password'], ['nobody@auth.test', PASSWORD]];
+    const attempts = [['sara.auth@gju.edu.jo', 'wrong-password'], ['nobody.auth@gju.edu.jo', PASSWORD]];
 
     for (const [email, password] of attempts) {
       const agent = request.agent(app);
@@ -127,7 +166,7 @@ describe('login and logout', () => {
   });
 
   test('refuses a disabled account', async () => {
-    await pool.execute("UPDATE users SET is_active = FALSE WHERE email = 'sara@auth.test'");
+    await pool.execute("UPDATE users SET is_active = FALSE WHERE email = 'sara.auth@gju.edu.jo'");
     const agent = request.agent(app);
 
     const res = await login(agent);
@@ -140,7 +179,7 @@ describe('login and logout', () => {
     const agent = request.agent(app);
     await login(agent);
 
-    await pool.execute("UPDATE users SET is_active = FALSE WHERE email = 'sara@auth.test'");
+    await pool.execute("UPDATE users SET is_active = FALSE WHERE email = 'sara.auth@gju.edu.jo'");
 
     expect((await agent.get('/')).text).not.toContain('Log out');
   });
@@ -182,7 +221,7 @@ describe('login and logout', () => {
 
 describe('CSRF', () => {
   test.each(['/register', '/login', '/logout'])('%s without a token is refused', async (url) => {
-    const res = await request(app).post(url).type('form').send({ email: 'sara@auth.test' });
+    const res = await request(app).post(url).type('form').send({ email: 'sara.auth@gju.edu.jo' });
 
     expect(res.status).toBe(403);
   });
@@ -193,7 +232,7 @@ describe('CSRF', () => {
     const res = await register(agent, { _csrf: 'a'.repeat(64) });
 
     expect(res.status).toBe(403);
-    expect(await findUser('sara@auth.test')).toBeUndefined();
+    expect(await findUser('sara.auth@gju.edu.jo')).toBeUndefined();
   });
 });
 
@@ -202,7 +241,7 @@ describe('login rate limit', () => {
 
   test('blocks after 5 failures, even with the right password', async () => {
     for (let i = 0; i < 5; i += 1) {
-      expect((await login(request.agent(app), 'sara@auth.test', 'wrong-password')).status).toBe(302);
+      expect((await login(request.agent(app), 'sara.auth@gju.edu.jo', 'wrong-password')).status).toBe(302);
     }
     const agent = request.agent(app);
 

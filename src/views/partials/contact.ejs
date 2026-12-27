@@ -1,0 +1,13 @@
+<%# How to reach the other person after a claim is approved. Pass: name, email, phone. %>
+<%# Only included once the claim is approved; the models also hide these until then. %>
+<% const chatUrl = whatsappUrl(locals.phone); %>
+<ul class="contact">
+  <li>Email: <a href="mailto:<%= email %>"><%= email %></a></li>
+  <% if (chatUrl) { %>
+    <li>WhatsApp: <%= phoneDisplay(phone) %>
+      <a class="button button-secondary" href="<%= chatUrl %>" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+    </li>
+  <% } else { %>
+    <li><%= name %> has not added a WhatsApp number.</li>
+  <% } %>
+</ul>

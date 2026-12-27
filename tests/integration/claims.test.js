@@ -1,9 +1,12 @@
+const fs = require('fs/promises');
 const bcrypt = require('bcrypt');
+const sharp = require('sharp');
 const request = require('supertest');
 const app = require('../../src/app');
 const pool = require('../../src/config/db');
 const { sessionStore } = require('../../src/config/session');
 const { loginAttempts } = require('../../src/config/rate-limit');
+const { UPLOAD_DIR } = require('../../src/config/multer');
 
 const PASSWORD = 'password123';
 const PROOF = 'It has a sticker of a red fox on the back.';
@@ -480,5 +483,245 @@ describe('suggested matches', () => {
       ...lostKey, title: 'Weak lost item', category: 'Clothing', color: 'Pink', building: 'Building A', event_date: '2026-03-01',
     });
     expect((await claimant.get(`/items/${lostId}`)).text).not.toContain('Suggested matches');
+  });
+});
+
+// ---------- proof photo ----------
+const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
+const picture = () => sharp({ create: { width: 8, height: 4, channels: 3, background: '#2440a8' } });
+
+// Posts the claim form as multipart, with an optional file.
+function claimWithPhoto(agent, itemId, file, fields = {}) {
+  const req = agent.post(`/items/${itemId}/claims`)
+    .field('_csrf', agent.token)
+    .field('proof', fields.proof ?? PROOF);
+  if (file) req.attach('photo', file.buffer, file.name);
+  return req;
+}
+const photoOf = async (claimId) => (await claimRow(claimId)).proof_photo_path;
+
+describe('claim proof photo', () => {
+  let PNG;
+  let JPEG;
+
+  beforeAll(async () => {
+    PNG = await picture().png().toBuffer();
+    JPEG = await picture().jpeg().toBuffer();
+    await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
+  });
+  beforeEach(() => fs.rm(UPLOAD_DIR, { recursive: true, force: true }));
+
+  it('stores a PNG or JPEG under a server-made name', async () => {
+    const itemId = await addItem(finder.id);
+    await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'my receipt.png' });
+    await claimWithPhoto(rival, itemId, { buffer: JPEG, name: '../../evil.jpg' });
+    const [first, second] = await claimsOf(itemId);
+    expect(first.proof_photo_path).toMatch(/^[0-9a-f]{32}\.png$/);
+    expect(second.proof_photo_path).toMatch(/^[0-9a-f]{32}\.jpg$/);
+    expect((await uploads()).sort()).toEqual([first.proof_photo_path, second.proof_photo_path].sort());
+  });
+
+  it('works without a photo', async () => {
+    const itemId = await addItem(finder.id);
+    await claimWithPhoto(claimant, itemId, null);
+    const [claim] = await claimsOf(itemId);
+    expect(claim.proof_photo_path).toBeNull();
+    expect(await uploads()).toEqual([]);
+  });
+
+  it('removes EXIF data, including the GPS position', async () => {
+    const itemId = await addItem(finder.id);
+    const tagged = await picture().jpeg().withMetadata({ exif: { IFD0: { ImageDescription: 'GPS-SECRET-51N' } } }).toBuffer();
+    expect(tagged.includes('GPS-SECRET-51N')).toBe(true);
+    await claimWithPhoto(claimant, itemId, { buffer: tagged, name: 'tagged.jpg' });
+    const saved = await fs.readFile(`${UPLOAD_DIR}/${await photoOf((await claimsOf(itemId))[0].id)}`);
+    expect(saved.includes('GPS-SECRET-51N')).toBe(false);
+    expect((await sharp(saved).metadata()).exif).toBeUndefined();
+  });
+
+  it('refuses a text file with an image name, and creates no claim', async () => {
+    const itemId = await addItem(finder.id);
+    await claimWithPhoto(claimant, itemId, { buffer: Buffer.from('<script>alert(1)</script>'), name: 'x.png' });
+    expect(await claimsOf(itemId)).toHaveLength(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  it('refuses a photo over 2 MB, and creates no claim', async () => {
+    const itemId = await addItem(finder.id);
+    const big = Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024 + 1)]);
+    await claimWithPhoto(claimant, itemId, { buffer: big, name: 'big.png' });
+    expect(await claimsOf(itemId)).toHaveLength(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  it('keeps the proof text but leaves no file when the proof is too short', async () => {
+    const itemId = await addItem(finder.id);
+    await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'a.png' }, { proof: 'short' });
+    expect(await claimsOf(itemId)).toHaveLength(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  it('leaves no file behind for a duplicate claim, an own item or a closed item', async () => {
+    const itemId = await addItem(finder.id);
+    await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'a.png' });
+    expect(await uploads()).toHaveLength(1);
+    await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'b.png' });
+    await claimWithPhoto(finder, itemId, { buffer: PNG, name: 'c.png' });
+    const closed = await addItem(finder.id, { status: 'claimed' });
+    await claimWithPhoto(rival, closed, { buffer: PNG, name: 'd.png' });
+    expect(await uploads()).toHaveLength(1);
+  });
+
+  it('refuses a claim without a CSRF token, and leaves no file', async () => {
+    const itemId = await addItem(finder.id);
+    const res = await claimant.post(`/items/${itemId}/claims`).field('proof', PROOF)
+      .attach('photo', PNG, 'a.png');
+    expect(res.status).toBe(403);
+    expect(await claimsOf(itemId)).toHaveLength(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  it('deletes the photos of an item\'s claims when the item is deleted', async () => {
+    const itemId = await addItem(finder.id);
+    await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'a.png' });
+    await claimWithPhoto(rival, itemId, { buffer: JPEG, name: 'b.jpg' });
+    expect(await uploads()).toHaveLength(2);
+    await post(finder, `/items/${itemId}/delete`);
+    expect(await claimsOf(itemId)).toHaveLength(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  describe('who can see the photo', () => {
+    let itemId;
+    let claimId;
+    const photoStatus = async (agent) => (await agent.get(`/claims/${claimId}/photo`)).status;
+
+    beforeEach(async () => {
+      itemId = await addItem(finder.id);
+      await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'a.png' });
+      claimId = (await claimsOf(itemId))[0].id;
+    });
+
+    it('sends it to the claimant, the finder and an admin, with private headers', async () => {
+      for (const agent of [claimant, finder, admin]) {
+        const res = await agent.get(`/claims/${claimId}/photo`);
+        expect(res.status).toBe(200);
+        expect(res.headers['content-type']).toBe('image/png');
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
+        expect(res.headers['cache-control']).toContain('private');
+      }
+    });
+
+    it('answers 404 to another claimant, a stranger and a visitor who is not logged in', async () => {
+      await claimItem(rival, itemId);
+      expect(await photoStatus(rival)).toBe(404);
+      expect(await photoStatus(stranger)).toBe(404);
+      expect((await request(app).get(`/claims/${claimId}/photo`)).status).toBe(404);
+    });
+
+    it('answers 404 for a bad or unknown id, and for a claim without a photo', async () => {
+      const plain = await addClaim(await addItem(finder.id), claimant.id);
+      expect((await claimant.get(`/claims/${plain}/photo`)).status).toBe(404);
+      expect((await claimant.get('/claims/999999999/photo')).status).toBe(404);
+      expect((await claimant.get('/claims/abc/photo')).status).toBe(404);
+      expect((await claimant.get('/claims/1%2e%2e/photo')).status).toBe(404);
+    });
+
+    it('hides it from the claimant once an admin hides the item, but not from admins', async () => {
+      await pool.execute('UPDATE items SET is_hidden = 1 WHERE id = ?', [itemId]);
+      expect(await photoStatus(claimant)).toBe(404);
+      expect(await photoStatus(finder)).toBe(200);
+      expect(await photoStatus(admin)).toBe(200);
+    });
+
+    it('is shown on the item page to the claimant, finder and admin only', async () => {
+      const tag = `/claims/${claimId}/photo`;
+      expect((await claimant.get(`/items/${itemId}`)).text).toContain(tag);
+      expect((await finder.get(`/items/${itemId}`)).text).toContain(tag);
+      expect((await admin.get(`/items/${itemId}`)).text).toContain(tag);
+      expect((await stranger.get(`/items/${itemId}`)).text).not.toContain(tag);
+    });
+
+    it('never puts the stored file name in a page', async () => {
+      const name = await photoOf(claimId);
+      for (const agent of [claimant, finder, admin]) {
+        expect((await agent.get(`/items/${itemId}`)).text).not.toContain(name);
+      }
+    });
+  });
+});
+
+// ---------- WhatsApp contact ----------
+describe('WhatsApp contact after approval', () => {
+  const FINDER_PHONE = '+962791234567';
+  const CLAIMANT_PHONE = '+442071838750';
+  const link = (phone) => `https://wa.me/${phone.slice(1)}`;
+
+  let itemId;
+  let claimId;
+
+  beforeEach(async () => {
+    // Earlier tests left approved claims for this student, which would show on My items.
+    await pool.execute('DELETE FROM claims WHERE claimant_id = ?', [claimant.id]);
+    await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [FINDER_PHONE, finder.id]);
+    await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [CLAIMANT_PHONE, claimant.id]);
+    itemId = await addItem(finder.id);
+    claimId = await addClaim(itemId, claimant.id);
+    await addClaim(itemId, rival.id);
+  });
+  afterEach(() => pool.execute('UPDATE users SET phone = NULL WHERE id IN (?, ?)', [finder.id, claimant.id]));
+
+  const pageOf = async (agent) => (await agent.get(`/items/${itemId}`)).text;
+
+  it('shows no number and no link while the claim is pending', async () => {
+    for (const agent of [finder, claimant, rival, stranger, admin]) {
+      const page = await pageOf(agent);
+      expect(page).not.toContain('wa.me');
+      expect(page).not.toContain('791234567');
+      expect(page).not.toContain('2071838750');
+    }
+  });
+
+  it('shows the finder the claimant\'s number with a Chat on WhatsApp link', async () => {
+    await post(finder, `/claims/${claimId}/approve`);
+    const page = await pageOf(finder);
+    expect(page).toContain(`href="${link(CLAIMANT_PHONE)}"`);
+    expect(page).toContain('Chat on WhatsApp');
+    expect(page).toContain('+44 20 7183 8750');
+    expect(page).toContain(claimant.email);
+    expect(page).toContain('rel="noopener noreferrer"');
+  });
+
+  it('shows the approved claimant the finder\'s number', async () => {
+    await post(finder, `/claims/${claimId}/approve`);
+    const page = await pageOf(claimant);
+    expect(page).toContain(`href="${link(FINDER_PHONE)}"`);
+    expect(page).toContain(finder.email);
+  });
+
+  it('shows the number to nobody else: a rejected claimant, a stranger or an admin', async () => {
+    await post(finder, `/claims/${claimId}/approve`);
+    for (const agent of [rival, stranger, admin]) {
+      const page = await pageOf(agent);
+      expect(page).not.toContain('wa.me');
+      expect(page).not.toContain('791234567');
+      expect(page).not.toContain('2071838750');
+    }
+  });
+
+  it('shows only the email when the other person has no number', async () => {
+    await pool.execute('UPDATE users SET phone = NULL WHERE id = ?', [claimant.id]);
+    await post(finder, `/claims/${claimId}/approve`);
+    const page = await pageOf(finder);
+    expect(page).toContain(claimant.email);
+    expect(page).not.toContain('wa.me');
+    expect(page).toContain('has not added a WhatsApp number');
+  });
+
+  it('lists the finder\'s number under Items I claimed once approved', async () => {
+    expect((await claimant.get('/items/mine')).text).not.toContain('wa.me');
+    await post(finder, `/claims/${claimId}/approve`);
+    const page = (await claimant.get('/items/mine')).text;
+    expect(page).toContain(`href="${link(FINDER_PHONE)}"`);
   });
 });

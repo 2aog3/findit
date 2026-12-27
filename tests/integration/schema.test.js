@@ -20,6 +20,16 @@ describe('database schema', () => {
     );
   });
 
+  test('users have a phone column and claims a proof photo column', async () => {
+    const columns = async (table) => (await pool.query(`SHOW COLUMNS FROM ${table}`))[0];
+    const phone = (await columns('users')).find((column) => column.Field === 'phone');
+    const photo = (await columns('claims')).find((column) => column.Field === 'proof_photo_path');
+
+    // E.164 is at most 15 digits and a plus sign. Both are optional.
+    expect(phone).toMatchObject({ Type: 'varchar(16)', Null: 'YES' });
+    expect(photo).toMatchObject({ Type: 'varchar(255)', Null: 'YES' });
+  });
+
   test('strict mode rejects an invalid value', async () => {
     const insert = pool.execute(
       'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',

@@ -86,7 +86,7 @@ async function show(req, res) {
   let matches = [];
   let claims = [];
   let myClaim = null;
-  let finderEmail = null;
+  let finderContact = null;
 
   // Matches are suggestions for the owner of an item that is still open.
   if (isOwner && item.status === 'open') {
@@ -96,7 +96,7 @@ async function show(req, res) {
     if (isOwner || isAdmin) claims = await claimModel.findByItem(item.id);
     else {
       myClaim = await claimModel.findByClaimant(item.id, user.id);
-      if (myClaim?.status === 'approved') finderEmail = await claimModel.findFinderEmail(item.id);
+      if (myClaim?.status === 'approved') finderContact = await claimModel.findFinderContact(item.id);
     }
   }
 
@@ -108,7 +108,7 @@ async function show(req, res) {
     matches,
     claims,
     myClaim,
-    finderEmail,
+    finderContact,
     canClaim: item.type === 'found' && item.status === 'open' && !isOwner && !myClaim,
     canReturn: item.status === 'claimed' && (isOwner || isAdmin),
     values: res.locals.flash?.old || {},
@@ -165,12 +165,15 @@ async function update(req, res) {
 }
 
 async function remove(req, res) {
+  // The claims go with the item, so their proof photos are listed before they are gone.
+  const claimPhotos = await claimModel.findPhotoPathsByItem(req.item.id);
   const deleted = await itemModel.remove(req.item.id, req.user.id);
   if (!deleted) {
     req.flash({ errors: ['This item can no longer be deleted.'] });
     return res.redirect(`/items/${req.item.id}`);
   }
   await removePhoto(req.item.photo_path);
+  await Promise.all(claimPhotos.map(removePhoto));
   req.flash({ success: 'Item deleted.' });
   return res.redirect('/items/mine');
 }

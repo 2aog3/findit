@@ -72,6 +72,23 @@ test('an older room column is widened for SI rooms', async () => {
   await connection.query('DROP TEMPORARY TABLE items');
 });
 
+test('an older database gets the phone and proof photo columns, once', async () => {
+  // Temporary tables stand in for an older database; the up-to-date items table is not touched.
+  await connection.query('CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL)');
+  await connection.query('CREATE TEMPORARY TABLE users (id INT, is_active BOOLEAN)');
+  await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT)');
+  await connection.query('INSERT INTO users VALUES (1, TRUE)');
+
+  expect(await migrate(connection)).toBe(true);
+  expect(await migrate(connection)).toBe(false);
+
+  await connection.query("UPDATE users SET phone = '+962791234567'");
+  await connection.query("INSERT INTO claims (id, proof, proof_photo_path) VALUES (1, 'x', 'a.png')");
+  const [[user]] = await connection.query('SELECT phone FROM users');
+  expect(user.phone).toBe('+962791234567');
+  await connection.query('DROP TEMPORARY TABLE items, users, claims');
+});
+
 test('the old Jabal Amman building becomes its own campus', async () => {
   await connection.query(`CREATE TEMPORARY TABLE items (
     color VARCHAR(30), building VARCHAR(50) NOT NULL, spot VARCHAR(30) NOT NULL,

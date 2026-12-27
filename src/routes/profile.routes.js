@@ -1,0 +1,11 @@
+const express = require('express');
+const profileController = require('../controllers/profile.controller');
+const { requireLogin } = require('../middleware/auth');
+const { verifyCsrf } = require('../middleware/csrf');
+
+const router = express.Router();
+
+router.get('/profile', requireLogin, profileController.show);
+router.post('/profile', requireLogin, verifyCsrf, profileController.update);
+
+module.exports = router;

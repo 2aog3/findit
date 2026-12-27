@@ -1,5 +1,8 @@
 const claimModel = require('../models/claim.model');
 const { validateClaim } = require('../validators/claim.validator');
+const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
+const { UPLOAD_DIR } = require('../config/multer');
+const { canSee, notFoundError } = require('../middleware/item');
 
 // Rules and form mistakes flash a message and go back to the item page.
 async function create(req, res) {
@@ -12,20 +15,32 @@ async function create(req, res) {
   }
 
   const { values, errors } = validateClaim(req.body);
+  // The optional proof photo follows the same rules as an item photo.
+  let photo = null;
+  if (req.uploadError) errors.push(req.uploadError);
+  else if (req.file) {
+    photo = await cleanPhoto(req.file.buffer);
+    if (!photo) errors.push('The photo must be a JPEG, PNG or WebP image.');
+  }
   if (errors.length > 0) {
     req.flash({ errors, old: values });
     return res.redirect(back);
   }
 
+  // The file is saved only now that everything else has passed, and deleted again if the
+  // claim is not stored, so a refused claim leaves no file behind.
+  const photoPath = photo ? await savePhoto(photo) : null;
   let created = false;
   try {
-    created = await claimModel.create(item.id, req.user.id, values.proof);
+    created = await claimModel.create(item.id, req.user.id, values.proof, photoPath);
   } catch (error) {
+    await removePhoto(photoPath);
     // The unique key (item, claimant) stops a second claim.
     if (error.code !== 'ER_DUP_ENTRY') throw error;
     req.flash({ errors: ['You have already claimed this item.'] });
     return res.redirect(back);
   }
+  if (!created) await removePhoto(photoPath);
 
   req.flash(created
     ? { success: 'Your claim was sent to the finder.' }
@@ -49,4 +64,22 @@ async function reject(req, res) {
   return res.redirect(`/items/${req.claim.item_id}`);
 }
 
-module.exports = { create, approve, reject };
+// The proof photo goes only to the claimant, the finder and admins, and follows the item's
+// visibility. Anyone else gets a 404, so its existence is not revealed.
+async function sendProofPhoto(req, res, next) {
+  const { id } = req.params;
+  const claim = req.user && /^[1-9]\d{0,8}$/.test(id) ? await claimModel.findById(Number(id)) : null;
+  const allowed = claim && claim.proof_photo_path && (
+    [claim.claimant_id, claim.finder_id].includes(req.user.id) || req.user.role === 'admin'
+  ) && canSee({ is_hidden: claim.item_is_hidden, user_id: claim.finder_id }, req.user);
+  if (!allowed) return next(notFoundError());
+
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
+  return res.sendFile(claim.proof_photo_path, { root: UPLOAD_DIR, cacheControl: false }, (error) => {
+    if (error && !res.headersSent) next(notFoundError());
+  });
+}
+
+module.exports = {
+  create, approve, reject, sendProofPhoto,
+};

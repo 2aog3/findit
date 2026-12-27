@@ -21,7 +21,7 @@
           <a href="/items/new?type=found">Report found</a>
         </nav>
         <div class="nav-account">
-          <span class="nav-user"><%= currentUser.name %></span>
+          <a class="nav-user" href="/profile" <%= current('/profile') %>><%= currentUser.name %></a>
           <form method="post" action="/logout">
             <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
             <button type="submit">Log out</button>

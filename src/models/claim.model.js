@@ -1,20 +1,23 @@
 const pool = require('../config/db');
 
-// The claimant's email is only selected once the claim is approved, so a page that
-// forgets to check cannot leak it.
+// The claimant's email and phone are only selected once the claim is approved, so a page
+// that forgets to check cannot leak them. The photo's file name is never selected here:
+// the page links to /claims/:id/photo, which checks who is asking.
 const CLAIM_WITH_PEOPLE = `claims.id, claims.item_id, claims.claimant_id, claims.proof, claims.status,
   claims.decided_at, claims.created_at, users.name AS claimant_name,
-  CASE WHEN claims.status = 'approved' THEN users.email END AS claimant_email`;
+  claims.proof_photo_path IS NOT NULL AS has_proof_photo,
+  CASE WHEN claims.status = 'approved' THEN users.email END AS claimant_email,
+  CASE WHEN claims.status = 'approved' THEN users.phone END AS claimant_phone`;
 
 // The WHERE clause repeats the claiming rules (found, open, visible, not your own), so an
 // item that changed since the page loaded cannot be claimed. Returns false if a rule failed.
 // A second claim by the same student throws ER_DUP_ENTRY (the unique key).
-async function create(itemId, claimantId, proof) {
+async function create(itemId, claimantId, proof, proofPhotoPath = null) {
   const [result] = await pool.execute(
-    `INSERT INTO claims (item_id, claimant_id, proof)
-     SELECT id, ?, ? FROM items
+    `INSERT INTO claims (item_id, claimant_id, proof, proof_photo_path)
+     SELECT id, ?, ?, ? FROM items
      WHERE id = ? AND type = 'found' AND status = 'open' AND is_hidden = FALSE AND user_id <> ?`,
-    [claimantId, proof, itemId, claimantId],
+    [claimantId, proof, proofPhotoPath, itemId, claimantId],
   );
   return result.affectedRows === 1;
 }
@@ -22,8 +25,8 @@ async function create(itemId, claimantId, proof) {
 // A claim with the item it is about. Used to check who may decide it.
 async function findById(id) {
   const [rows] = await pool.execute(
-    `SELECT claims.id, claims.item_id, claims.claimant_id, claims.status,
-            items.user_id AS finder_id, items.status AS item_status
+    `SELECT claims.id, claims.item_id, claims.claimant_id, claims.status, claims.proof_photo_path,
+            items.user_id AS finder_id, items.status AS item_status, items.is_hidden AS item_is_hidden
      FROM claims JOIN items ON items.id = claims.item_id
      WHERE claims.id = ?`,
     [id],
@@ -59,7 +62,8 @@ async function findAllByClaimant(claimantId) {
     `SELECT claims.id, claims.item_id, claims.status, claims.created_at,
             items.title AS item_title, items.status AS item_status,
             finder.name AS finder_name,
-            CASE WHEN claims.status = 'approved' THEN finder.email END AS finder_email
+            CASE WHEN claims.status = 'approved' THEN finder.email END AS finder_email,
+            CASE WHEN claims.status = 'approved' THEN finder.phone END AS finder_phone
      FROM claims
      JOIN items ON items.id = claims.item_id
      JOIN users AS finder ON finder.id = items.user_id
@@ -70,17 +74,27 @@ async function findAllByClaimant(claimantId) {
   return rows;
 }
 
-// The finder's email, for the approved claimant of this item only.
-async function findFinderEmail(itemId) {
+// The finder's email and phone, for the approved claimant of this item only.
+async function findFinderContact(itemId) {
   const [rows] = await pool.execute(
-    `SELECT finder.email
+    `SELECT finder.email, finder.phone
      FROM claims
      JOIN items ON items.id = claims.item_id
      JOIN users AS finder ON finder.id = items.user_id
      WHERE claims.item_id = ? AND claims.status = 'approved'`,
     [itemId],
   );
-  return rows[0]?.email || null;
+  return rows[0] || null;
+}
+
+// The proof photo files of an item's claims. Deleting the item deletes its claims in the
+// database, so the caller reads this first and removes the files afterwards.
+async function findPhotoPathsByItem(itemId) {
+  const [rows] = await pool.execute(
+    'SELECT proof_photo_path FROM claims WHERE item_id = ? AND proof_photo_path IS NOT NULL',
+    [itemId],
+  );
+  return rows.map((row) => row.proof_photo_path);
 }
 
 // Approving is three writes that must happen together: this claim is approved, every
@@ -137,5 +151,6 @@ async function reject(claimId, finderId) {
 }
 
 module.exports = {
-  create, findById, findByItem, findByClaimant, findAllByClaimant, findFinderEmail, approve, reject,
+  create, findById, findByItem, findByClaimant, findAllByClaimant, findFinderContact,
+  findPhotoPathsByItem, approve, reject,
 };

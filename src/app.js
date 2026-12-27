@@ -7,6 +7,7 @@ const { csrfLocals } = require('./middleware/csrf');
 const homeRoutes = require('./routes/home.routes');
 const authRoutes = require('./routes/auth.routes');
 const itemRoutes = require('./routes/item.routes');
+const profileRoutes = require('./routes/profile.routes');
 const claimRoutes = require('./routes/claim.routes');
 const photoRoutes = require('./routes/photo.routes');
 const viewHelpers = require('./config/view-helpers');
@@ -38,6 +39,7 @@ app.use('/', homeRoutes);
 app.use('/', authRoutes);
 app.use('/', itemRoutes);
 app.use('/', claimRoutes);
+app.use('/', profileRoutes);
 
 // Keep these two last.
 app.use(notFound);

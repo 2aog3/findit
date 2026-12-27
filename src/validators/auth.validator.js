@@ -1,3 +1,5 @@
+const { ALLOWED_EMAIL_DOMAIN } = require('../config/security');
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // A form field can arrive missing, or as an array if it is sent twice.
@@ -19,6 +21,10 @@ function validateRegistration(body = {}) {
 
   if (values.email.length > 150 || !EMAIL_PATTERN.test(values.email)) {
     errors.push('Enter a valid email address.');
+  } else if (!values.email.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`)) {
+    // The pattern allows one @ only, so this is the whole domain, not a longer one
+    // such as name@gju.edu.jo.example.com.
+    errors.push(`Use your GJU email address (ending in @${ALLOWED_EMAIL_DOMAIN}).`);
   }
 
   if (password.length < 8) errors.push('Password must be at least 8 characters.');

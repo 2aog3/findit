@@ -3,11 +3,17 @@
   <section class="claim-box">
     <h2>Is this yours?</h2>
     <p>Describe something only the owner would know, such as a detail that is not in the photo.</p>
-    <form class="form" method="post" action="/items/<%= item.id %>/claims">
+    <form class="form" method="post" action="/items/<%= item.id %>/claims" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
       <div class="field">
         <label for="proof">Proof of ownership</label>
         <textarea id="proof" name="proof" minlength="10" maxlength="1000" required><%= values.proof || '' %></textarea>
+      </div>
+      <!-- Keep the file last: if it is too large, the fields before it have already been read. -->
+      <div class="field">
+        <label for="photo">Photo of your proof (optional)</label>
+        <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+        <p id="photo-hint" class="hint">For example an old photo with the item, a receipt or the box. JPEG, PNG or WebP, up to 2 MB. Only you, the finder and admins can see it. Do not send photos of ID cards or documents.</p>
       </div>
       <button class="button" type="submit">Send claim</button>
     </form>
@@ -19,9 +25,12 @@
     <h2>Your claim</h2>
     <p><span class="status status-<%= myClaim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(myClaim.status) %></span></p>
     <p class="proof"><%= myClaim.proof %></p>
-    <% if (myClaim.status === 'approved' && finderEmail) { %>
-      <p>The finder approved your claim. Contact <%= item.reporter_name %> at
-        <a href="mailto:<%= finderEmail %>"><%= finderEmail %></a> to collect it.</p>
+    <% if (myClaim.has_proof_photo) { %>
+      <img class="proof-photo" src="/claims/<%= myClaim.id %>/photo" alt="Your photo of the proof">
+    <% } %>
+    <% if (myClaim.status === 'approved' && finderContact) { %>
+      <p>The finder approved your claim. Contact <%= item.reporter_name %> to collect it.</p>
+      <%- include('contact', { name: item.reporter_name, email: finderContact.email, phone: finderContact.phone }) %>
     <% } else if (myClaim.status === 'pending') { %>
       <p>Waiting for the finder to decide.</p>
     <% } else if (myClaim.status === 'rejected') { %>
@@ -40,8 +49,11 @@
             <span class="status status-<%= claim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(claim.status) %></span>
             <small><%= formatDate(String(claim.created_at.toISOString()).slice(0, 10)) %></small></p>
           <p class="proof"><%= claim.proof %></p>
+          <% if (claim.has_proof_photo) { %>
+            <img class="proof-photo" src="/claims/<%= claim.id %>/photo" alt="Photo of the proof from <%= claim.claimant_name %>">
+          <% } %>
           <% if (isOwner && claim.status === 'approved' && claim.claimant_email) { %>
-            <p>Contact them at <a href="mailto:<%= claim.claimant_email %>"><%= claim.claimant_email %></a>.</p>
+            <%- include('contact', { name: claim.claimant_name, email: claim.claimant_email, phone: claim.claimant_phone }) %>
           <% } %>
           <% if (isOwner && claim.status === 'pending' && item.status === 'open') { %>
             <div class="actions">

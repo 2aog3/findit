@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   role          ENUM('student', 'admin') NOT NULL DEFAULT 'student',
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+  -- Optional WhatsApp number in international (E.164) format, such as +962791234567.
+  phone         VARCHAR(16) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -37,6 +39,8 @@ CREATE TABLE IF NOT EXISTS claims (
   item_id     INT UNSIGNED NOT NULL,
   claimant_id INT UNSIGNED NOT NULL,
   proof       TEXT NOT NULL,
+  -- Optional photo of the proof. Private: see GET /claims/:id/photo.
+  proof_photo_path VARCHAR(255) NULL,
   status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   decided_at  TIMESTAMP NULL DEFAULT NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
