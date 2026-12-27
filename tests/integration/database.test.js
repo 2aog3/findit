@@ -75,7 +75,7 @@ test('an older room column is widened for SI rooms', async () => {
   expect(await migrate(connection)).toBe(true);
   expect(await migrate(connection)).toBe(false);
 
-  await connection.query("INSERT INTO items (campus, room) VALUES ('Jabal Amman Campus', 'SI202')");
+  await connection.query("INSERT INTO items (campus, room, created_at) VALUES ('Jabal Amman Campus', 'SI202', NOW())");
   const [[row]] = await connection.query('SELECT room FROM items');
   expect(row.room).toBe('SI202');
   await connection.query('DROP TEMPORARY TABLE items');
