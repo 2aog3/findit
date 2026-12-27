@@ -17,7 +17,7 @@ function pageNumber(value) {
 
 // The id in an address, as a number, or null (the controller then answers 404).
 function parseId(value) {
-  return /^[1-9]\d{0,8}$/.test(String(value)) ? Number(value) : null;
+  return typeof value === 'string' && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null;
 }
 
 const VISIBILITY = ['visible', 'hidden', 'flagged'];
