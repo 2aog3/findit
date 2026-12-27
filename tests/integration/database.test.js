@@ -10,8 +10,11 @@ const env = require('../../src/config/env');
 const STRICT_MODE = require('../../src/config/sql-mode');
 const { BUILDING_NAMES, SPOTS, CATEGORIES, COLORS } = require('../../src/config/lists');
 const migrate = require('../../database/migrate');
-const { loadDemo, DEMO_USERS } = require('../../database/demo');
+const { execFileSync } = require('child_process');
+const { loadDemo, demoPasswords } = require('../../database/demo');
 const demoItems = require('../../database/demo-data');
+const story = require('../../database/demo-story');
+const { scoreMatch } = require('../../src/services/match.service');
 const { UPLOAD_DIR } = require('../../src/config/multer');
 const { validateItem } = require('../../src/validators/item.validator');
 
@@ -153,19 +156,19 @@ test('the old Jabal Amman building becomes its own campus', async () => {
 
 describe('demo data', () => {
   let photoDir;
+  const passwords = { student: 'demo-student-pass', admin: 'demo-admin-pass' };
+  const madeUpOnly = { items: [], passwords };
 
   const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
   const cleanUp = async () => {
     await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
     await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
   };
-  const demoRows = async () => {
-    const [rows] = await connection.query(
-      `SELECT items.*, users.email, users.password_hash FROM items
-       JOIN users ON users.id = items.user_id WHERE users.email LIKE 'demo%@findit.local'`,
-    );
-    return rows;
-  };
+  const rows = async (sql, params = []) => (await connection.query(sql, params))[0];
+  const demoRows = () => rows(
+    `SELECT items.*, users.email FROM items
+     JOIN users ON users.id = items.user_id WHERE users.email LIKE 'demo%@findit.local'`,
+  );
 
   beforeAll(async () => {
     photoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'findit-demo-'));
@@ -181,49 +184,256 @@ describe('demo data', () => {
     await fs.rm(photoDir, { recursive: true, force: true });
   });
 
-  test('every item passes the form rules and uses listed values', () => {
-    for (const item of demoItems) {
-      expect(validateItem({ ...item, room: item.room || '' }).errors).toEqual([]);
-      expect(CATEGORIES).toContain(item.category);
-      expect(COLORS).toContain(item.color);
-    }
-    expect(new Set(demoItems.map((item) => item.title)).size).toBe(demoItems.length);
+  describe('the story itself', () => {
+    const byKey = new Map(story.items.map((item) => [item.key, item]));
+    const claimsOf = (key) => story.claims.filter((claim) => claim.item === key);
+
+    test('every item passes the form rules and uses listed values', () => {
+      const isoDay = (ago) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+      for (const item of [...demoItems, ...story.items]) {
+        const date = item.event_date || isoDay(item.ago);
+        expect(validateItem({ ...item, event_date: date, room: item.room || '' }).errors).toEqual([]);
+        expect(CATEGORIES).toContain(item.category);
+        expect(COLORS).toContain(item.color);
+      }
+      const titles = [...demoItems, ...story.items].map((item) => `${item.type} ${item.title}`);
+      expect(new Set(titles).size).toBe(titles.length);
+      expect(new Set(byKey.keys()).size).toBe(story.items.length);
+    });
+
+    test('is a few months of use: 40 to 60 items, both campuses, every status, last 90 days', () => {
+      expect(story.items.length).toBeGreaterThanOrEqual(40);
+      expect(story.items.length + demoItems.length).toBeLessThanOrEqual(65);
+      expect(new Set(story.items.map((item) => item.campus))).toEqual(new Set([story.MAIN, story.JABAL]));
+      expect(new Set(story.items.map((item) => item.status))).toEqual(new Set(['open', 'claimed', 'returned']));
+      expect(new Set(story.items.map((item) => item.type))).toEqual(new Set(['lost', 'found']));
+      expect(Math.max(...story.items.map((item) => item.ago))).toBeLessThanOrEqual(90);
+      expect(Math.max(...story.items.map((item) => item.ago))).toBeGreaterThanOrEqual(80);
+      expect(Math.min(...story.items.map((item) => item.ago))).toBeGreaterThanOrEqual(1);
+    });
+
+    test('claims are on found items of someone else, and agree with the item status', () => {
+      for (const claim of story.claims) {
+        const target = byKey.get(claim.item);
+        expect(target).toBeDefined();
+        expect(target.type).toBe('found');
+        expect(claim.by).not.toBe(target.owner);
+        expect(target.ago - claim.after).toBeGreaterThanOrEqual(1);
+        expect(claim.proof.length).toBeGreaterThanOrEqual(10);
+      }
+      const pairsOfClaims = story.claims.map((claim) => `${claim.item}:${claim.by}`);
+      expect(new Set(pairsOfClaims).size).toBe(pairsOfClaims.length);
+
+      for (const target of story.items) {
+        const approved = claimsOf(target.key).filter((claim) => claim.status === 'approved');
+        // Claimed and returned items have exactly one approved claim, open items none.
+        expect(approved).toHaveLength(target.status === 'open' ? 0 : 1);
+      }
+      expect(new Set(story.claims.map((claim) => claim.status))).toEqual(new Set(['pending', 'approved', 'rejected']));
+      expect(story.claims.filter((claim) => claim.photo).length).toBeGreaterThanOrEqual(3);
+    });
+
+    test('pairs are lost and found items of different students that score 60 or more', () => {
+      expect(story.pairs.length).toBeGreaterThanOrEqual(8);
+      for (const [lostKey, foundKey] of story.pairs) {
+        const lost = byKey.get(lostKey);
+        const found = byKey.get(foundKey);
+        expect([lost.type, found.type]).toEqual(['lost', 'found']);
+        expect(lost.owner).not.toBe(found.owner);
+        expect([lost.status, found.status]).toEqual(['open', 'open']);
+        // Dates only matter as differences, so any one day works for the score.
+        const day = (item) => new Date(Date.UTC(2026, 11, 27 - item.ago)).toISOString().slice(0, 10);
+        expect(scoreMatch({ ...lost, event_date: day(lost) }, { ...found, event_date: day(found) }).score).toBeGreaterThanOrEqual(60);
+      }
+    });
+
+    test('has reports in every state and only fake phone numbers', () => {
+      expect(new Set(story.reports.map((report) => report.status))).toEqual(new Set(['pending', 'dismissed', 'actioned']));
+      for (const report of story.reports) {
+        expect(report.reason.length).toBeGreaterThanOrEqual(10);
+        expect(report.by).not.toBe(byKey.get(report.item).owner);
+      }
+      for (const student of story.students.filter((one) => one.phone)) {
+        expect(student.phone).toMatch(/^\+96279000\d{4}$/);
+      }
+      expect(story.students.some((student) => !student.phone)).toBe(true);
+    });
   });
 
-  test('loads each item once, shared among users who cannot log in', async () => {
-    expect(await loadDemo(connection, { photoDir })).toBe(demoItems.length);
-    expect(await loadDemo(connection, { photoDir })).toBe(0);
+  describe('loading it', () => {
+    test('adds five students and an admin who can log in, and adds nothing the second time', async () => {
+      expect(await loadDemo(connection, madeUpOnly)).toBe(story.items.length);
+      expect(await loadDemo(connection, madeUpOnly)).toBe(0);
 
-    const rows = await demoRows();
-    expect(rows).toHaveLength(demoItems.length);
-    expect(new Set(rows.map((row) => row.email)).size).toBe(DEMO_USERS.length);
-    const files = await uploads();
-    expect(files.sort()).toEqual(rows.map((row) => row.photo_path).filter(Boolean).sort());
-    expect(files.every((file) => /^[0-9a-f]{32}\.png$/.test(file))).toBe(true);
-    expect(await bcrypt.compare('!', rows[0].password_hash)).toBe(false);
+      const users = await rows("SELECT * FROM users WHERE email LIKE 'demo%@findit.local' ORDER BY email");
+      expect(users.map((user) => user.email)).toEqual([
+        'demo.admin@findit.local', 'demo1@findit.local', 'demo2@findit.local',
+        'demo3@findit.local', 'demo4@findit.local', 'demo5@findit.local',
+      ]);
+      const admin = users.find((user) => user.role === 'admin');
+      expect(admin.email).toBe('demo.admin@findit.local');
+      expect(await bcrypt.compare(passwords.admin, admin.password_hash)).toBe(true);
+      for (const user of users.filter((one) => one.role === 'student')) {
+        expect(await bcrypt.compare(passwords.student, user.password_hash)).toBe(true);
+        expect(user.is_active).toBe(1);
+      }
+      expect(users.filter((user) => user.phone).every((user) => /^\+96279000\d{4}$/.test(user.phone))).toBe(true);
+    });
+
+    test('puts items in the last three months with created_at following the date', async () => {
+      await loadDemo(connection, madeUpOnly);
+      const items = await demoRows();
+      expect(items).toHaveLength(story.items.length);
+      const oldest = Math.min(...items.map((item) => new Date(item.event_date)));
+      expect((Date.now() - oldest) / 86_400_000).toBeLessThanOrEqual(92);
+      expect(items.every((item) => new Date(item.created_at) <= new Date())).toBe(true);
+      expect(items.filter((item) => item.is_hidden)).toHaveLength(1);
+    });
+
+    test('keeps claims, statuses and photos consistent', async () => {
+      await loadDemo(connection, madeUpOnly);
+      const claimRows = await rows(
+        `SELECT claims.*, items.status AS item_status, items.type, items.user_id AS finder_id FROM claims
+         JOIN items ON items.id = claims.item_id`,
+      );
+      expect(new Set(claimRows.map((claim) => claim.status))).toEqual(new Set(['pending', 'approved', 'rejected']));
+      expect(claimRows.every((claim) => claim.type === 'found' && claim.claimant_id !== claim.finder_id)).toBe(true);
+      // An approved claim means the item is claimed or returned, and the other way round.
+      for (const claim of claimRows.filter((one) => one.status === 'approved')) {
+        expect(['claimed', 'returned']).toContain(claim.item_status);
+        expect(claim.decided_at).not.toBeNull();
+      }
+      expect(claimRows.filter((claim) => claim.status === 'pending').every((claim) => claim.decided_at === null)).toBe(true);
+      const unclaimed = await rows(
+        `SELECT items.id FROM items JOIN users ON users.id = items.user_id
+         WHERE users.email LIKE 'demo%@findit.local' AND items.status <> 'open'
+           AND NOT EXISTS (SELECT 1 FROM claims WHERE claims.item_id = items.id AND claims.status = 'approved')`,
+      );
+      expect(unclaimed).toEqual([]);
+
+      const files = (await uploads()).sort();
+      const expected = [...(await demoRows()), ...claimRows].map((row) => row.photo_path || row.proof_photo_path).filter(Boolean).sort();
+      expect(files).toEqual(expected);
+      expect(files.every((file) => /^[0-9a-f]{32}\.png$/.test(file))).toBe(true);
+    });
+
+    test('has notifications of every type, some read and some unread, each for the right student', async () => {
+      await loadDemo(connection, madeUpOnly);
+      const list = await rows(
+        `SELECT notifications.*, items.user_id AS owner_id FROM notifications
+         JOIN items ON items.id = notifications.item_id`,
+      );
+      expect(new Set(list.map((one) => one.type))).toEqual(new Set(['new_claim', 'claim_approved', 'claim_rejected', 'match']));
+      expect(list.some((one) => one.is_read)).toBe(true);
+      expect(list.some((one) => !one.is_read)).toBe(true);
+      // A new claim goes to the finder, and nobody is told about their own action.
+      expect(list.filter((one) => one.type === 'new_claim').every((one) => one.user_id === one.owner_id)).toBe(true);
+      expect(list.filter((one) => ['claim_approved', 'claim_rejected'].includes(one.type)).every((one) => one.user_id !== one.owner_id)).toBe(true);
+      expect(list.every((one) => one.message.length <= 255)).toBe(true);
+      expect(list.filter((one) => one.type === 'match').length).toBe(story.pairs.length);
+      // Everyone has something to see.
+      expect(new Set(list.map((one) => one.user_id)).size).toBeGreaterThanOrEqual(5);
+    });
+
+    test('has reports in every state, and hides the item of an actioned one', async () => {
+      await loadDemo(connection, madeUpOnly);
+      const list = await rows(
+        'SELECT reports.*, items.is_hidden, items.user_id AS owner_id FROM reports JOIN items ON items.id = reports.item_id',
+      );
+      expect(list.map((one) => one.status).sort()).toEqual(story.reports.map((one) => one.status).sort());
+      expect(list.every((one) => one.reporter_id !== one.owner_id)).toBe(true);
+      expect(list.filter((one) => one.status === 'actioned').every((one) => one.is_hidden)).toBe(true);
+      expect(list.filter((one) => one.status !== 'actioned').every((one) => !one.is_hidden)).toBe(true);
+    });
+
+    test('with the real photos, adds those items too, owned by the first four students', async () => {
+      const total = demoItems.length + story.items.length;
+      expect(await loadDemo(connection, { photoDir, passwords })).toBe(total);
+      expect(await loadDemo(connection, { photoDir, passwords })).toBe(0);
+      const owners = await rows(
+        `SELECT DISTINCT users.email FROM items JOIN users ON users.id = items.user_id
+         WHERE items.title IN (?)`,
+        [demoItems.filter((item) => item.photo).map((item) => item.title)],
+      );
+      expect(owners.map((owner) => owner.email).sort()).toEqual(
+        ['demo1@findit.local', 'demo2@findit.local', 'demo3@findit.local', 'demo4@findit.local'],
+      );
+    });
+
+    test('brings an older demo student, who could not log in, up to date', async () => {
+      await connection.query(
+        "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('Demo', 'Student 1', 'demo1@findit.local', '!')",
+      );
+      await loadDemo(connection, madeUpOnly);
+      const [user] = await rows("SELECT * FROM users WHERE email = 'demo1@findit.local'");
+      expect([user.first_name, user.last_name]).toEqual(['Layla', 'Haddad']);
+      expect(await bcrypt.compare(passwords.student, user.password_hash)).toBe(true);
+    });
+
+    test('removes the old sample student and its items', async () => {
+      const [{ insertId }] = await connection.query(
+        "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('Demo', 'Student', 'demo@findit.local', '!')",
+      );
+      await connection.query(
+        `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, event_date, description)
+         VALUES (?, 'lost', 'Old sample', 'Other', 'Other', 'Main Campus', 'Other', 'Other', '2026-01-01', 'x')`,
+        [insertId],
+      );
+
+      await loadDemo(connection, madeUpOnly);
+
+      expect((await demoRows()).map((row) => row.title)).not.toContain('Old sample');
+    });
   });
 
-  test('removes the old sample student and its items', async () => {
-    const [{ insertId }] = await connection.query(
-      "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('Demo', 'Student', 'demo@findit.local', '!')",
-    );
-    await connection.query(
-      `INSERT INTO items (user_id, type, title, category, color, campus, building, spot, event_date, description)
-       VALUES (?, 'lost', 'Old sample', 'Other', 'Other', 'Main Campus', 'Other', 'Other', '2026-01-01', 'x')`,
-      [insertId],
-    );
+  describe('when something is wrong', () => {
+    test('a missing photo changes nothing', async () => {
+      const items = [...demoItems, { ...demoItems[0], title: 'No file', photo: 'missing.jpg' }];
 
-    await loadDemo(connection, { photoDir });
+      await expect(loadDemo(connection, { photoDir, items, passwords })).rejects.toThrow('missing.jpg is missing');
 
-    expect((await demoRows()).map((row) => row.title)).not.toContain('Old sample');
-  });
+      expect(await demoRows()).toEqual([]);
+      expect(await rows("SELECT id FROM users WHERE email LIKE 'demo%@findit.local'")).toEqual([]);
+      expect(await uploads()).toEqual([]);
+    });
 
-  test('a missing photo changes nothing', async () => {
-    const items = [...demoItems, { ...demoItems[0], title: 'No file', photo: 'missing.jpg' }];
+    test('a failure halfway rolls back the rows and removes the saved pictures', async () => {
+      const broken = { ...story, claims: [...story.claims, { ...story.claims[0], item: 'watch', by: 99 }] };
 
-    await expect(loadDemo(connection, { photoDir, items })).rejects.toThrow('missing.jpg is missing');
+      await expect(loadDemo(connection, { items: [], story: broken, passwords })).rejects.toThrow();
 
-    expect(await demoRows()).toEqual([]);
-    expect(await uploads()).toEqual([]);
+      expect(await demoRows()).toEqual([]);
+      expect(await uploads()).toEqual([]);
+    });
+
+    test('needs both demo passwords in .env', () => {
+      const saved = { ...process.env };
+      try {
+        delete process.env.DEMO_STUDENT_PASSWORD;
+        process.env.DEMO_ADMIN_PASSWORD = 'something';
+        expect(() => demoPasswords()).toThrow('DEMO_STUDENT_PASSWORD');
+        process.env.DEMO_STUDENT_PASSWORD = 'something';
+        expect(demoPasswords()).toEqual({ student: 'something', admin: 'something' });
+      } finally {
+        process.env.DEMO_STUDENT_PASSWORD = saved.DEMO_STUDENT_PASSWORD;
+        process.env.DEMO_ADMIN_PASSWORD = saved.DEMO_ADMIN_PASSWORD;
+        if (saved.DEMO_STUDENT_PASSWORD === undefined) delete process.env.DEMO_STUDENT_PASSWORD;
+        if (saved.DEMO_ADMIN_PASSWORD === undefined) delete process.env.DEMO_ADMIN_PASSWORD;
+      }
+    });
+
+    test('the command refuses to run against the test or production setup', () => {
+      for (const NODE_ENV of ['test', 'production']) {
+        let output = '';
+        try {
+          execFileSync(process.execPath, [path.join(__dirname, '../../database/demo.js')], {
+            env: { ...process.env, NODE_ENV }, stdio: 'pipe',
+          });
+        } catch (error) {
+          output = String(error.stderr);
+        }
+        expect(output).toContain('dev database only');
+      }
+    });
   });
 });
