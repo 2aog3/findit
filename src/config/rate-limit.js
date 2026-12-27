@@ -10,6 +10,7 @@ const LIMITS = {
   report: { windowMs: 60 * MINUTE, limit: 10 }, // suspicious reports
   upload: { windowMs: 10 * MINUTE, limit: 20 }, // item forms and claim photos
   profile: { windowMs: 15 * MINUTE, limit: 10 },
+  photo: { windowMs: 15 * MINUTE, limit: 1500 }, // a page shows up to 12 pictures, so this is generous
   twoFactor: { windowMs: 15 * MINUTE, limit: 10 }, // code attempts, on top of the account lockout
   password: { windowMs: 15 * MINUTE, limit: 5 }, // change password
   // safety net for everything else; a student is counted alone, visitors per address and fewer
@@ -77,6 +78,8 @@ const twoFactorLimiter = limiter('twoFactor', {
 // needs the session, to tell a student from a visitor
 const memberLimiter = limiter('member', { message: WAIT });
 const visitorLimiter = limiter('visitor', { message: WAIT });
+// photos are served before the site limiter (a page of pictures must not use it up), so they have their own
+const photoLimiter = limiter('photo', { message: WAIT });
 const siteLimiter = (req, res, next) => (req.user ? memberLimiter : visitorLimiter)(req, res, next);
 
 async function resetAllLimits() {
@@ -96,5 +99,6 @@ module.exports = {
   passwordLimiter,
   twoFactorLimiter,
   siteLimiter,
+  photoLimiter,
   resetAllLimits,
 };

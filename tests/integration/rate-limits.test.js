@@ -58,6 +58,7 @@ describe.each([
   ['claim', 'claim', null, (agent) => agent.post('/items/1/claims').type('form').send({})],
   ['upload (new item)', 'upload', null, (agent) => agent.post('/items').type('form').send({})],
   ['profile', 'profile', null, (agent) => agent.post('/profile').type('form').send({})],
+  ['photo', 'photo', null, (agent) => agent.get('/items/1/photo')],
 ])('%s limit', (label, name, anonymous, asMember) => {
   test('refuses the request after the limit, with a message that is not about login', async () => {
     const agent = asMember ? await signIn(alice) : null;
@@ -71,7 +72,7 @@ describe.each([
     const blocked = await call();
     expect(blocked.text).not.toContain('login attempts');
     expect(blocked.headers['retry-after']).toBeDefined();
-  });
+  }, 30000); // the photo limit is 1500 requests
 });
 
 describe('who is counted', () => {

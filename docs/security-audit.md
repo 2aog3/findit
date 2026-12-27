@@ -14,7 +14,7 @@ A checklist of the controls in FindIt, where each lives, and how it is tested. T
 | 8 | XSS | done | `<%= %>` everywhere for user data, `<%- %>` only for includes; CSP with no inline code and no external origins. `tests/integration/headers.test.js`; a Playwright run showed no CSP violations. |
 | 9 | SQL injection | done | Parameterized queries only, SQL only in `models/`, whitelisted sort and filter columns. |
 | 10 | Database rules | done | Foreign keys, unique keys, `NOT NULL`, strict mode on each connection. The app uses the limited user `findit_app` (SELECT, INSERT, UPDATE, DELETE, temporary tables), created by `db:setup`. `tests/integration/db-user.test.js`. *Note:* on XAMPP the empty `test` database is visible to every user. |
-| 11 | Rate limiting | done | `src/config/rate-limit.js`: per-route limits, a site-wide limit, keys per user or address, plus the per-account lockout. `tests/integration/rate-limits.test.js`. |
+| 11 | Rate limiting | done | `src/config/rate-limit.js`: per-route limits, a site-wide limit and one for photos, keys per user or address, plus the per-account lockout. `tests/integration/rate-limits.test.js`. |
 | 12 | Spend cap | not applicable | No paid API or service is used. The Docker and CI setup use free tiers only. |
 | 13 | File uploads | done | JPEG, PNG, WebP checked from the first bytes, 2 MB, server-generated names, re-encoded (drops EXIF), served only by routes that check visibility. |
 | 14 | CSRF | done | Token on every POST form, `verifyCsrf` per route, multipart forms check it after multer. |
@@ -31,6 +31,10 @@ A checklist of the controls in FindIt, where each lives, and how it is tested. T
 - **Account security for students:** change password (needs the current one, ends other sessions) and optional two-factor on the Profile page.
 - **Supply chain:** `npm audit` in CI (fails on production dependencies), CodeQL, Dependabot (npm, Actions, Docker), `SECURITY.md` with private reporting.
 - **Docker:** Dockerfile and Compose with MariaDB 10.11; CI builds and starts it.
+
+## CodeQL
+
+CodeQL runs on every push (`.github/workflows/codeql.yml`). Its first run raised one real gap, fixed: photo routes were outside the site-wide rate limit on purpose (a page of pictures would use it up), so they now have their own, generous limit. The other alerts were dismissed with a reason in GitHub: SHA-1 for the breached-password lookup (the API needs it; it is not used to store passwords), random-named photo files flagged as "temporary", the admin `back` address (only accepted if it is an admin list page), and static files and the health check without a limit (cheap, no private data).
 
 ## OWASP ZAP baseline
 
