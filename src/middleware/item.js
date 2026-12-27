@@ -1,4 +1,6 @@
 const itemModel = require('../models/item.model');
+const { validate } = require('./validate');
+const { idParams } = require('../validators/schema');
 
 const notFoundError = () => Object.assign(new Error('Item not found'), { status: 404 });
 
@@ -7,13 +9,15 @@ function canSee(item, user) {
 }
 
 // Puts the item on req.item. A hidden item looks like a missing one.
-async function loadItem(req, res, next) {
-  const { id } = req.params;
-  const item = /^[1-9]\d{0,8}$/.test(id) ? await itemModel.findById(Number(id)) : null;
+async function findVisibleItem(req, res, next) {
+  const item = await itemModel.findById(req.valid.params.id);
   if (!item || !canSee(item, req.user)) return next(notFoundError());
   req.item = item;
   return next();
 }
+
+// The id in the address is checked first (a bad one is a 404), then the item is loaded.
+const loadItem = [validate({ params: idParams }), findVisibleItem];
 
 function requireOwner(req, res, next) {
   if (req.item.user_id !== req.user.id) {

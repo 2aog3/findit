@@ -3,6 +3,8 @@ const itemController = require('../controllers/item.controller');
 const { requireLogin } = require('../middleware/auth');
 const { verifyCsrf } = require('../middleware/csrf');
 const { uploadPhoto } = require('../middleware/upload');
+const { validate } = require('../middleware/validate');
+const { searchSchema, newItemQuery } = require('../validators/item.validator');
 const {
   loadItem, requireOwner, requireOwnerOrAdmin, requireOpen,
 } = require('../middleware/item');
@@ -12,8 +14,8 @@ const router = express.Router();
 // Only the owner of an open item may change it. Checked before the upload is read.
 const ownOpenItem = [requireLogin, loadItem, requireOwner, requireOpen];
 
-router.get('/items', requireLogin, itemController.showSearch);
-router.get('/items/new', requireLogin, itemController.showNew);
+router.get('/items', requireLogin, validate({ query: searchSchema }), itemController.showSearch);
+router.get('/items/new', requireLogin, validate({ query: newItemQuery }), itemController.showNew);
 router.get('/items/mine', requireLogin, itemController.showMine);
 // Multipart forms: multer runs before the CSRF check, which needs req.body.
 router.post('/items', requireLogin, uploadPhoto, verifyCsrf, itemController.create);

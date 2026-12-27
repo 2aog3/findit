@@ -81,8 +81,7 @@ async function reject(req, res) {
 // The proof photo goes only to the claimant, the finder and admins, and follows the item's
 // visibility. Anyone else gets a 404, so its existence is not revealed.
 async function sendProofPhoto(req, res, next) {
-  const { id } = req.params;
-  const claim = req.user && /^[1-9]\d{0,8}$/.test(id) ? await claimModel.findById(Number(id)) : null;
+  const claim = req.user ? await claimModel.findById(req.valid.params.id) : null;
   const allowed = claim && claim.proof_photo_path && (
     [claim.claimant_id, claim.finder_id].includes(req.user.id) || req.user.role === 'admin'
   ) && canSee({ is_hidden: claim.item_is_hidden, user_id: claim.finder_id }, req.user);

@@ -4,9 +4,8 @@ const reportModel = require('../models/report.model');
 const notifications = require('../services/notification.service');
 const { rankMatches } = require('../services/match.service');
 const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
-const { validateItem, parseSearch, today } = require('../validators/item.validator');
+const { validateItem, today, createBody, removePhotoBody } = require('../validators/item.validator');
 const { UPLOAD_DIR } = require('../config/multer');
-const { TYPES } = require('../config/lists');
 const { capitalize, toDisplayDate } = require('../config/view-helpers');
 const { canSee, notFoundError } = require('../middleware/item');
 
@@ -25,7 +24,7 @@ async function checkForm(req) {
 }
 
 async function showSearch(req, res) {
-  const filters = parseSearch(req.query);
+  const filters = req.valid.query;
   const { items, total } = await itemModel.search(filters, {
     limit: PER_PAGE,
     offset: (filters.page - 1) * PER_PAGE,
@@ -66,7 +65,7 @@ async function showMine(req, res) {
 }
 
 function showNew(req, res) {
-  const type = TYPES.includes(req.query.type) ? req.query.type : 'lost';
+  const { type } = req.valid.query;
   res.render('items/form', {
     title: `Report a ${type} item`,
     type,
@@ -77,8 +76,9 @@ function showNew(req, res) {
 }
 
 async function create(req, res) {
-  const type = TYPES.includes(req.body.type) ? req.body.type : null;
-  if (!type) throw Object.assign(new Error('Unknown item type'), { status: 400 });
+  const parsed = createBody.safeParse(req.body);
+  if (!parsed.success) throw Object.assign(new Error('Unknown item type'), { status: 400 });
+  const { type } = parsed.data;
 
   const { values, errors, photo } = await checkForm(req);
   if (errors.length > 0) {
@@ -178,7 +178,7 @@ async function update(req, res) {
   const newPhoto = photo ? await savePhoto(photo) : null;
   let photoPath = item.photo_path;
   if (newPhoto) photoPath = newPhoto;
-  else if (req.body.remove_photo) photoPath = null;
+  else if (removePhotoBody.parse(req.body).remove_photo) photoPath = null;
 
   let saved = false;
   try {
@@ -212,8 +212,7 @@ async function remove(req, res) {
 // Photos are sent through here, not as public files, so that they follow the
 // same visibility rules as their item.
 async function sendPhoto(req, res, next) {
-  const { id } = req.params;
-  const item = req.user && /^[1-9]\d{0,8}$/.test(id) ? await itemModel.findById(Number(id)) : null;
+  const item = req.user ? await itemModel.findById(req.valid.params.id) : null;
   if (!item || !item.photo_path || !canSee(item, req.user)) return next(notFoundError());
 
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });

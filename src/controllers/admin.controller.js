@@ -7,12 +7,10 @@ const statsModel = require('../models/stats.model');
 const adminLog = require('../models/admin-log.model');
 const admin = require('../services/admin.service');
 const {
-  parseId, parseUserFilters, parseItemFilters, parseReportFilters, safeBack,
+  safeBack, statusBody,
 } = require('../validators/admin.validator');
 const { PER_PAGE, RECENT_ACTIONS } = require('../config/admin');
 const { STATUSES, CATEGORIES, TYPES } = require('../config/lists');
-
-const notFoundError = () => Object.assign(new Error('Not found'), { status: 404 });
 
 // The address of another page of the same list, keeping the filters that are set.
 function pageUrlFor(base, filters) {
@@ -32,9 +30,7 @@ function currentList(base, filters) {
 // Runs one admin service call for the item or user in the address, flashes its message and
 // goes back to where the admin was. `change` receives (admin, id) and returns { ok, message }.
 async function act(req, res, fallback, change) {
-  const id = parseId(req.params.id);
-  if (!id) throw notFoundError();
-  const result = await change(req.user, id);
+  const result = await change(req.user, req.valid.params.id);
   req.flash(result.ok ? { success: result.message } : { errors: [result.message] });
   return res.redirect(safeBack(req.body.back, fallback));
 }
@@ -52,7 +48,7 @@ async function dashboard(req, res) {
 // ----------------------------------------------------------------- users
 
 async function showUsers(req, res) {
-  const filters = parseUserFilters(req.query);
+  const filters = req.valid.query;
   const { users, total } = await userModel.searchForAdmin(filters, {
     limit: PER_PAGE, offset: (filters.page - 1) * PER_PAGE,
   });
@@ -73,7 +69,7 @@ const enableUser = (req, res) => act(req, res, '/admin/users', (adminUser, id) =
 // ----------------------------------------------------------------- items
 
 async function showItems(req, res) {
-  const filters = parseItemFilters(req.query);
+  const filters = req.valid.query;
   const { items, total } = await itemModel.searchForAdmin(filters, {
     limit: PER_PAGE, offset: (filters.page - 1) * PER_PAGE,
   });
@@ -93,13 +89,13 @@ async function showItems(req, res) {
 
 const hideItem = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.setItemHidden(adminUser, id, true));
 const unhideItem = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.setItemHidden(adminUser, id, false));
-const changeStatus = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.setItemStatus(adminUser, id, String(req.body.status || '')));
+const changeStatus = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.setItemStatus(adminUser, id, statusBody.parse(req.body).status));
 const deleteItem = (req, res) => act(req, res, '/admin/items', (adminUser, id) => admin.deleteItem(adminUser, id));
 
 // ----------------------------------------------------------------- reports
 
 async function showReports(req, res) {
-  const filters = parseReportFilters(req.query);
+  const filters = req.valid.query;
   const { reports, total } = await reportModel.searchForAdmin(filters.status === 'all' ? '' : filters.status, {
     limit: PER_PAGE, offset: (filters.page - 1) * PER_PAGE,
   });

@@ -16,7 +16,7 @@ async function show(req, res) {
   res.render('profile/index', {
     title: 'Your profile',
     phone,
-    editing: !phone || req.query.edit === '1' || phoneTyped,
+    editing: !phone || req.valid.query.edit || phoneTyped,
     values: phoneTyped ? typed : splitPhone(phone),
     nameValues: nameTyped ? typed : { first_name: req.user.first_name, last_name: req.user.last_name },
     countries: COUNTRIES,
