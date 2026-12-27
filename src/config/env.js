@@ -64,6 +64,14 @@ const env = {
     password: required('DB_PASSWORD', { allowEmpty: true }),
     database: required('DB_NAME'),
   },
+  // Only "npm run db:setup" uses this one: it needs the right to create databases, tables and
+  // users. The running app never does. The default is XAMPP's own root account.
+  dbAdmin: {
+    user: process.env.DB_ADMIN_USER || 'root',
+    password: process.env.DB_ADMIN_PASSWORD ?? '',
+  },
+  // Where the app's database user may connect from (see database/setup.js).
+  dbUserHost: process.env.DB_USER_HOST || 'localhost',
 };
 
 // Refuse to start with unsafe settings, and say everything that is wrong at once.

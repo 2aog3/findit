@@ -25,8 +25,14 @@ jobs:
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
-      DB_USER: root
-      DB_PASSWORD: ci-only-password
+      # The app and the tests connect as the limited user that db:setup creates. Only db:setup
+      # uses the root account.
+      DB_USER: findit_app
+      DB_PASSWORD: ci-only-app-password
+      DB_ADMIN_USER: root
+      DB_ADMIN_PASSWORD: ci-only-password
+      # The database runs in a container, so the runner does not connect from "localhost".
+      DB_USER_HOST: '%'
       SESSION_SECRET: ci-only-session-secret-not-a-real-secret
       ADMIN_EMAIL: admin@findit.local
       ADMIN_PASSWORD: ci-only-admin-password
@@ -77,3 +83,29 @@ jobs:
           DB_NAME: findit
 
       - run: npm test
+
+  # Known vulnerabilities in the packages the app runs on (not the test tools).
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Looks through the whole git history for passwords, keys and tokens.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

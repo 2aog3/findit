@@ -182,9 +182,13 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
    cd findit
    npm install
    ```
-3. Copy `.env.example` to `.env` and fill it in: the database settings, a long random `SESSION_SECRET`, and the admin account (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+3. Copy `.env.example` to `.env` and fill it in:
+   - `SESSION_SECRET`: at least 32 random characters. Make one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. The app will not start with a short or placeholder secret.
+   - `DB_USER` and `DB_PASSWORD`: a limited database user that `npm run db:setup` creates for you (the example uses `findit_app`). Choose any password. The app never connects as `root`.
+   - `DB_ADMIN_USER` and `DB_ADMIN_PASSWORD`: the database server's own admin, used only by `db:setup` to create the databases, tables and that limited user. In XAMPP this is `root` with no password.
+   - `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 or more characters): the admin account of the site.
 4. Copy `.env` to `.env.test` and change `DB_NAME` to `findit_test`.
-5. Create the databases and the admin: `npm run db:setup` (run it again after pulling changes: it also upgrades an older database).
+5. Create the databases, the limited user and the admin: `npm run db:setup` (run it again after pulling changes: it also upgrades an older database). The limited user can only read and write rows (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) in the two FindIt databases. It cannot create or drop tables, grant rights or see other databases, so a bug in the app cannot wipe the database.
 6. `npm run dev`, then open http://localhost:3000.
 
 `npm run db:setup -- --reset` drops both databases and creates them again.

@@ -22,6 +22,32 @@ async function createDatabase(connection, name, reset) {
   console.log(`Database ${name} is ready.`);
 }
 
+// The app connects as its own user, which can read and write rows and nothing else: it cannot
+// create or drop tables, grant rights, or look at other databases. If the app has a bug or
+// is attacked, this is what limits the damage. CREATE TEMPORARY TABLES is only for the tests
+// of the database upgrade code.
+const APP_PRIVILEGES = 'SELECT, INSERT, UPDATE, DELETE, CREATE TEMPORARY TABLES';
+
+async function createAppUser(connection, databases) {
+  const { user, password } = env.db;
+  if (user === 'root') {
+    return console.log('DB_USER is root, so no limited user was made. Set DB_USER and DB_PASSWORD (see .env.example).');
+  }
+  if (!password) throw new Error('Set DB_PASSWORD in .env: the limited database user needs one.');
+
+  // The values go through mysql2's escaping, which writes them as quoted strings.
+  const account = [user, env.dbUserHost];
+  await connection.query('CREATE USER IF NOT EXISTS ?@? IDENTIFIED BY ?', [...account, password]);
+  // Also when the user already exists: .env is the source of truth for the password.
+  await connection.query('ALTER USER ?@? IDENTIFIED BY ?', [...account, password]);
+  // Removing the old grants first means a rerun also takes away any right that is no longer listed.
+  await connection.query('REVOKE ALL PRIVILEGES, GRANT OPTION FROM ?@?', account);
+  for (const name of databases) {
+    await connection.query(`GRANT ${APP_PRIVILEGES} ON ??.* TO ?@?`, [name, ...account]);
+  }
+  console.log(`Database user ${user}@${env.dbUserHost} can ${APP_PRIVILEGES.toLowerCase()} on ${databases.join(' and ')}.`);
+}
+
 async function createAdmin(connection) {
   const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password } = process.env;
   if (!email) throw new Error('Set ADMIN_EMAIL in .env');
@@ -42,7 +68,10 @@ async function createAdmin(connection) {
 async function main() {
   const reset = process.argv.includes('--reset');
   const { database, ...server } = env.db;
-  const connection = await mysql.createConnection({ ...server, multipleStatements: true });
+  // The admin account of the database server, not the limited user the app runs as.
+  const connection = await mysql.createConnection({
+    ...server, ...env.dbAdmin, multipleStatements: true,
+  });
 
   try {
     await connection.query(STRICT_MODE);
@@ -50,6 +79,7 @@ async function main() {
     await createDatabase(connection, database, reset);
     const seed = readSql('seed.sql');
     if (seed) await connection.query(seed);
+    await createAppUser(connection, [TEST_DATABASE, database]);
     await createAdmin(connection);
   } finally {
     await connection.end();
@@ -57,6 +87,9 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`Database setup failed: ${error.message || error.code}`);
+  const denied = error.code === 'ER_ACCESS_DENIED_ERROR'
+    ? ` Check DB_ADMIN_USER and DB_ADMIN_PASSWORD in .env (now "${env.dbAdmin.user}").`
+    : '';
+  console.error(`Database setup failed: ${error.message || error.code}${denied}`);
   process.exitCode = 1;
 });
