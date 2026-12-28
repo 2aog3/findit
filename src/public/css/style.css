@@ -23,20 +23,40 @@
 
 /* ---------- Tokens ---------- */
 :root {
+  /* The greys are one blue-grey family, from the navy ink to the page colour. */
   --ink: #17233b;
   --ink-soft: #4d5a70;
+  --line-strong: #7b879b;
+  --quiet: #a9b4c6;        /* the stand-in icon where there is no photo */
+  --on-ink-soft: #c6cede;  /* soft text on the navy navbar */
+  --line: #d3d9e3;
+  --ground-deep: #e9edf3;
   --ground: #f2f4f7;
   --surface: #ffffff;
-  --line: #d3d9e3;
-  --line-strong: #7b879b;
+
+  /* Brand: royal blue, tag yellow, and the lost red and found green of the tags. */
   --primary: #2440a8;
   --primary-dark: #1a2f7d;
+  --primary-soft: #e3e8fa;
+  --primary-tint: rgb(36 64 168 / 0.05);
   --tag: #f5c542;
+  --tag-soft: #fdf2cc;
+  --tag-ink: #7a5200;
   --lost: #a33422;
+  --lost-dark: #7f2719;
+  --lost-bright: #e0634e;  /* dots on navy, where the darker red disappears */
   --found: #11684a;
-  --danger: #a33422;
+  --found-dark: #0b4c36;
+  --found-bright: #3fb98a;
+  --danger: var(--lost);
   --success-bg: #e2f2ea;
   --danger-bg: #fbe9e6;
+  --on-ink-tint: rgb(255 255 255 / 0.12);
+  /* The one outside colour: WhatsApp's green, so its button is recognised. */
+  --whatsapp: #128c7e;
+  --whatsapp-dark: #075e54;
+  /* Shadows are navy, not black. */
+  --shadow: 0 0.25rem 1rem rgb(23 35 59 / 0.18), 0 0 0 1px var(--line);
 
   --text-sm: 0.875rem;
   --text-base: 1.0625rem;
@@ -143,7 +163,7 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 }
 
 /* ---------- Navbar ---------- */
-.site-header { background: var(--ink); color: #fff; border-bottom: 4px solid var(--tag); }
+.site-header { background: var(--ink); color: var(--surface); border-bottom: 4px solid var(--tag); }
 .site-header :focus-visible { outline-color: var(--tag); }
 
 .navbar {
@@ -154,7 +174,7 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   padding-block: var(--space-3);
 }
 
-.brand { font-size: var(--text-lg); font-weight: 800; color: #fff; text-decoration: none; }
+.brand { font-size: var(--text-lg); font-weight: 800; color: var(--surface); text-decoration: none; }
 .brand:hover { color: var(--tag); }
 
 .nav-links, .nav-account {
@@ -171,7 +191,7 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 .nav-links a, .nav-account a, .nav-account button {
   display: inline-block;
   padding: var(--space-2);
-  color: #fff;
+  color: var(--surface);
   font: inherit;
   text-decoration: none;
   background: none;
@@ -181,21 +201,21 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   cursor: pointer;
 }
 .nav-links a:hover, .nav-account a:hover, .nav-account button:hover {
-  color: #fff;
+  color: var(--surface);
   border-bottom-color: var(--line-strong);
 }
 /* The current page: a yellow bar and a lighter tint, on every link including the bell. */
 .site-header .nav-links a[aria-current='page'], .site-header .nav-account a[aria-current='page'] {
   border-bottom-color: var(--tag);
-  background: rgb(255 255 255 / 0.12);
+  background: var(--on-ink-tint);
   font-weight: 700;
 }
 .nav-account form { margin: 0; }
-.nav-user { color: #c6cede; }
+.nav-user { color: var(--on-ink-soft); }
 /* A small red or green dot, the same colors as the lost and found tags. */
-.nav-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: var(--space-2); border-radius: 50%; border: 1.5px solid #fff; }
-.nav-dot-lost { background: #e0634e; }
-.nav-dot-found { background: #3fb98a; }
+.nav-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: var(--space-2); border-radius: 50%; border: 1.5px solid var(--surface); }
+.nav-dot-lost { background: var(--lost-bright); }
+.nav-dot-found { background: var(--found-bright); }
 
 /* ---------- Buttons ---------- */
 .button {
@@ -207,24 +227,24 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   font: inherit;
   font-weight: 700;
   text-decoration: none;
-  color: #fff;
+  color: var(--surface);
   background: var(--primary);
   border: 2px solid var(--primary);
   border-radius: var(--radius-control);
   cursor: pointer;
 }
-.button:hover { color: #fff; background: var(--primary-dark); border-color: var(--primary-dark); }
+.button:hover { color: var(--surface); background: var(--primary-dark); border-color: var(--primary-dark); }
 
 .button-secondary { color: var(--primary); background: var(--surface); }
-.button-secondary:hover { color: #fff; }
+.button-secondary:hover { color: var(--surface); }
 
 .button-lost { background: var(--lost); border-color: var(--lost); }
 .button-found { background: var(--found); border-color: var(--found); }
-.button-lost:hover { background: #7f2719; border-color: #7f2719; }
-.button-found:hover { background: #0b4c36; border-color: #0b4c36; }
+.button-lost:hover { background: var(--lost-dark); border-color: var(--lost-dark); }
+.button-found:hover { background: var(--found-dark); border-color: var(--found-dark); }
 
 .button-danger { background: var(--danger); border-color: var(--danger); }
-.button-danger:hover { background: #7f2719; border-color: #7f2719; }
+.button-danger:hover { background: var(--lost-dark); border-color: var(--lost-dark); }
 
 .button-large { min-height: 3.5rem; font-size: var(--text-lg); }
 
@@ -255,7 +275,7 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 .panel > div > h2, .panel > h2 { margin-bottom: 0; }
 input[type='file'] { padding: var(--space-2); }
 input[type='file']::file-selector-button { margin-right: var(--space-3); padding: var(--space-1) var(--space-3); font: inherit; font-weight: 700; color: var(--primary); background: var(--surface); border: 2px solid var(--primary); border-radius: var(--radius-control); cursor: pointer; }
-input[type='file']::file-selector-button:hover { color: #fff; background: var(--primary); }
+input[type='file']::file-selector-button:hover { color: var(--surface); background: var(--primary); }
 
 /* Pages made of several panels keep one gap between them. */
 .stack { display: grid; gap: var(--gap-block); }
@@ -265,7 +285,7 @@ input[type='file']::file-selector-button:hover { color: #fff; background: var(--
 .profile-card p { margin: 0; }
 .profile-name { font-size: var(--text-lg); font-weight: 750; }
 .profile-email { color: var(--ink-soft); overflow-wrap: anywhere; }
-.avatar { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; font-size: var(--text-lg); font-weight: 800; color: #fff; background: var(--primary); }
+.avatar { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; font-size: var(--text-lg); font-weight: 800; color: var(--surface); background: var(--primary); }
 .phone-saved { margin: 0; font-size: var(--text-lg); font-weight: 700; }
 
 label { font-weight: 700; }
@@ -287,9 +307,24 @@ textarea { min-height: 8rem; resize: vertical; }
 input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 .check { display: flex; gap: var(--space-2); align-items: center; font-weight: 400; }
 
+/* ---------- Date picker ---------- */
+/* flatpickr's own file loads after this one and ships blue, grey and red of its own; "body" outranks it. */
+:root { accent-color: var(--primary); }
+body .flatpickr-calendar { box-shadow: var(--shadow); color: var(--ink); background: var(--surface); }
+body .flatpickr-months .flatpickr-month,
+body .flatpickr-weekdays, body span.flatpickr-weekday,
+body .flatpickr-current-month .flatpickr-monthDropdown-months, body .flatpickr-current-month input.cur-year { color: var(--ink); fill: var(--ink); }
+body .flatpickr-months .flatpickr-prev-month:hover svg, body .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--primary); }
+body .flatpickr-day { color: var(--ink); }
+body .flatpickr-day:hover, body .flatpickr-day:focus { background: var(--ground-deep); border-color: var(--ground-deep); }
+body .flatpickr-day.prevMonthDay, body .flatpickr-day.nextMonthDay { color: var(--line-strong); }
+body .flatpickr-day.flatpickr-disabled, body .flatpickr-day.flatpickr-disabled:hover { color: var(--quiet); }
+body .flatpickr-day.today { border-color: var(--primary); }
+body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpickr-day.selected:focus { color: var(--surface); background: var(--primary); border-color: var(--primary); }
+
 .notice {
   padding: var(--space-3) var(--space-4);
-  background: #fdf2cc;
+  background: var(--tag-soft);
   border: 1px solid var(--tag);
   border-radius: var(--radius-control);
 }
@@ -313,11 +348,11 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
   padding: 0.15rem 0.75rem 0.15rem 1.6rem;
   font-size: var(--text-sm);
   font-weight: 750;
-  color: #fff;
+  color: var(--surface);
   clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 50%);
 }
-.tag-lost { background: radial-gradient(circle at 0.85rem 50%, #fff 0.22rem, var(--lost) 0.26rem); }
-.tag-found { background: radial-gradient(circle at 0.85rem 50%, #fff 0.22rem, var(--found) 0.26rem); }
+.tag-lost { background: radial-gradient(circle at 0.85rem 50%, var(--surface) 0.22rem, var(--lost) 0.26rem); }
+.tag-found { background: radial-gradient(circle at 0.85rem 50%, var(--surface) 0.22rem, var(--found) 0.26rem); }
 
 /* Status: the word carries the meaning, color only supports it. */
 .status {
@@ -328,7 +363,7 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
   border-radius: 999px;
 }
 .status-open { color: var(--primary); }
-.status-claimed { color: #7a5200; background: #fdf2cc; }
+.status-claimed { color: var(--tag-ink); background: var(--tag-soft); }
 .status-returned { color: var(--ink-soft); background: var(--ground); }
 .status-hidden { color: var(--danger); background: var(--danger-bg); }
 
@@ -356,7 +391,7 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 .card:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
 
 /* The whole picture is shown, with a neutral background where it does not fill the frame. */
-.photo { aspect-ratio: 4 / 3; width: 100%; object-fit: contain; background: #e4e8ef; }
+.photo { aspect-ratio: 4 / 3; width: 100%; object-fit: contain; background: var(--ground-deep); }
 .photo-none {
   display: grid;
   place-content: center;
@@ -364,9 +399,9 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
   gap: var(--space-2);
   padding: var(--space-4);
   text-align: center;
-  background: #eceff4;
+  background: var(--ground-deep);
   /* A light icon: this is a stand-in, not a picture of the item. */
-  color: #aeb7c6;
+  color: var(--quiet);
 }
 .photo-none .icon { width: 3.5rem; height: 3.5rem; stroke-width: 1.5; }
 .photo-none-caption { font-size: var(--text-sm); color: var(--ink-soft); }
@@ -406,7 +441,7 @@ input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 .facts-grid dd, .fact-place dd { margin: 0; font-weight: 700; }
 .facts-places { display: grid; gap: var(--space-4); padding-block: var(--space-4); }
 .fact-place { display: flex; gap: var(--space-3); align-items: flex-start; }
-.fact-place dt { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #e3e8fa; color: var(--primary); }
+.fact-place dt { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
 .fact-place dt .icon { width: 1.2rem; height: 1.2rem; }
 .fact-place dd { display: grid; min-width: 0; padding-top: 0.15rem; }
 .fact-detail { font-weight: 400; font-size: var(--text-sm); color: var(--ink-soft); }
@@ -426,18 +461,18 @@ details form { margin-top: var(--space-3); }
 /* The signature: a luggage tag with a notch on the left and a punched hole, like the lost and found badges. */
 .tag-cta {
   display: grid; gap: var(--space-1); padding: var(--space-5) var(--space-5) var(--space-5) 4.25rem;
-  color: #fff; text-decoration: none; min-height: 7rem; align-content: center;
+  color: var(--surface); text-decoration: none; min-height: 7rem; align-content: center;
   clip-path: polygon(2.25rem 0, 100% 0, 100% 100%, 2.25rem 100%, 0 50%);
   border-radius: var(--radius-control);
 }
-.tag-cta:hover { color: #fff; }
-.tag-cta-lost { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, var(--lost) 0.66rem); }
-.tag-cta-found { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, var(--found) 0.66rem); }
-.tag-cta-lost:hover { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, #7f2719 0.66rem); }
-.tag-cta-found:hover { background: radial-gradient(circle at 2.6rem 50%, #fff 0.6rem, #0b4c36 0.66rem); }
-.tag-cta:focus-visible { outline-offset: -6px; outline-color: #fff; }
+.tag-cta:hover { color: var(--surface); }
+.tag-cta-lost { background: radial-gradient(circle at 2.6rem 50%, var(--surface) 0.6rem, var(--lost) 0.66rem); }
+.tag-cta-found { background: radial-gradient(circle at 2.6rem 50%, var(--surface) 0.6rem, var(--found) 0.66rem); }
+.tag-cta-lost:hover { background: radial-gradient(circle at 2.6rem 50%, var(--surface) 0.6rem, var(--lost-dark) 0.66rem); }
+.tag-cta-found:hover { background: radial-gradient(circle at 2.6rem 50%, var(--surface) 0.6rem, var(--found-dark) 0.66rem); }
+.tag-cta:focus-visible { outline-offset: -6px; outline-color: var(--surface); }
 .tag-cta-title { font-size: var(--text-lg); font-weight: 800; }
-.tag-cta-text { font-size: var(--text-sm); opacity: 0.95; }
+.tag-cta-text { font-size: var(--text-sm); }
 
 /* The pitch on the left, an example match on the right; one column on a phone. */
 .landing { display: grid; gap: var(--gap-section); grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: center; padding-block: var(--space-6); }
@@ -497,9 +532,9 @@ ul.flash { list-style: none; }
 .claim-box > * { margin: 0; }
 .claim-box .claims .panel { background: var(--ground); padding: var(--space-4); }
 .claim-box .claims p { margin: 0 0 var(--space-2); }
-.count { display: inline-block; min-width: 1.6rem; padding: 0 0.5rem; margin-left: var(--space-2); font-size: var(--text-sm); font-weight: 700; line-height: 1.6rem; text-align: center; vertical-align: middle; color: var(--primary); background: #e3e8fa; border-radius: 999px; }
+.count { display: inline-block; min-width: 1.6rem; padding: 0 0.5rem; margin-left: var(--space-2); font-size: var(--text-sm); font-weight: 700; line-height: 1.6rem; text-align: center; vertical-align: middle; color: var(--primary); background: var(--primary-soft); border-radius: 999px; }
 /* How well a match fits, and why. */
-.match-pill { display: inline-block; padding: 0.1rem 0.7rem; font-size: var(--text-sm); font-weight: 700; color: #fff; background: var(--primary); border-radius: 999px; }
+.match-pill { display: inline-block; padding: 0.1rem 0.7rem; font-size: var(--text-sm); font-weight: 700; color: var(--surface); background: var(--primary); border-radius: 999px; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
 .chips li { padding: 0 0.6rem; font-size: var(--text-sm); color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 999px; }
 .claims { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
@@ -519,21 +554,21 @@ ul.flash { list-style: none; }
 .chat { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
 /* WhatsApp's green with white text. White on #128C7E is 4.1:1, under the 4.5:1 for normal text,
    so the label is set large (over 18.5px and bold), where 3:1 is the rule. */
-.button-whatsapp { gap: var(--space-2); font-size: 1.175rem; background: #128c7e; border-color: #128c7e; }
-.button-whatsapp:hover { background: #075e54; border-color: #075e54; }
+.button-whatsapp { gap: var(--space-2); font-size: 1.175rem; background: var(--whatsapp); border-color: var(--whatsapp); }
+.button-whatsapp:hover { background: var(--whatsapp-dark); border-color: var(--whatsapp-dark); }
 .icon-whatsapp { width: 1.4rem; height: 1.4rem; fill: currentColor; stroke: none; }
 .lang-group { display: inline-grid; gap: var(--space-1); }
 .lang-label { font-size: var(--text-sm); color: var(--ink-soft); }
 .lang-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-surface); overflow: hidden; }
 .lang-toggle a { padding: var(--space-1) var(--space-3); color: var(--ink); text-decoration: none; background: var(--surface); }
 .lang-toggle a + a { border-inline-start: 1px solid var(--line); }
-.lang-toggle a[aria-current="true"] { background: var(--primary); color: #fff; font-weight: 700; }
+.lang-toggle a[aria-current="true"] { background: var(--primary); color: var(--surface); font-weight: 700; }
 
 /* ---------- Notifications and reports ---------- */
 .nav-account a.bell { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; }
 .bell-count {
   position: absolute; top: 0.15rem; right: 0.1rem; min-width: 1.2rem; padding: 0 0.3rem;
-  border-radius: 999px; border: 2px solid var(--ink); background: #d6402a; color: #fff;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--lost); color: var(--surface);
   font-size: 0.7rem; font-weight: 700; line-height: 1rem; text-align: center;
 }
 .notifications { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
@@ -546,7 +581,7 @@ ul.flash { list-style: none; }
   display: flex; align-items: flex-start; gap: var(--space-4); width: 100%; padding: var(--space-4); text-align: left;
   font: inherit; color: var(--ink); background: none; border: 0; border-radius: inherit; cursor: pointer;
 }
-.notification-button:hover { background: rgb(36 64 168 / 0.05); }
+.notification-button:hover { background: var(--primary-tint); }
 .notification-text { display: grid; gap: var(--space-1); flex: 1; min-width: 0; }
 .notification-message { overflow-wrap: anywhere; }
 .notification-text time { font-size: var(--text-sm); color: var(--ink-soft); }
@@ -556,18 +591,18 @@ ul.flash { list-style: none; }
 /* One round tile per kind, so the list can be scanned by color and shape. */
 .notification-icon {
   flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%;
-  color: var(--primary); background: #e3e8fa;
+  color: var(--primary); background: var(--primary-soft);
 }
 .notification-icon .icon { width: 1.35rem; height: 1.35rem; }
 .notification-icon-claim_approved { color: var(--found); background: var(--success-bg); }
 .notification-icon-claim_rejected { color: var(--danger); background: var(--danger-bg); }
-.notification-icon-match { color: #7a5200; background: #fdf2cc; }
+.notification-icon-match { color: var(--tag-ink); background: var(--tag-soft); }
 
 .page-sub { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
 .button-small { min-height: 2.25rem; padding: var(--space-1) var(--space-4); font-size: var(--text-sm); }
 
 /* Empty states: an icon, what is missing, what to do. */
-.empty-icon { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: var(--space-4); border-radius: 50%; color: var(--primary); background: #e3e8fa; }
+.empty-icon { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: var(--space-4); border-radius: 50%; color: var(--primary); background: var(--primary-soft); }
 .empty-icon .icon { width: 1.75rem; height: 1.75rem; }
 .owner-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
 .delete-box { flex: 1 1 14rem; }
@@ -631,9 +666,9 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 /* ---------- Two-factor login ---------- */
 .recovery-codes { list-style: none; padding: 0; margin: var(--gap-block) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; }
 .recovery-codes code, .qr + .hint code { font-size: 1rem; }
-.qr { display: block; border: 1px solid var(--border, #ddd); border-radius: 0.5rem; background: #fff; padding: 0.5rem; }
+.qr { display: block; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); padding: 0.5rem; }
 
 /* Security log */
 .table-wrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-.table th, .table td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line, #e3e3e3); vertical-align: top; }
+.table th, .table td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
