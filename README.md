@@ -196,7 +196,7 @@ starts the app on the test database with made-up items and random passwords, wal
 You need Node.js and MySQL or MariaDB (XAMPP is enough).
 
 1. Start MySQL from the XAMPP Control Panel.
-2. Get the code and install it:
+2. Get the code and install it (if you have the project as a zip, unzip it and run only `npm install` in its folder):
    ```bash
    git clone https://github.com/2aog3/findit.git
    cd findit
@@ -211,7 +211,7 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
    - `APP_URL` (optional): the site's public address, needed only for the preview picture of shared links.
 4. Copy `.env` to `.env.test` and change `DB_NAME` to `findit_test`.
 5. Create the databases, the limited user and the admin: `npm run db:setup` (run it again after pulling changes: it also upgrades an older database). The limited user can only read and write rows (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) in the two FindIt databases. It cannot create or drop tables, grant rights or see other databases, so a bug in the app cannot wipe the database.
-6. `npm run dev`, then open http://localhost:3000.
+6. `npm start`, then open http://localhost:3000. Use `npm run dev` instead to restart automatically while editing code. The admin is asked to set up two-factor login at the first log in.
 
 `npm run db:setup -- --reset` drops both databases and creates them again.
 

@@ -705,14 +705,12 @@ END
 | DFD process | Use cases | Pseudocode | Data stores |
 |---|---|---|---|
 | 1.0 Manage Accounts & Security | Register, Log In, Authenticate User, Enter Two-Factor Code, Log Out, Manage Profile, Set Up Two-Factor Login | Register, CheckNewPassword, LogIn, AuthenticateUser, CountFailure, EnterTwoFactorCode, CheckSecondFactor, StartSession, LogOut, ManageProfile, ChangePassword, ManageTwoFactor | D1, D6 |
-| 2.0 Report & Manage Items | Report Lost Item, Report Found Item, Upload Item Photo, Edit / Delete Own Item | ReportItem, CheckItemForm, SavePhoto, EditOwnItem, DeleteOwnItem | D2, D7, D3 \* |
+| 2.0 Report & Manage Items | Report Lost Item, Report Found Item, Upload Item Photo, Edit / Delete Own Item | ReportItem, CheckItemForm, SavePhoto, EditOwnItem, DeleteOwnItem | D2, D3, D7 |
 | 3.0 Search, View & Match Items | Search Items (Filter), View Suggested Matches | SearchItems, ViewItem, CalculateMatchScore, FindMatches, SuggestMatches, CheckForMatches | D1, D2, D7 |
 | 4.0 Manage Ownership Claims | Submit Ownership Claim, Upload Proof Photo, Review & Respond to Claims, Verify Ownership, Exchange Contact Details | SubmitClaim, ReviewAndRespondToClaims, VerifyOwnership, ExchangeContactDetails, ViewMyClaims | D1, D2, D3, D7 |
 | 5.0 Update & Track Item Status | Update Item Status, Track Item Status | UpdateItemStatus, TrackItemStatus | D2 |
 | 6.0 Send Notifications | View Notifications | SendNotification, ViewNotifications | D4 |
 | 7.0 Handle Reports | Report Suspicious Item, Report Handover Problem | ReportItemProblem | D2, D3, D5 |
 | 8.0 Administer System | View Dashboard, Manage Users, Reset Student Two-Factor, Manage Items, Review Reports, View Security Log | AdminArea, ViewDashboard, ManageUsers, ResetStudentTwoFactor, ManageItems, ReviewReports, ViewSecurityLog | D1, D2, D3, D5, D6, D7 |
-
-\* Deleting an item reads its claims to find their proof photos. The DFD does not draw this flow between 2.0 and D3.
 
 Not in the DFD: the privacy page, and account deletion (a student asks by email and the maintainer runs `npm run delete-user`).
