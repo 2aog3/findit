@@ -126,25 +126,27 @@ findit/
 
 Tables: `users`, `items`, `claims`, `notifications`, `reports`, `admin_actions`, and `sessions` (used by the session store).
 
-## Course diagrams
+## Diagrams
 
-The use case diagram, the context diagram and the level 1 DFD were made before the code. FindIt follows them, with the differences listed below.
+### Use case diagram
 
-| Use case diagram | Context diagram (level 0) |
-|---|---|
-| ![Use case diagram](docs/diagrams/use%20case%20diagram.png) | ![Context diagram](docs/diagrams/Context%20Diagram%20%28LEVEL%200%29.png) |
+![Use case diagram](docs/diagrams/use-case-diagram.png)
 
-![Level 1 DFD](docs/diagrams/Level%201%20DFD.drawio.png)
+What students and admins can do; an admin can also do everything a student can.
 
-The PDF of the use case diagram is in `docs/diagrams/`.
+### Context diagram (level 0)
 
-**Where the code goes beyond the diagrams**
+![Context diagram](docs/diagrams/dfd-level-0-context.png)
 
-- A log out action (the use case diagram has none), and the admin logs in through the same form as a student.
-- A `sessions` table (technical only) and a `reports` table with a "Report as suspicious" button. The DFD has no flow for these.
-- The admin action log, the admin status override and `items.returned_at` (for "returned this month").
-- A Profile page, an optional private proof photo on a claim, and sharing email and WhatsApp number once a claim is approved.
-- Registration limited to `@gju.edu.jo` addresses.
+The data FindIt exchanges with students, admins and the breached-password service.
+
+### Level 1 data flow diagram
+
+![Level 1 DFD](docs/diagrams/dfd-level-1.png)
+
+The eight processes inside FindIt and the data stores they use.
+
+The editable draw.io sources are [use-case-diagram.drawio](docs/diagrams/use-case-diagram.drawio) and [dfd.drawio](docs/diagrams/dfd.drawio) (both data flow diagrams).
 
 ## Security and privacy
 
