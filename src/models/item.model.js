@@ -199,7 +199,13 @@ async function removeAny(id, db = pool) {
   return result.affectedRows === 1;
 }
 
+// every item photo in use, for the orphan file list
+async function findAllPhotoPaths() {
+  const [rows] = await pool.query('SELECT photo_path FROM items WHERE photo_path IS NOT NULL');
+  return rows.map((row) => row.photo_path);
+}
+
 module.exports = {
-  create, findById, update, remove, search, findRecentOpen, findByOwner, markReturned, findMatchCandidates,
+  findAllPhotoPaths, create, findById, update, remove, search, findRecentOpen, findByOwner, markReturned, findMatchCandidates,
   searchForAdmin, setHidden, setStatus, removeAny,
 };

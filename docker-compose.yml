@@ -15,10 +15,19 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    # a runaway query cannot take the whole machine
+    mem_limit: 512m
+    cpus: 1
 
   app:
     build: .
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    # nothing in the container can be changed, except the uploads volume below and /tmp (held in memory)
+    read_only: true
+    tmpfs:
+      - /tmp
     # starts only once the database answers
     depends_on:
       db:

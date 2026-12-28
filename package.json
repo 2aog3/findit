@@ -15,6 +15,7 @@
     "db:demo": "node database/demo.js",
     "delete-user": "node database/delete-user.js",
     "photos:optimize": "node database/optimize-photos.js",
+    "photos:orphans": "node database/list-orphan-photos.js",
     "screenshots": "node scripts/screenshots.js"
   },
   "nodemonConfig": {

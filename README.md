@@ -160,7 +160,7 @@ The full checklist is in [docs/security-audit.md](docs/security-audit.md) and th
 - **XSS and headers:** EJS escapes all user data. A strict Content-Security-Policy (own origin only, no inline code), frame denial, `nosniff`, a referrer policy, a locked-down `Permissions-Policy`, and cross-origin policies. An OWASP ZAP scan runs in CI.
 - **Admin access:** every `/admin` route is checked by a test (visitors are sent to log in, students get 403). The app refuses to start with a weak `SESSION_SECRET`, and in production with the database `root` user.
 - **Ownership is checked** on every edit, claim decision and status change, not only at login.
-- **Uploads:** JPEG, PNG or WebP only (checked from the first bytes of the file, not the name), 2 MB at most, server-generated file names. Every photo is re-encoded with `sharp` to WebP, at most 1600px with a smaller thumbnail for cards, which drops EXIF and GPS data.
+- **Uploads:** JPEG, PNG or WebP only (checked from the first bytes of the file, not the name), 2 MB at most, server-generated file names. A small file with huge dimensions (an image bomb) is refused: at most 10,000 pixels on a side and 50 million in total, with a 10 second processing limit. Every photo is re-encoded with `sharp` to WebP, at most 1600px with a smaller thumbnail for cards, which drops EXIF and GPS data.
 - **Photos are not static files.** `GET /items/:id/photo` applies the item's visibility rules, and a claim's proof photo is served only to the claimant, the finder and admins.
 - **Contact details** (email and phone) are read from the database only for an approved claim. A pending or rejected claimant never sees them, and an item page shows a reporter's name, never an email.
 - **No identity documents:** the app never asks for student ID numbers, and the proof form tells students not to upload photos of ID cards.
@@ -214,6 +214,7 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
 **Maintenance.**
 
 - `npm run delete-user -- name@gju.edu.jo` shows what an account holds; add `--yes` to delete the account, its items, claims and photos for good. Admin accounts are refused.
+- `npm run photos:orphans` lists files in `uploads/` that no item or claim uses. It deletes nothing.
 - `npm run photos:optimize` converts photos saved by an older version to WebP with thumbnails. It first copies the originals to `uploads-backup/` (not in git); delete that folder once you are happy, because it still holds them.
 
 **Run with Docker.** If you prefer not to install MySQL, Docker runs the app and its own MariaDB 10.11 together:
@@ -222,7 +223,7 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
 2. `docker compose up --build`
 3. Open http://localhost:3000 and log in as `ADMIN_EMAIL`. The admin must set up two-factor login first.
 
-The app container starts only when the database reports healthy, then runs `db:setup` (tables, the limited database user, the admin) and the server. It runs as a non-root user, with a health check on `/healthz`. The database and the uploaded photos live in the named volumes `findit-db` and `findit-uploads`, so they survive `docker compose down` (add `--volumes` to delete them). `.dockerignore` keeps `.env`, `seed-data/`, `uploads/` and `node_modules/` out of the image. Behind an HTTPS proxy set `SECURE_COOKIES=true` and `TRUST_PROXY=1` in `.env`; on plain `http://localhost` they stay off, because a Secure cookie would never come back.
+The app container starts only when the database reports healthy, then runs `db:setup` (tables, the limited database user, the admin) and the server. It runs as a non-root user on a read-only filesystem (only the uploads volume and `/tmp` can be written), with a health check on `/healthz`. Each container is limited to 512 MB of memory and one CPU. The database and the uploaded photos live in the named volumes `findit-db` and `findit-uploads`, so they survive `docker compose down` (add `--volumes` to delete them). `.dockerignore` keeps `.env`, `seed-data/`, `uploads/` and `node_modules/` out of the image. Behind an HTTPS proxy set `SECURE_COOKIES=true` and `TRUST_PROXY=1` in `.env`; on plain `http://localhost` they stay off, because a Secure cookie would never come back.
 
 **Demo data.** `npm run db:demo` fills the dev database with about 200 lost and found reports, rewritten from a real campus group chat without names, numbers or quotes, with their real photos. The chat export and the photos are private and are not in this repository, so the command works only where `seed-data/` exists. Without it, `npm run screenshots` still gives you a complete demo on the test database. The demo accounts are:
 

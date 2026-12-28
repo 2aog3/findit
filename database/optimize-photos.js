@@ -51,7 +51,12 @@ async function main() {
       continue;
     }
     const name = await savePhoto(thumbnail ? photo : { ...photo, thumb: null });
-    await pool.execute(`UPDATE ${table} SET ${column} = ? WHERE id = ? AND ${column} = ?`, [name, id, file]);
+    try {
+      await pool.execute(`UPDATE ${table} SET ${column} = ? WHERE id = ? AND ${column} = ?`, [name, id, file]);
+    } catch (error) {
+      await removePhoto(name);
+      throw error;
+    }
     await removePhoto(file);
     converted += 1;
     before += original.length;

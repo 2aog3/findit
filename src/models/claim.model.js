@@ -95,6 +95,12 @@ async function findPhotoPathsByItem(itemId) {
   return rows.map((row) => row.proof_photo_path);
 }
 
+// every proof photo in use, for the orphan file list
+async function findAllPhotoPaths() {
+  const [rows] = await pool.query('SELECT proof_photo_path FROM claims WHERE proof_photo_path IS NOT NULL');
+  return rows.map((row) => row.proof_photo_path);
+}
+
 // Approving is three writes in one transaction: approve this claim, reject the other pending ones, mark the item
 // claimed. The item row is locked first so two approvals cannot both win. Returns false if the claim is no longer
 // pending, the item not open, or the user not the finder; else who was approved and who was rejected (to notify).
@@ -163,5 +169,5 @@ async function rejectApprovedForItem(itemId, db = pool) {
 
 module.exports = {
   create, findById, findByItem, findByClaimant, findAllByClaimant, findFinderContact,
-  findPhotoPathsByItem, approve, reject, rejectApprovedForItem,
+  findPhotoPathsByItem, findAllPhotoPaths, approve, reject, rejectApprovedForItem,
 };

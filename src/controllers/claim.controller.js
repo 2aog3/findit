@@ -1,7 +1,7 @@
 const { can } = require('../config/permissions');
 const claimModel = require('../models/claim.model');
 const { validateClaim } = require('../validators/claim.validator');
-const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
+const { cleanPhoto, photoError, savePhoto, removePhoto } = require('../services/photo.service');
 const { UPLOAD_DIR } = require('../config/multer');
 const { canSee, notFoundError } = require('../middleware/item');
 const notifications = require('../services/notification.service');
@@ -22,7 +22,7 @@ async function create(req, res) {
   if (req.uploadError) errors.push(req.uploadError);
   else if (req.file) {
     photo = await cleanPhoto(req.file.buffer);
-    if (!photo) errors.push('The photo must be a JPEG, PNG or WebP image.');
+    if (!photo) errors.push(await photoError(req.file.buffer));
   }
   if (errors.length > 0) {
     req.flash({ errors, old: values });

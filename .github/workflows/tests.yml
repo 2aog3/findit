@@ -142,6 +142,22 @@ jobs:
       - name: The app runs as a normal user, not root
         run: test "$(docker compose exec -T app id -u)" != "0"
 
+      # /home/node belongs to that user, so only the read-only filesystem can stop this write
+      - name: The filesystem is read-only, apart from uploads and /tmp
+        run: |
+          if docker compose exec -T app touch /home/node/probe; then echo "the filesystem is writable"; exit 1; fi
+          docker compose exec -T app touch /tmp/probe
+
+      - name: A photo can still be processed and saved
+        run: |
+          docker compose exec -T app node -e "const sharp = require('sharp'); const p = require('./src/services/photo.service'); sharp({ create: { width: 3000, height: 2000, channels: 3, background: 'blue' } }).jpeg().toBuffer().then(p.cleanPhoto).then(p.savePhoto).then(p.removePhoto).catch((e) => { console.error(e); process.exit(1); })"
+
+      - name: Memory and CPU limits are applied
+        run: |
+          for service in app db; do
+            test "$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}' "$(docker compose ps -q $service)")" = "536870912 1000000000"
+          done
+
       - name: Show the logs if something failed
         if: failure()
         run: docker compose logs --no-color

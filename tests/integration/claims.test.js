@@ -7,6 +7,7 @@ const pool = require('../../src/config/db');
 const { sessionStore } = require('../../src/config/session');
 const { loginAttempts } = require('../../src/config/rate-limit');
 const { UPLOAD_DIR } = require('../../src/config/multer');
+const claimModel = require('../../src/models/claim.model');
 
 const PASSWORD = 'password123';
 const PROOF = 'It has a sticker of a red fox on the back.';
@@ -538,6 +539,27 @@ describe('claim proof photo', () => {
     const saved = await fs.readFile(`${UPLOAD_DIR}/${await photoOf((await claimsOf(itemId))[0].id)}`);
     expect(saved.includes('GPS-SECRET-51N')).toBe(false);
     expect((await sharp(saved).metadata()).exif).toBeUndefined();
+  });
+
+  it('refuses a small file with huge dimensions, and says why', async () => {
+    const itemId = await addItem(finder.id);
+    const bomb = await sharp({ create: { width: 10_001, height: 8, channels: 3, background: '#2440a8' } }).png().toBuffer();
+    await claimWithPhoto(claimant, itemId, { buffer: bomb, name: 'bomb.png' });
+    expect((await claimant.get(`/items/${itemId}`)).text).toContain('The photo is too large');
+    expect(await claimsOf(itemId)).toHaveLength(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  it('deletes the saved proof photo when the database insert fails', async () => {
+    const itemId = await addItem(finder.id);
+    const insert = jest.spyOn(claimModel, 'create').mockRejectedValueOnce(new Error('database down'));
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'a.png' });
+    expect(res.status).toBe(500);
+    expect(insert.mock.calls[0][3]).toMatch(/\.webp$/); // it had been saved
+    expect(await uploads()).toEqual([]);
+    insert.mockRestore();
+    quiet.mockRestore();
   });
 
   it('refuses a text file with an image name, and creates no claim', async () => {

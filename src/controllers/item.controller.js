@@ -6,7 +6,7 @@ const claimModel = require('../models/claim.model');
 const reportModel = require('../models/report.model');
 const notifications = require('../services/notification.service');
 const { rankMatches } = require('../services/match.service');
-const { cleanPhoto, savePhoto, removePhoto, thumbName } = require('../services/photo.service');
+const { cleanPhoto, photoError, savePhoto, removePhoto, thumbName } = require('../services/photo.service');
 const { validateItem, today, createBody, removePhotoBody } = require('../validators/item.validator');
 const { UPLOAD_DIR } = require('../config/multer');
 const { capitalize, toDisplayDate } = require('../config/view-helpers');
@@ -21,7 +21,7 @@ async function checkForm(req) {
   if (req.uploadError) errors.push(req.uploadError);
   else if (req.file) {
     photo = await cleanPhoto(req.file.buffer);
-    if (!photo) errors.push('The photo must be a JPEG, PNG or WebP image.');
+    if (!photo) errors.push(await photoError(req.file.buffer));
   }
   return { values, errors, photo };
 }

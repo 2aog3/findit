@@ -4,8 +4,14 @@ const path = require('path');
 const sharp = require('sharp');
 const { UPLOAD_DIR } = require('../config/multer');
 
-// a small file can unpack into a huge image, so pixels are limited too
+// A small file can unpack into a huge image (an "image bomb"), so the picture's size is limited too, and so
+// is the time spent on it.
+const MAX_SIDE = 10_000;
 const MAX_PIXELS = 50_000_000;
+const TIMEOUT_SECONDS = 10;
+
+const NOT_A_PHOTO = 'The photo must be a JPEG, PNG or WebP image.';
+const TOO_LARGE = 'The photo is too large: at most 10,000 pixels on a side and 50 million pixels in total. Resize it and try again.';
 // longest side in pixels of the stored picture and of the small one cards show
 const FULL_SIZE = 1600;
 const THUMB_SIZE = 480;
@@ -25,21 +31,35 @@ function detectExtension(buffer) {
   return null;
 }
 
+// reads only the header, so it is cheap even for an enormous picture
+async function isTooLarge(buffer) {
+  try {
+    const { width, height } = await sharp(buffer, { limitInputPixels: false }).metadata();
+    return Math.max(width, height) > MAX_SIDE || width * height > MAX_PIXELS;
+  } catch {
+    return false; // damaged: cleanPhoto refuses it
+  }
+}
+
+// what to tell the person when cleanPhoto returned null
+const photoError = async (buffer) => (detectExtension(buffer) && await isTooLarge(buffer) ? TOO_LARGE : NOT_A_PHOTO);
+
 // Re-encodes the picture so only pixels remain: phone photos carry EXIF (GPS), which sharp drops.
 // Every photo becomes a WebP of at most FULL_SIZE, plus a thumbnail.
-// Returns null if it is not a readable JPEG, PNG or WebP.
+// Returns null if it is not a readable JPEG, PNG or WebP, or is too large.
 async function cleanPhoto(buffer) {
-  if (!detectExtension(buffer)) return null;
+  if (!detectExtension(buffer) || await isTooLarge(buffer)) return null;
 
   try {
     const image = sharp(buffer, { limitInputPixels: MAX_PIXELS })
       // the rotation lives in EXIF, so apply it before that is lost
-      .autoOrient();
+      .autoOrient()
+      .timeout({ seconds: TIMEOUT_SECONDS });
     const data = await shrink(image, FULL_SIZE).webp({ quality: 80 }).toBuffer();
-    const thumb = await shrink(sharp(data), THUMB_SIZE).webp({ quality: 75 }).toBuffer();
+    const thumb = await shrink(sharp(data), THUMB_SIZE).timeout({ seconds: TIMEOUT_SECONDS }).webp({ quality: 75 }).toBuffer();
     return { data, thumb, extension: 'webp' };
   } catch {
-    // damaged, or too many pixels
+    // damaged, or it took too long
     return null;
   }
 }
@@ -48,8 +68,14 @@ async function cleanPhoto(buffer) {
 async function savePhoto({ data, thumb, extension }) {
   const fileName = `${crypto.randomBytes(16).toString('hex')}.${extension}`;
   await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOAD_DIR, fileName), data);
-  if (thumb) await fs.writeFile(path.join(UPLOAD_DIR, thumbName(fileName)), thumb);
+  try {
+    await fs.writeFile(path.join(UPLOAD_DIR, fileName), data);
+    if (thumb) await fs.writeFile(path.join(UPLOAD_DIR, thumbName(fileName)), thumb);
+  } catch (error) {
+    // for example a full disk: leave no half-saved photo behind
+    await removePhoto(fileName);
+    throw error;
+  }
   return fileName;
 }
 
@@ -67,5 +93,5 @@ async function removePhoto(fileName) {
 }
 
 module.exports = {
-  detectExtension, cleanPhoto, savePhoto, removePhoto, thumbName,
+  detectExtension, cleanPhoto, photoError, savePhoto, removePhoto, thumbName,
 };

@@ -8,6 +8,8 @@ const pool = require('../../src/config/db');
 const { sessionStore } = require('../../src/config/session');
 const { loginAttempts } = require('../../src/config/rate-limit');
 const { UPLOAD_DIR } = require('../../src/config/multer');
+const itemModel = require('../../src/models/item.model');
+const { findOrphanPhotos } = require('../../src/services/orphan.service');
 
 const PASSWORD = 'password123';
 // Small real images, made before the tests run.
@@ -158,6 +160,36 @@ describe('reporting an item', () => {
 
     expect(await countItems()).toBe(0);
     expect(await uploads()).toEqual([]);
+  });
+
+  test('refuses a small file with huge dimensions, and says why', async () => {
+    const bomb = await picture(10_001, 8).png().toBuffer();
+    const res = await postItem(owner, '/items', {}, [[bomb, 'bomb.png']]);
+
+    expect((await owner.get(res.headers.location)).text).toContain('The photo is too large');
+    expect(await countItems()).toBe(0);
+    expect(await uploads()).toEqual([]);
+  });
+
+  test('a failed database insert deletes the saved photo and thumbnail', async () => {
+    const insert = jest.spyOn(itemModel, 'create').mockRejectedValueOnce(new Error('database down'));
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await postItem(owner, '/items', {}, [[PNG, 'a.png']]);
+
+    expect(res.status).toBe(500);
+    expect(insert.mock.calls[0][0].photoPath).toMatch(/\.webp$/); // it had been saved
+    expect(await allFiles()).toEqual([]);
+    insert.mockRestore();
+    quiet.mockRestore();
+  });
+
+  test('the orphan list names files without a database row, and nothing else', async () => {
+    const id = await createItem(owner, {}, [[PNG, 'a.png']]);
+    await fs.writeFile(path.join(UPLOAD_DIR, 'left-over.webp'), 'x');
+    await fs.writeFile(path.join(UPLOAD_DIR, '.gitkeep'), '');
+
+    expect(await findOrphanPhotos()).toEqual(['left-over.webp']);
+    expect((await allFiles())).toContain((await findItem(id)).photo_path);
   });
 
   test('refuses an unknown type', async () => {
