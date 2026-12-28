@@ -1,10 +1,10 @@
 <%- include('../partials/header') %>
-<h1>Suspicious reports</h1>
+<h1>Reports</h1>
 <%- include('../partials/admin-nav', { current: 'reports' }) %>
 
 <%# which reports to list; the reporter's name and email show to admins only %>
 <nav class="tabs" aria-label="Report status">
-  <% [['pending', 'Waiting'], ['dismissed', 'Dismissed'], ['actioned', 'Hidden'], ['all', 'All']].forEach(([name, label]) => { %>
+  <% [['pending', 'Waiting'], ['dismissed', 'Dismissed or handled'], ['actioned', 'Hidden'], ['all', 'All']].forEach(([name, label]) => { %>
     <a href="/admin/reports?status=<%= name %>" <%= filters.status === name ? 'aria-current=true' : '' %>><%= label %></a>
   <% }) %>
 </nav>
@@ -19,6 +19,7 @@
           <p class="admin-row-title">
             <a href="/items/<%= report.item_id %>"><strong><%= report.item_title %></strong></a>
             <span class="tag tag-<%= report.item_type %>"><%= capitalize(report.item_type) %></span>
+            <span class="status <%= report.kind === 'handover' ? 'status-claimed' : 'status-hidden' %>"><%= report.kind === 'handover' ? 'Handover problem' : 'Suspicious' %></span>
             <% if (report.item_is_hidden) { %><span class="status status-hidden">Hidden by admin</span><% } %>
           </p>
           <p class="report-reason"><%= report.reason %></p>
@@ -27,7 +28,7 @@
             · item by <%= report.owner_name %>
           </p>
           <% if (report.status !== 'pending') { %>
-            <p class="admin-row-meta"><span class="status <%= report.status === 'actioned' ? 'status-hidden' : 'status-returned' %>"><%= report.status === 'actioned' ? 'Item hidden' : 'Dismissed' %></span></p>
+            <p class="admin-row-meta"><span class="status <%= report.status === 'actioned' ? 'status-hidden' : 'status-returned' %>"><%= report.status === 'actioned' ? 'Item hidden' : report.kind === 'handover' ? 'Handled' : 'Dismissed' %></span></p>
           <% } %>
         </div>
         <% if (report.status === 'pending') { %>
@@ -35,19 +36,23 @@
             <form method="post" action="/admin/reports/<%= report.id %>/dismiss">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <input type="hidden" name="back" value="<%= back %>">
-              <button class="button button-secondary button-small" type="submit">Dismiss<span class="visually-hidden"> report on <%= report.item_title %></span></button>
+              <button class="button button-secondary button-small" type="submit"><%= report.kind === 'handover' ? 'Mark as handled' : 'Dismiss' %><span class="visually-hidden"> report on <%= report.item_title %></span></button>
             </form>
-            <form method="post" action="/admin/reports/<%= report.id %>/action">
-              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-              <input type="hidden" name="back" value="<%= back %>">
-              <button class="button button-danger button-small" type="submit">Hide item<span class="visually-hidden"> <%= report.item_title %></span></button>
-            </form>
+            <% if (report.kind === 'handover') { %>
+              <a class="button button-secondary button-small" href="/admin/items?id=<%= report.item_id %>">Manage item<span class="visually-hidden"> <%= report.item_title %></span></a>
+            <% } else { %>
+              <form method="post" action="/admin/reports/<%= report.id %>/action">
+                <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                <input type="hidden" name="back" value="<%= back %>">
+                <button class="button button-danger button-small" type="submit">Hide item<span class="visually-hidden"> <%= report.item_title %></span></button>
+              </form>
+            <% } %>
           </div>
         <% } %>
       </li>
     <% }) %>
   </ul>
-  <p class="hint">Dismiss keeps the item as it is. Hide item hides it from everyone but its owner and admins, and closes every waiting report on it.</p>
+  <p class="hint">Dismiss keeps the item as it is. Hide item hides it from everyone but its owner and admins, and closes every waiting suspicious report on it. A handover problem is marked as handled once you have sorted it out.</p>
 <% } else if (total > 0) { %>
   <%- include('../partials/empty-state', {
     icon: 'search',
@@ -59,7 +64,7 @@
   <%- include('../partials/empty-state', {
     icon: 'flag',
     title: filters.status === 'pending' ? 'No reports are waiting' : 'No reports here',
-    text: filters.status === 'pending' ? 'When a student reports an item as suspicious, it shows up here for review.' : 'Nothing has been reviewed in this group yet.',
+    text: filters.status === 'pending' ? 'Suspicious items and handover problems that students report show up here.' : 'Nothing has been reviewed in this group yet.',
     actions: filters.status === 'pending' ? [] : [{ href: '/admin/reports', label: 'Show waiting reports', kind: 'secondary' }],
   }) %>
 <% } %>

@@ -79,10 +79,12 @@ CREATE TABLE IF NOT EXISTS reports (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   item_id     INT UNSIGNED NOT NULL,
   reporter_id INT UNSIGNED NOT NULL,
+  -- suspicious: flag on an open item; handover: problem from the approved claimant of a claimed one
+  kind        ENUM('suspicious', 'handover') NOT NULL DEFAULT 'suspicious',
   reason      VARCHAR(255) NOT NULL,
   status      ENUM('pending', 'dismissed', 'actioned') NOT NULL DEFAULT 'pending',
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_reports_item_reporter (item_id, reporter_id),
+  UNIQUE KEY uq_reports_item_reporter_kind (item_id, reporter_id, kind),
   FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
   FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

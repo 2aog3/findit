@@ -20,6 +20,8 @@ const itemFiltersSchema = z.object({
   status: choice(STATUSES),
   category: choice(CATEGORIES),
   visibility: choice(VISIBILITY),
+  // one item, linked from a report
+  id: idSchema.optional().catch(undefined),
   page: pageSchema,
 });
 

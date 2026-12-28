@@ -188,13 +188,88 @@ describe('reporting an item as suspicious', () => {
     expect(res.headers.location).toMatch(/^\/login/);
     expect(await reportsOn(itemId)).toEqual([]);
   });
+});
 
-  it('can be made on an item in any status', async () => {
-    for (const status of ['claimed', 'returned']) {
-      const itemId = await addItem(owner.id, { status });
-      await report(reporter, itemId);
-      expect(await reportsOn(itemId)).toHaveLength(1);
+// an item with a claim by `claimant`, in the given item and claim status
+async function addClaimed(claimant, itemStatus = 'claimed', claimStatus = 'approved') {
+  const itemId = await addItem(owner.id, { status: itemStatus });
+  await pool.execute(
+    'INSERT INTO claims (item_id, claimant_id, proof, status) VALUES (?, ?, ?, ?)',
+    [itemId, claimant.id, 'My initials are inside.', claimStatus],
+  );
+  return itemId;
+}
+
+const HANDOVER = 'The finder does not answer my messages.';
+
+describe('reports by item status', () => {
+  it('open: stores a suspicious report from a student', async () => {
+    const itemId = await addItem(owner.id);
+    await report(reporter, itemId);
+    expect((await reportsOn(itemId))[0].kind).toBe('suspicious');
+  });
+
+  it('claimed: the approved claimant gets the handover link, and it is stored as a handover problem', async () => {
+    const itemId = await addClaimed(reporter);
+    const page = (await reporter.get(`/items/${itemId}`)).text;
+    expect(page).toContain('Report a problem with the handover');
+    expect(page).not.toContain('Report as suspicious');
+
+    await report(reporter, itemId, HANDOVER);
+    const rows = await reportsOn(itemId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: 'handover', reason: HANDOVER, status: 'pending' });
+    expect((await reporter.get(`/items/${itemId}`)).text).toContain('You reported a problem with the handover.');
+    expect((await owner.get(`/items/${itemId}`)).text).not.toContain(HANDOVER);
+  });
+
+  it('claimed: an admin who is the approved claimant gets the link too', async () => {
+    const itemId = await addClaimed(admin);
+    expect((await admin.get(`/items/${itemId}`)).text).toContain('Report a problem with the handover');
+  });
+
+  it.each([['another student', () => other], ['the finder', () => owner], ['an admin', () => admin]])(
+    'claimed: %s gets no link and cannot report',
+    async (_, who) => {
+      const itemId = await addClaimed(reporter);
+      expect((await who().get(`/items/${itemId}`)).text).not.toContain(`action="/items/${itemId}/report"`);
+      await report(who(), itemId);
+      expect(await reportsOn(itemId)).toEqual([]);
+      expect(await reportModel.create(itemId, who().id, REASON, 'handover')).toBe(false);
+      expect(await reportModel.create(itemId, who().id, REASON, 'suspicious')).toBe(false);
+    },
+  );
+
+  it('claimed: a rejected claimant cannot report', async () => {
+    const itemId = await addClaimed(other, 'claimed', 'rejected');
+    expect((await other.get(`/items/${itemId}`)).text).not.toContain(`action="/items/${itemId}/report"`);
+    await report(other, itemId);
+    expect(await reportsOn(itemId)).toEqual([]);
+  });
+
+  it('returned: nobody gets a link and nothing is stored', async () => {
+    const itemId = await addClaimed(reporter, 'returned');
+    for (const agent of [reporter, other, admin, owner]) {
+      expect((await agent.get(`/items/${itemId}`)).text).not.toContain(`action="/items/${itemId}/report"`);
     }
+    await report(reporter, itemId);
+    await report(other, itemId);
+    expect(await reportsOn(itemId)).toEqual([]);
+    expect(await reportModel.create(itemId, reporter.id, REASON, 'handover')).toBe(false);
+    expect(await reportModel.create(itemId, other.id, REASON, 'suspicious')).toBe(false);
+    expect((await other.get(`/items/${itemId}`)).text).toContain('can no longer be reported');
+  });
+
+  it('a report made while open does not block a handover problem later', async () => {
+    const itemId = await addItem(owner.id);
+    await report(reporter, itemId);
+    await pool.execute("UPDATE items SET status = 'claimed' WHERE id = ?", [itemId]);
+    await pool.execute(
+      "INSERT INTO claims (item_id, claimant_id, proof, status) VALUES (?, ?, 'Mine.', 'approved')",
+      [itemId, reporter.id],
+    );
+    await report(reporter, itemId, HANDOVER);
+    expect((await reportsOn(itemId)).map((row) => row.kind)).toEqual(['suspicious', 'handover']);
   });
 });
 

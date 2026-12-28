@@ -1,22 +1,30 @@
 const pool = require('../config/db');
 const { fullNameSql } = require('./name-sql');
 
-// The WHERE repeats "not your own item", so it holds even if a request skips the controller.
-// Returns false if it failed; a second report by the same student throws ER_DUP_ENTRY.
-async function create(itemId, reporterId, reason) {
+// Who may file each kind, as SQL, so the rules hold even if a request skips the controller.
+const ALLOWED = {
+  // anyone but the owner, while the item is open
+  suspicious: "status = 'open' AND user_id <> ?",
+  // only the approved claimant, while the item is claimed
+  handover: `status = 'claimed' AND EXISTS (SELECT 1 FROM claims
+    WHERE claims.item_id = items.id AND claims.claimant_id = ? AND claims.status = 'approved')`,
+};
+
+// Returns false if a rule failed; a second report of one kind by the same student throws ER_DUP_ENTRY.
+async function create(itemId, reporterId, reason, kind = 'suspicious') {
   const [result] = await pool.execute(
-    `INSERT INTO reports (item_id, reporter_id, reason)
-     SELECT id, ?, ? FROM items WHERE id = ? AND user_id <> ?`,
-    [reporterId, reason, itemId, reporterId],
+    `INSERT INTO reports (item_id, reporter_id, kind, reason)
+     SELECT id, ?, ?, ? FROM items WHERE id = ? AND ${ALLOWED[kind]}`,
+    [reporterId, kind, reason, itemId, reporterId],
   );
   return result.affectedRows === 1;
 }
 
-// this student's report on this item, or null
-async function findByReporter(itemId, reporterId) {
+// this student's report of this kind on this item, or null
+async function findByReporter(itemId, reporterId, kind = 'suspicious') {
   const [rows] = await pool.execute(
-    'SELECT id, reason, status, created_at FROM reports WHERE item_id = ? AND reporter_id = ?',
-    [itemId, reporterId],
+    'SELECT id, reason, status, created_at FROM reports WHERE item_id = ? AND reporter_id = ? AND kind = ?',
+    [itemId, reporterId, kind],
   );
   return rows[0] || null;
 }
@@ -29,7 +37,7 @@ async function searchForAdmin(status, { limit, offset = 0 }) {
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM reports ${where}`, params);
   // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [reports] = await pool.query(
-    `SELECT reports.id, reports.item_id, reports.reason, reports.status, reports.created_at,
+    `SELECT reports.id, reports.item_id, reports.kind, reports.reason, reports.status, reports.created_at,
             items.title AS item_title, items.type AS item_type, items.is_hidden AS item_is_hidden,
             items.photo_path IS NOT NULL AS item_has_photo,
             ${fullNameSql('owner')} AS owner_name,
@@ -48,7 +56,7 @@ async function searchForAdmin(status, { limit, offset = 0 }) {
 // one report with its item title, for the log and checks
 async function findForAdmin(id, db = pool) {
   const [rows] = await db.execute(
-    `SELECT reports.id, reports.item_id, reports.status, items.title AS item_title
+    `SELECT reports.id, reports.item_id, reports.kind, reports.status, items.title AS item_title
      FROM reports JOIN items ON items.id = reports.item_id WHERE reports.id = ?`,
     [id],
   );
@@ -64,10 +72,10 @@ async function decide(id, status, db = pool) {
   return result.affectedRows === 1;
 }
 
-// hiding an item settles its other open reports; returns how many
+// hiding an item settles its other suspicious reports; a handover problem still needs its own answer. Returns how many
 async function actionPendingForItem(itemId, db = pool) {
   const [result] = await db.execute(
-    "UPDATE reports SET status = 'actioned' WHERE item_id = ? AND status = 'pending'",
+    "UPDATE reports SET status = 'actioned' WHERE item_id = ? AND status = 'pending' AND kind = 'suspicious'",
     [itemId],
   );
   return result.affectedRows;

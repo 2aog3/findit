@@ -113,8 +113,6 @@ async function show(req, res) {
   let claims = [];
   let myClaim = null;
   let finderContact = null;
-  // anyone but the owner may report; an existing report is shown, not offered again
-  const myReport = isOwner ? null : await reportModel.findByReporter(item.id, user.id);
 
   // matches: only for the owner of an open item
   if (isOwner && item.status === 'open') {
@@ -128,6 +126,16 @@ async function show(req, res) {
     }
   }
 
+  // open: anyone but the owner may report it. claimed: only the approved claimant. returned: nobody.
+  let reportKind = null;
+  if (!isOwner && item.status === 'open') reportKind = 'suspicious';
+  // an admin sees the claim list instead of "my claim", so look in both
+  else if (item.status === 'claimed' && [myClaim, ...claims].some((c) => c?.claimant_id === user.id && c.status === 'approved')) {
+    reportKind = 'handover';
+  }
+  // an existing report is shown, not offered again
+  const myReport = reportKind ? await reportModel.findByReporter(item.id, user.id, reportKind) : null;
+
   res.render('items/show', {
     title: item.title,
     item,
@@ -137,7 +145,7 @@ async function show(req, res) {
     claims,
     myClaim,
     finderContact,
-    canReport: !isOwner,
+    reportKind,
     myReport,
     canClaim: item.type === 'found' && item.status === 'open' && !isOwner && !myClaim,
     canReturn: item.status === 'claimed' && (isOwner || isAdmin),

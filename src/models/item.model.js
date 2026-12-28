@@ -136,6 +136,7 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
     conditions.push('(items.title LIKE ? OR items.description LIKE ?)');
     params.push(likePattern(filters.q), likePattern(filters.q));
   }
+  if (filters.id) { conditions.push('items.id = ?'); params.push(filters.id); }
   if (filters.type) { conditions.push('items.type = ?'); params.push(filters.type); }
   if (filters.status) { conditions.push('items.status = ?'); params.push(filters.status); }
   if (filters.category) { conditions.push('items.category = ?'); params.push(filters.category); }

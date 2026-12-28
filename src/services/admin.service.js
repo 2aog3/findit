@@ -144,17 +144,22 @@ async function dismissReport(admin, reportId) {
       action: ACTIONS.dismissReport,
       targetType: 'report',
       targetId: reportId,
-      summary: `Dismissed report #${reportId} on ${quote(report.item_title)}`,
+      summary: report.kind === 'handover'
+        ? `Marked handover problem #${reportId} on ${quote(report.item_title)} as handled`
+        : `Dismissed report #${reportId} on ${quote(report.item_title)}`,
     }, db);
     return true;
   });
-  return changed ? ok('Report dismissed. The item stays as it is.') : refuse('That report was already reviewed.');
+  if (!changed) return refuse('That report was already reviewed.');
+  return ok(report.kind === 'handover' ? 'Marked as handled. The item stays as it is.' : 'Report dismissed. The item stays as it is.');
 }
 
 // "take action" hides the item and closes every other pending report on it
 async function actionReport(admin, reportId) {
   const report = await reportModel.findForAdmin(reportId);
   if (!report) return refuse('That report does not exist.');
+  // hiding would cut the claimant off from the finder's contact details
+  if (report.kind === 'handover') return refuse('A handover problem cannot hide the item. Manage the item instead.');
 
   const changed = await inTransaction(async (db) => {
     if (!(await reportModel.decide(reportId, 'actioned', db))) return false;

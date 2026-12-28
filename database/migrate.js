@@ -69,6 +69,12 @@ async function migrate(connection) {
     changed = true;
   }
 
+  // handover problems share the reports queue with suspicious reports
+  if (!(await column(connection, 'kind', 'reports'))) {
+    await connection.query(readSql('migrations/008_report_kind.sql'));
+    changed = true;
+  }
+
   // lockout, session version and two-factor login
   if (!(await column(connection, 'totp_last_counter', 'users'))) {
     await addMissingColumns(connection, [

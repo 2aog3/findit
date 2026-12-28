@@ -196,7 +196,7 @@ describe('the dashboard', () => {
 
   it('shows how many reports are waiting and links to them', async () => {
     const page = (await adminAgent.get('/admin')).text;
-    expect(page).toContain('Suspicious reports waiting');
+    expect(page).toContain('Reports waiting');
     expect(page).toContain('href="/admin/reports"');
   });
 });
@@ -579,6 +579,27 @@ describe('reviewing suspicious reports', () => {
     expect(await logRows('dismiss_report', reportId)).toHaveLength(1);
     expect(await logRows('action_report', reportId)).toEqual([]);
     expect((await adminAgent.get('/admin/reports')).text).toContain('That report was already reviewed.');
+  });
+
+  it('handles a handover problem: no Hide item, "Mark as handled", and a link to manage the item', async () => {
+    const itemId = await addItem(owner.id, { title: 'Handover trouble', status: 'claimed' });
+    const reportId = await addReport(itemId, reporter.id);
+    await pool.execute("UPDATE reports SET kind = 'handover' WHERE id = ?", [reportId]);
+
+    const page = (await adminAgent.get('/admin/reports')).text;
+    expect(page).toContain('Handover problem');
+    expect(page).toContain(`href="/admin/items?id=${itemId}"`);
+    expect(page).not.toContain(`/admin/reports/${reportId}/action`);
+    expect((await adminAgent.get(`/admin/items?id=${itemId}`)).text).toContain('1 item found');
+
+    // a forged "hide" is refused, so the claimant keeps the finder's contact details
+    await post(adminAgent, `/admin/reports/${reportId}/action`);
+    expect(await row('SELECT is_hidden FROM items WHERE id = ?', [itemId])).toEqual({ is_hidden: 0 });
+    expect(await row('SELECT status FROM reports WHERE id = ?', [reportId])).toEqual({ status: 'pending' });
+
+    await post(adminAgent, `/admin/reports/${reportId}/dismiss`);
+    expect(await row('SELECT status FROM reports WHERE id = ?', [reportId])).toEqual({ status: 'dismissed' });
+    expect((await logRows('dismiss_report', reportId))[0].summary).toBe(`Marked handover problem #${reportId} on "Handover trouble" as handled`);
   });
 
   it('answers 404 for a report id that is not a number', async () => {

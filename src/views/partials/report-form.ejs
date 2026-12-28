@@ -1,14 +1,18 @@
-<%# report as suspicious, for everyone but the owner; a small link at the bottom so it never competes with real actions %>
+<%# a report to the admins; a small link at the bottom so it never competes with real actions. Local: reportKind %>
+<%# 'suspicious' (open item, not the owner) or 'handover' (claimed item, the approved claimant only). %>
+<% const handover = reportKind === 'handover'; %>
 <div class="report-box">
   <% if (myReport) { %>
-    <p class="report-done"><%- include('icon', { name: 'flag' }) %>You reported this item. An admin will review it.</p>
+    <p class="report-done"><%- include('icon', { name: 'flag' }) %><%= handover ? 'You reported a problem with the handover. An admin will look into it.' : 'You reported this item. An admin will review it.' %></p>
   <% } else { %>
     <details>
-      <summary>Something wrong with this item? <span>Report it</span></summary>
+      <summary><%= handover ? 'Something wrong with the handover?' : 'Something wrong with this item?' %> <span><%= handover ? 'Report a problem with the handover' : 'Report it' %></span></summary>
       <form class="form" method="post" action="/items/<%= item.id %>/report">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <h2>Report as suspicious</h2>
-        <p>Tell an admin what looks wrong, for example a fake item or a false claim. Your report is not shown to the person who posted it.</p>
+        <h2><%= handover ? 'Problem with the handover' : 'Report as suspicious' %></h2>
+        <p><%= handover
+          ? 'Tell an admin what went wrong, for example the finder does not answer or the item is not yours. The finder does not see your report.'
+          : 'Tell an admin what looks wrong, for example a fake item or a false claim. Your report is not shown to the person who posted it.' %></p>
         <div class="field">
           <label for="reason">Reason</label>
           <textarea id="reason" name="reason" minlength="10" maxlength="255" required><%= values.reason || '' %></textarea>

@@ -93,7 +93,7 @@ async function showReports(req, res) {
     limit: PER_PAGE, offset: (filters.page - 1) * PER_PAGE,
   });
   res.render('admin/reports', {
-    title: 'Suspicious reports',
+    title: 'Reports',
     filters,
     reports,
     total,

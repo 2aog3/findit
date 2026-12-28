@@ -565,7 +565,7 @@ async function main() {
       const accounts = (await sql('SELECT COUNT(*) AS n FROM users'))[0].n;
       assert((await stat('Accounts')) === accounts, 'Accounts does not match the database');
       const waiting = (await sql("SELECT COUNT(*) AS n FROM reports WHERE status = 'pending'"))[0].n;
-      assert(waiting >= 3 && (await stat('Suspicious reports waiting')) === waiting, `waiting reports show ${await stat('Suspicious reports waiting')}, the database has ${waiting}`);
+      assert(waiting >= 3 && (await stat('Reports waiting')) === waiting, `waiting reports show ${await stat('Reports waiting')}, the database has ${waiting}`);
       const claims = (await sql("SELECT COUNT(*) AS n FROM claims WHERE status = 'pending'"))[0].n;
       assert((await stat('Claims waiting')) === claims, 'pending claims do not match');
       assert((await stat('Returned this month')) >= 1, 'no item was returned this month (Rana returned one a moment ago)');
@@ -694,7 +694,7 @@ async function main() {
         assert(entries.some((entry) => expected.test(entry)), `no log entry for ${expected}`);
       }
       assert((await sql("SELECT COUNT(*) AS n FROM admin_actions WHERE summary LIKE 'Deleted item%'"))[0].n === 1, 'the delete was logged more than once');
-      assert((await stat('Suspicious reports waiting')) === (await sql("SELECT COUNT(*) AS n FROM reports WHERE status = 'pending'"))[0].n, 'the waiting count is out of date');
+      assert((await stat('Reports waiting')) === (await sql("SELECT COUNT(*) AS n FROM reports WHERE status = 'pending'"))[0].n, 'the waiting count is out of date');
       await shoot(A, 'admin-dashboard');
     });
 
