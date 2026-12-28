@@ -54,11 +54,12 @@ app.use(express.urlencoded({ extended: false }));
 // order matters: everything below needs the session
 app.use(sessionMiddleware);
 app.use(loadUser);
+// before the photo routes: their error page shows the navbar, whose log out form needs a token
+app.use(csrfLocals);
 app.use(photoRoutes);
 // after the session, so a student is counted alone; below the photo routes so a page of pictures does not use it up
 app.use(siteLimiter);
 app.use(flash);
-app.use(csrfLocals);
 app.use(loadUnreadCount);
 app.use(requireAdminTwoFactor);
 // read on each request, so tests can change them

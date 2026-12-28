@@ -100,8 +100,14 @@ async function renderSettings(req, res, { enabled = req.user.totp_enabled, recov
 
 const show = (req, res) => renderSettings(req, res);
 
+// Needs the password: otherwise someone at an unlocked computer could add their own authenticator
+// and lock the owner out. enable() works only with the secret made here.
 async function start(req, res) {
   if (req.user.totp_enabled) return res.redirect('/profile/2fa');
+  if (!(await bcrypt.compare(String(req.body.current_password || ''), await userModel.findPasswordHash(req.user.id) || ''))) {
+    req.flash({ errors: ['That password is not correct.'] });
+    return res.redirect('/profile/2fa');
+  }
   req.session.totpSetup = { secret: (await totp.newSetup(req.user.email)).secret };
   return res.redirect('/profile/2fa');
 }
@@ -127,7 +133,8 @@ async function enable(req, res) {
   return renderSettings(req, res, { enabled: true, recoveryCodes: codes });
 }
 
-// New recovery codes, after the password or a current code. The old ones stop working.
+// New recovery codes, after a code from the app (or a recovery code). The password alone is not enough:
+// with new codes one could turn two-factor off. The old codes stop working.
 async function regenerate(req, res) {
   const back = (message) => {
     req.flash({ errors: [message] });
@@ -135,13 +142,9 @@ async function regenerate(req, res) {
   };
   if (!req.user.totp_enabled) return back('Turn on two-factor login first.');
 
-  const password = String(req.body.current_password || '');
   const code = String(req.body.code || '');
-  if (!password && !code) return back('Type your password or a code.');
-  const proved = password
-    ? await bcrypt.compare(password, await userModel.findPasswordHash(req.user.id) || '')
-    : Boolean(await checkSecondFactor(req.user.id, code));
-  if (!proved) return back(password ? 'That password is not correct.' : WRONG_CODE);
+  if (!code) return back('Type a code from your app, or a recovery code.');
+  if (!(await checkSecondFactor(req.user.id, code))) return back(WRONG_CODE);
 
   const codes = totp.newRecoveryCodes();
   await userModel.replaceRecoveryCodes(req.user.id, await Promise.all(codes.map(totp.hashRecoveryCode)));

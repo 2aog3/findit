@@ -683,6 +683,17 @@ async function main() {
       await A.goto(`${BASE}/admin/users?q=demo.admin`);
       assert(await rowOf(A, 'demo.admin@findit.local').locator('button').count() === 0, 'an admin account has a Disable button');
     });
+    await step('users: reset a student\'s two-factor login after ticking the box', async () => {
+      // a student with two-factor on; the secret is never read here
+      await sql("UPDATE users SET totp_enabled = TRUE, totp_secret = 'x' WHERE email = 'demo4@findit.local'");
+      await A.goto(`${BASE}/admin/users?q=demo4`);
+      const row = rowOf(A, 'demo4@findit.local');
+      await row.locator('summary').click();
+      await row.locator('input[name=confirm]').check();
+      await submit(A, row.getByRole('button', { name: 'Reset two-factor login' }));
+      assert(/Two-factor login was reset/.test(await flash(A)), `no confirmation: ${await flash(A)}`);
+      assert((await sql("SELECT totp_enabled FROM users WHERE email = 'demo4@findit.local'"))[0].totp_enabled === 0, 'still on');
+    });
     await step('items: hidden ones are listed, hide and unhide change what students see', async () => {
       await A.goto(`${BASE}/admin/items?visibility=hidden`);
       assert(/Knitted beanie/.test(await text(A)), 'the hidden beanie is not listed');
@@ -816,8 +827,10 @@ async function main() {
       assert(/password was changed/.test(await flash(YS)), 'the change was not confirmed');
       passwords.student = 'brand-new-passphrase-1'; // the other demo students share the old one: they are not affected
     });
+    let spareCode; // a recovery code from the first set that stays unused
     await step('two-factor: scan, confirm with a code, save the recovery codes, log in with a code', async () => {
       await YS.goto(`${BASE}/profile/2fa`);
+      await YS.fill('#setup_password', passwords.student);
       await YS.click('button:has-text("Set up")');
       const secret = (await YS.locator('code').first().innerText()).trim();
       assert(/^[A-Z2-7]{16,}$/.test(secret), 'no setup key shown');
@@ -836,6 +849,7 @@ async function main() {
       const saved = await fs.readFile(await download.path(), 'utf8');
       assert(saved.includes(`${EMAILS.yousef}@findit.local`) && codes.every((code) => saved.includes(code)), 'the file lacks the email or a code');
 
+      spareCode = codes[1];
       // a fresh browser must now be asked for the code
       const other = await browser.newContext({ viewport: DESKTOP });
       const page = await other.newPage();
@@ -849,9 +863,9 @@ async function main() {
       await Promise.all([page.waitForURL((url) => url.pathname === '/'), page.click('main form.form button[type=submit]')]);
       await other.close();
     });
-    await step('new recovery codes replace the old ones, after the password', async () => {
+    await step('new recovery codes replace the old ones, after a code', async () => {
       await YS.goto(`${BASE}/profile/2fa`);
-      await YS.fill('#codes_password', passwords.student);
+      await YS.fill('#codes_code', spareCode);
       await YS.click('button:has-text("Generate new recovery codes")');
       assert(await YS.locator('.recovery-codes code').count() === 10, 'no new codes shown');
       assert(/old ones no longer work/.test(await flash(YS)), 'no confirmation');

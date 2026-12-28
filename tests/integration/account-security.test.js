@@ -52,7 +52,7 @@ const codesIn = (res) => [...res.text.matchAll(/<code>([a-z0-9]{4}-[a-z0-9]{4}-[
 
 async function setUpTwoFactor(user) {
   const agent = await signedIn(user);
-  await post(agent, '/profile/2fa/start', {}, '/profile/2fa');
+  await post(agent, '/profile/2fa/start', { current_password: PASSWORD }, '/profile/2fa');
   const page = await agent.get('/profile/2fa');
   const secret = page.text.match(/<code>([A-Z2-7]{16,})<\/code>/)[1];
   const res = await post(agent, '/profile/2fa/enable', { code: codeFor(secret) }, '/profile/2fa');
@@ -291,12 +291,12 @@ describe('recovery codes', () => {
     expect(codesIn(await agent.get('/profile/2fa'))).toEqual([]);
   });
 
-  test.each([['password'], ['code']])('new codes after the %s: the old ones stop working, and it is logged', async (proof) => {
+  test.each([['app code'], ['recovery code']])('new codes after an %s: the old ones stop working, and it is logged', async (proof) => {
     const user = await createUser();
     const { agent, secret, recovery } = await setUpTwoFactor(user);
     clockOffset = 60 * 1000; // the setup code cannot be used twice
 
-    const res = await newCodes(agent, proof === 'password' ? { current_password: PASSWORD } : { code: codeFor(secret) });
+    const res = await newCodes(agent, { code: proof === 'app code' ? codeFor(secret) : recovery[9] });
     const fresh = codesIn(res);
     expect(res.status).toBe(200);
     expect(fresh).toHaveLength(10);
@@ -311,7 +311,7 @@ describe('recovery codes', () => {
     }
   });
 
-  test.each([[{}], [{ current_password: 'not-the-password' }], [{ code: '000000' }]])('refuses %j and keeps the old codes', async (fields) => {
+  test.each([[{}], [{ current_password: PASSWORD }], [{ code: '000000' }]])('refuses %j and keeps the old codes', async (fields) => {
     const user = await createUser();
     const { agent, recovery } = await setUpTwoFactor(user);
     const res = await newCodes(agent, fields);
@@ -325,7 +325,7 @@ describe('recovery codes', () => {
 
   test('needs a CSRF token', async () => {
     const { agent } = await setUpTwoFactor(await createUser());
-    expect((await agent.post('/profile/2fa/codes').type('form').send({ current_password: PASSWORD })).status).toBe(403);
+    expect((await agent.post('/profile/2fa/codes').type('form').send({ code: '000000' })).status).toBe(403);
   });
 
   test('warns when 3 or fewer codes are left', async () => {
@@ -344,6 +344,31 @@ describe('recovery codes', () => {
 });
 
 describe('two-factor login', () => {
+  test.each([[{}], [{ current_password: 'not-the-password' }]])('setup does not start without the password: %j', async (fields) => {
+    const agent = await signedIn(await createUser());
+    await post(agent, '/profile/2fa/start', fields, '/profile/2fa');
+    const page = (await agent.get('/profile/2fa')).text;
+
+    expect(page).toContain('That password is not correct.');
+    expect(page).not.toMatch(/<code>[A-Z2-7]{16,}<\/code>/);
+    // and there is no secret to confirm
+    await post(agent, '/profile/2fa/enable', { code: '000000' }, '/profile/2fa');
+    expect((await agent.get('/profile/2fa')).text).not.toContain('not correct');
+  });
+
+  test('an admin without it cannot fetch photos, and the refusal is an ordinary error page', async () => {
+    settings.requireAdminTwoFactor = true;
+    const agent = await signedIn(await createUser('admin'));
+    for (const path of ['/items/1/photo', '/claims/1/photo']) {
+      const res = await agent.get(path);
+      expect(res.status).toBe(403);
+      expect(res.text).toContain('Not allowed');
+    }
+    // the navbar's log out form on that page needs a token even here
+    const student = await signedIn(await createUser());
+    const missing = await student.get('/items/999999/photo');
+    expect([missing.status, missing.text.includes('Page not found'), missing.text.includes('ReferenceError')]).toEqual([404, true, false]);
+  });
   test('setup shows recovery codes once, and turns two-factor on', async () => {
     const user = await createUser();
     const { recovery, agent } = await setUpTwoFactor(user);
@@ -361,7 +386,7 @@ describe('two-factor login', () => {
 
   test('a wrong code at setup does not turn it on', async () => {
     const agent = await signedIn(await createUser());
-    await post(agent, '/profile/2fa/start', {}, '/profile/2fa');
+    await post(agent, '/profile/2fa/start', { current_password: PASSWORD }, '/profile/2fa');
     await post(agent, '/profile/2fa/enable', { code: '000000' }, '/profile/2fa');
 
     expect((await agent.get('/profile/2fa')).text).toContain('not correct');

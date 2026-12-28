@@ -62,6 +62,30 @@ async function setUserActive(admin, userId, active) {
   return ok(active ? 'Account enabled.' : 'Account disabled. They are logged out and cannot log in.');
 }
 
+// For a student who lost both the phone and the recovery codes: afterwards the password alone logs in.
+// `confirmed` is the tick box on the form. Students only, never an admin account.
+async function resetTwoFactor(admin, userId, confirmed) {
+  const user = await userModel.findById(userId);
+  if (!user) return refuse('That account does not exist.');
+  if (user.role !== 'student') return refuse('Two-factor login of an admin account cannot be reset here.');
+  if (!confirmed) return refuse('Tick the box to confirm the reset.');
+
+  const changed = await inTransaction(async (db) => {
+    if (!(await userModel.resetTotpForStudent(userId, db))) return false;
+    await adminLog.record({
+      adminId: admin.id,
+      action: ACTIONS.resetTwoFactor,
+      targetType: 'user',
+      targetId: userId,
+      summary: `Reset two-factor login of ${clip(user.name, 60)} (${clip(user.email, 80)})`,
+    }, db);
+    return true;
+  });
+  if (!changed) return refuse('That account does not have two-factor login on.');
+  await securityLog.record(EVENTS.adminResetTwoFactor, { userId: admin.id, detail: `account #${userId}` });
+  return ok('Two-factor login was reset. They are logged out and can log in with their password.');
+}
+
 async function setItemHidden(admin, itemId, hidden) {
   const item = await itemModel.findById(itemId);
   if (!item) return refuse('That item does not exist.');
@@ -179,5 +203,5 @@ async function actionReport(admin, reportId) {
 }
 
 module.exports = {
-  setUserActive, setItemHidden, setItemStatus, deleteItem, dismissReport, actionReport,
+  setUserActive, resetTwoFactor, setItemHidden, setItemStatus, deleteItem, dismissReport, actionReport,
 };

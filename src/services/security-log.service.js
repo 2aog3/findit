@@ -15,6 +15,7 @@ const EVENTS = {
   passwordChanged: 'password_changed',
   adminDisabledUser: 'admin_disabled_user',
   adminEnabledUser: 'admin_enabled_user',
+  adminResetTwoFactor: 'admin_reset_two_factor',
   adminDeletedItem: 'admin_deleted_item',
 };
 
@@ -31,6 +32,7 @@ const LABELS = {
   password_changed: 'Password changed',
   admin_disabled_user: 'Admin disabled an account',
   admin_enabled_user: 'Admin enabled an account',
+  admin_reset_two_factor: 'Admin reset two-factor login',
   admin_deleted_item: 'Admin deleted an item',
 };
 

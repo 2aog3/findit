@@ -108,6 +108,7 @@ describe('who can open the admin area', () => {
   const actions = [
     '/admin/users/1/disable', '/admin/users/1/enable', '/admin/items/1/hide', '/admin/items/1/unhide',
     '/admin/items/1/status', '/admin/items/1/delete', '/admin/reports/1/dismiss', '/admin/reports/1/action',
+    '/admin/users/1/reset-2fa',
   ];
 
   it('sends a visitor to the log in page', async () => {
@@ -629,5 +630,63 @@ describe('the pages escape what users typed', () => {
     const res = await adminAgent.get('/admin/items?page=99999');
     expect(res.status).toBe(200);
     expect(res.text).toContain('There is no page 99999');
+  });
+});
+
+describe('resetting two-factor login', () => {
+  const turnOn = async (userId) => {
+    await pool.execute("UPDATE users SET totp_enabled = TRUE, totp_secret = 'x', totp_last_counter = 1 WHERE id = ?", [userId]);
+    await pool.execute("INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, 'x')", [userId]);
+  };
+  const state = (userId) => row(
+    `SELECT totp_enabled, totp_secret, session_version,
+            (SELECT COUNT(*) FROM recovery_codes WHERE user_id = users.id) AS codes
+     FROM users WHERE id = ?`,
+    [userId],
+  );
+  const reset = (userId, fields = { confirm: '1' }) => post(adminAgent, `/admin/users/${userId}/reset-2fa`, fields);
+  const message = async () => (await adminAgent.get('/admin/users')).text;
+
+  it('turns it off, removes the codes, ends their sessions and logs it', async () => {
+    const user = await createUser('Lara', 'Lostphone');
+    const agent = await signIn(user);
+    await turnOn(user.id);
+    expect(await message()).toContain(`/admin/users/${user.id}/reset-2fa`);
+
+    await reset(user.id);
+    expect(await state(user.id)).toMatchObject({ totp_enabled: 0, totp_secret: null, session_version: 1, codes: 0 });
+    expect((await agent.get('/items')).headers.location).toBe('/login');
+    expect(await logRows('reset_two_factor', user.id)).toHaveLength(1);
+    const [events] = await pool.execute("SELECT detail FROM security_events WHERE event = 'admin_reset_two_factor' AND user_id = ?", [admin.id]);
+    expect(events.map((event) => event.detail)).toContain(`account #${user.id}`);
+    expect(await message()).not.toContain(`/admin/users/${user.id}/reset-2fa`);
+  });
+
+  it('changes nothing without the confirmation', async () => {
+    const user = await createUser('Nora', 'Notconfirmed');
+    await turnOn(user.id);
+    await reset(user.id, {});
+
+    expect(await state(user.id)).toMatchObject({ totp_enabled: 1, session_version: 0, codes: 1 });
+    expect(await message()).toContain('Tick the box to confirm');
+  });
+
+  it('is never allowed on an admin account, the own one included', async () => {
+    for (const target of [otherAdmin, admin]) {
+      await turnOn(target.id);
+      expect(await message()).not.toContain(`/admin/users/${target.id}/reset-2fa`);
+      await reset(target.id);
+      expect(await state(target.id)).toMatchObject({ totp_enabled: 1, codes: 1 });
+      expect(await logRows('reset_two_factor', target.id)).toHaveLength(0);
+      await pool.execute('UPDATE users SET totp_enabled = FALSE, totp_secret = NULL, totp_last_counter = NULL WHERE id = ?', [target.id]);
+      await pool.execute('DELETE FROM recovery_codes WHERE user_id = ?', [target.id]);
+    }
+  });
+
+  it('logs nothing for an account without two-factor login', async () => {
+    const user = await createUser('Wafa', 'Without');
+    await reset(user.id);
+    expect(await message()).toContain('does not have two-factor login');
+    expect(await logRows('reset_two_factor', user.id)).toHaveLength(0);
   });
 });

@@ -103,7 +103,8 @@ async function findAllPhotoPaths() {
 
 // Approving is three writes in one transaction: approve this claim, reject the other pending ones, mark the item
 // claimed. The item row is locked first so two approvals cannot both win. Returns false if the claim is no longer
-// pending, the item not open, or the user not the finder; else who was approved and who was rejected (to notify).
+// pending, the item not open or hidden by an admin, or the user not the finder; else who was approved and who was
+// rejected (to notify). Approval shares contact details, so a hidden (perhaps fake) item must never get one.
 async function approve(claimId, finderId) {
   const connection = await pool.getConnection();
   try {
@@ -112,7 +113,7 @@ async function approve(claimId, finderId) {
       `SELECT claims.item_id, claims.claimant_id
        FROM claims JOIN items ON items.id = claims.item_id
        WHERE claims.id = ? AND claims.status = 'pending'
-         AND items.user_id = ? AND items.status = 'open'
+         AND items.user_id = ? AND items.status = 'open' AND items.is_hidden = FALSE
        FOR UPDATE`,
       [claimId, finderId],
     );

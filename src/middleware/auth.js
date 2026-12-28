@@ -46,9 +46,16 @@ function authorize(permission) {
 // An admin must have two-factor login. Until it is on, the only pages open are the setup page,
 // log out and the health check, so a stolen admin password alone is not enough.
 const OPEN_TO_UNPROTECTED_ADMIN = /^\/(profile\/2fa(\/|$)|logout$|healthz$)/;
+const needsTwoFactorSetup = (user) => Boolean(settings.requireAdminTwoFactor && user && user.role === 'admin' && !user.totp_enabled);
+
+// for the photo routes, which come before the flash middleware: refused outright, there is no page to redirect to
+function blockUnprotectedAdmin(req, res, next) {
+  if (needsTwoFactorSetup(req.user)) return next(Object.assign(new Error('Two-factor setup needed'), { status: 403 }));
+  return next();
+}
+
 function requireAdminTwoFactor(req, res, next) {
-  const needs = settings.requireAdminTwoFactor && req.user && req.user.role === 'admin' && !req.user.totp_enabled;
-  if (!needs || OPEN_TO_UNPROTECTED_ADMIN.test(req.path)) return next();
+  if (!needsTwoFactorSetup(req.user) || OPEN_TO_UNPROTECTED_ADMIN.test(req.path)) return next();
   req.flash({ errors: ['Admin accounts need two-factor login. Set it up to continue.'] });
   return res.redirect('/profile/2fa');
 }
@@ -60,5 +67,5 @@ function requireGuest(req, res, next) {
 }
 
 module.exports = {
-  loadUser, requireLogin, authorize, requireGuest, requireAdminTwoFactor, sessionStillValid,
+  loadUser, requireLogin, authorize, requireGuest, requireAdminTwoFactor, blockUnprotectedAdmin, sessionStillValid,
 };

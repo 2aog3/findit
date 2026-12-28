@@ -3,7 +3,9 @@ const { z, asText, formErrors } = require('./schema');
 const { validateName } = require('./name.validator');
 const { passwordSchema } = require('./password.validator');
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Only letters, digits and . _ + - before the @: other characters such as ? and & would change what a
+// mailto: link does when someone clicks the address.
+const EMAIL_PATTERN = /^[a-z0-9._+-]+@[^\s@]+\.[^\s@]+$/i;
 const INVALID_EMAIL = 'Enter a valid email address.';
 
 function normalizeEmail(value) {

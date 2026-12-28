@@ -202,6 +202,23 @@ describe('approving and rejecting', () => {
     expect((await itemRow(itemId)).status).toBe('claimed');
   });
 
+  it('cannot approve a claim on an item an admin has hidden, so no contact details are shared', async () => {
+    const itemId = await addItem(finder.id);
+    const claim = await addClaim(itemId, claimant.id);
+    await pool.execute('UPDATE items SET is_hidden = TRUE WHERE id = ?', [itemId]);
+
+    const page = (await finder.get(`/items/${itemId}`)).text;
+    expect(page).toContain('An admin has hidden this item');
+    expect(page).not.toContain(`/claims/${claim}/approve`);
+
+    await post(finder, `/claims/${claim}/approve`);
+    expect((await claimRow(claim)).status).toBe('pending');
+    expect((await itemRow(itemId)).status).toBe('open');
+    const after = (await finder.get(`/items/${itemId}`)).text;
+    expect(after).toContain('can no longer be approved');
+    expect(after).not.toContain('mailto:');
+  });
+
   it('does not touch claims on other items', async () => {
     const itemId = await addItem(finder.id);
     const otherItem = await addItem(finder.id);

@@ -3,6 +3,7 @@
 const ACTIONS = {
   disableUser: 'disable_user',
   enableUser: 'enable_user',
+  resetTwoFactor: 'reset_two_factor',
   hideItem: 'hide_item',
   unhideItem: 'unhide_item',
   deleteItem: 'delete_item',

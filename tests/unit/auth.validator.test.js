@@ -43,6 +43,15 @@ describe('validateRegistration', () => {
     expect(errors).toHaveLength(1);
   });
 
+  test.each(['a?bcc=x%40evil.com&y=@gju.edu.jo', 'a&b@gju.edu.jo', 'a,b@gju.edu.jo', 'a;b@gju.edu.jo'])(
+    'rejects %s: such characters would change a mailto: link',
+    (email) => { expect(validateRegistration({ ...valid, email }).errors).toContain('Enter a valid email address.'); },
+  );
+
+  test('accepts letters, digits and . _ + - before the @', () => {
+    expect(validateRegistration({ ...valid, email: 'a.b_c+d-4@gju.edu.jo' }).errors).toEqual([]);
+  });
+
   test('names the required domain in the message', () => {
     expect(validateRegistration({ ...valid, email: 'sara@gmail.com' }).errors[0]).toContain('@gju.edu.jo');
   });

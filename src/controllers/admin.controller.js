@@ -63,6 +63,8 @@ async function showUsers(req, res) {
 const disableUser = (req, res) => act(req, res, '/admin/users', (adminUser, id) => admin.setUserActive(adminUser, id, false));
 const enableUser = (req, res) => act(req, res, '/admin/users', (adminUser, id) => admin.setUserActive(adminUser, id, true));
 
+const resetTwoFactor = (req, res) => act(req, res, '/admin/users', (adminUser, id) => admin.resetTwoFactor(adminUser, id, req.body.confirm === '1'));
+
 async function showItems(req, res) {
   const filters = req.valid.query;
   const { items, total } = await itemModel.searchForAdmin(filters, {
@@ -124,6 +126,6 @@ async function showSecurity(req, res) {
 
 module.exports = {
   showSecurity,
-  dashboard, showUsers, disableUser, enableUser, showItems, hideItem, unhideItem, changeStatus,
+  dashboard, showUsers, disableUser, enableUser, resetTwoFactor, showItems, hideItem, unhideItem, changeStatus,
   deleteItem, showReports, dismissReport, actionReport,
 };

@@ -29,15 +29,11 @@
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
   <div>
     <h2>New recovery codes</h2>
-    <p class="panel-intro">The old codes stop working. Type your password, or a code from your app.</p>
+    <p class="panel-intro">The old codes stop working. Type a code from your app, or one of your recovery codes.</p>
   </div>
   <div class="field">
-    <label for="codes_password">Password</label>
-    <input id="codes_password" name="current_password" type="password" autocomplete="current-password">
-  </div>
-  <div class="field">
-    <label for="codes_code">Or a code</label>
-    <input id="codes_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20">
+    <label for="codes_code">Code</label>
+    <input id="codes_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
   </div>
   <button class="button" type="submit">Generate new recovery codes</button>
 </form>
@@ -82,8 +78,12 @@
 <section class="panel">
   <h2>Add a second step to your login</h2>
   <p class="panel-intro">After your password, the site asks for a 6-digit code from an app on your phone.<%= required ? ' Admin accounts must have it.' : '' %></p>
-  <form method="post" action="/profile/2fa/start">
+  <form class="form" method="post" action="/profile/2fa/start">
     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <div class="field">
+      <label for="setup_password">Your password</label>
+      <input id="setup_password" name="current_password" type="password" autocomplete="current-password" required>
+    </div>
     <button class="button" type="submit">Set up</button>
   </form>
 </section>

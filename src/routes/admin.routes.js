@@ -18,6 +18,8 @@ router.get('/users', validate({ query: userFiltersSchema }), adminController.sho
 router.post('/users/:id/disable', validate({ params: idParams }), verifyCsrf, adminController.disableUser);
 router.post('/users/:id/enable', validate({ params: idParams }), verifyCsrf, adminController.enableUser);
 
+router.post('/users/:id/reset-2fa', validate({ params: idParams }), verifyCsrf, adminController.resetTwoFactor);
+
 router.get('/items', validate({ query: itemFiltersSchema }), adminController.showItems);
 router.post('/items/:id/hide', validate({ params: idParams }), verifyCsrf, adminController.hideItem);
 router.post('/items/:id/unhide', validate({ params: idParams }), verifyCsrf, adminController.unhideItem);

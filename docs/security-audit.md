@@ -50,6 +50,25 @@ Runs in CI against the app started with Docker Compose (`.github/workflows/tests
 
 The scan is unauthenticated, so it covers the public pages; the logged-in and admin pages are covered by the integration tests.
 
+## Code review, December 2026
+
+A review of the whole codebase (application, database scripts, Docker and workflows), by reading the code.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Medium | The owner of an item an admin had hidden could still approve a claim and so get the claimant's email and number. | Fixed: `claimModel.approve` refuses hidden items and the button is gone. `claims.test.js`. |
+| 2 | Medium | Two-factor could be turned on without the password, so anyone at an unlocked session could lock the owner out. | Fixed: setup needs the password. `account-security.test.js`. |
+| 3 | Medium | Registration does not check that a person owns the `@gju.edu.jo` address. | Accepted limit: needs an email verification link (see the README). |
+| 4 | Low | An admin without two-factor could still fetch item and proof photos. A stolen admin password is enough until the admin has enrolled. | Photos fixed (403 until enrolled). The second part is accepted: enrol right after deployment. `account-security.test.js`. |
+| 5 | Low | The password alone could replace the recovery codes, which can then turn two-factor off. | Fixed: a code from the app or a recovery code is required. |
+| 6 | Low | An email such as `a?bcc=...@gju.edu.jo` added hidden recipients to the contact link. | Fixed: only letters, digits and `. _ + -` before the `@`. `auth.validator.test.js`. |
+| 7 | Low | The Docker app container held the database root password and the admin password. | Fixed: a one-off `setup` service gets them. Checked by the CI `docker` job. |
+| 8 | Low | Docker published plain HTTP on every network interface. | Fixed: bound to `127.0.0.1`. Checked by the CI `docker` job. |
+
+While fixing 4: an error on a photo address crashed the error page for a logged-in user (outside production this showed a stack trace). Fixed.
+
+The admin reset of a student's two-factor login (for a lost phone and lost codes) was added afterwards. It needs a confirmation, ends the student's sessions, is written to both logs and refuses admin accounts. The admin must make sure it is really the student asking: afterwards the password alone logs in.
+
 ## Known limits
 
 - Registration reveals whether an email is already registered, and the `@gju.edu.jo` rule checks text only. Email verification would close both (see the README).

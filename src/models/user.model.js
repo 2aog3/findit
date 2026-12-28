@@ -63,7 +63,7 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM users WHERE ${where}`, params);
   // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [users] = await pool.query(
-    `SELECT users.id, ${fullNameSql('users')} AS name, users.email, users.role, users.is_active,
+    `SELECT users.id, ${fullNameSql('users')} AS name, users.email, users.role, users.is_active, users.totp_enabled,
             users.created_at, (SELECT COUNT(*) FROM items WHERE items.user_id = users.id) AS item_count
      FROM users WHERE ${where}
      ORDER BY users.created_at DESC, users.id DESC LIMIT ? OFFSET ?`,
@@ -166,6 +166,19 @@ async function disableTotp(id) {
   await pool.execute('DELETE FROM recovery_codes WHERE user_id = ?', [id]);
 }
 
+// The admin's reset, for a lost phone and lost codes. The WHERE keeps it to students with two-factor on, even if
+// a request skips the service; the new session_version ends their sessions. `db` is a transaction connection.
+async function resetTotpForStudent(id, db) {
+  const [result] = await db.execute(
+    `UPDATE users SET totp_secret = NULL, totp_enabled = FALSE, totp_last_counter = NULL, session_version = session_version + 1
+     WHERE id = ? AND role = 'student' AND totp_enabled = TRUE`,
+    [id],
+  );
+  if (result.affectedRows !== 1) return false;
+  await db.execute('DELETE FROM recovery_codes WHERE user_id = ?', [id]);
+  return true;
+}
+
 async function findUnusedRecoveryCodes(id) {
   const [rows] = await pool.execute('SELECT id, code_hash FROM recovery_codes WHERE user_id = ? AND used_at IS NULL', [id]);
   return rows;
@@ -183,7 +196,7 @@ async function countRecoveryCodes(id) {
 }
 
 module.exports = {
-  replaceRecoveryCodes, registerFailedLogin, clearFailedLogins, findPasswordHash, setPassword, bumpSessionVersion, findTotp, saveTotpCounter,
+  replaceRecoveryCodes, resetTotpForStudent, registerFailedLogin, clearFailedLogins, findPasswordHash, setPassword, bumpSessionVersion, findTotp, saveTotpCounter,
   enableTotp, disableTotp, findUnusedRecoveryCodes, useRecoveryCode, countRecoveryCodes,
   findByEmail, findById, create, findPhone, updatePhone, updateName, searchForAdmin, setActive,
 };

@@ -52,6 +52,18 @@
               <button class="button button-secondary button-small" type="submit">Enable<span class="visually-hidden"> <%= user.name %></span></button>
             </form>
           <% } %>
+          <% if (user.role === 'student' && user.totp_enabled) { %>
+            <details class="delete-box">
+              <summary>Reset two-factor<span class="visually-hidden"> of <%= user.name %></span></summary>
+              <form method="post" action="/admin/users/<%= user.id %>/reset-2fa">
+                <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                <input type="hidden" name="back" value="<%= back %>">
+                <p class="hint">For a lost phone and lost recovery codes. Their password alone will log in, and they are logged out everywhere.</p>
+                <label class="check"><input type="checkbox" name="confirm" value="1" required> I checked that it is really them asking</label>
+                <button class="button button-danger button-small" type="submit">Reset two-factor login</button>
+              </form>
+            </details>
+          <% } %>
         </div>
       </li>
     <% }) %>

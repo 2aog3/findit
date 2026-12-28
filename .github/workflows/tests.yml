@@ -139,6 +139,13 @@ jobs:
           curl --fail --silent http://localhost:3000/healthz
           curl --fail --silent http://localhost:3000/login | grep -q "Log in"
 
+      - name: Only the one-off setup had the root and admin passwords, and the port is local only
+        run: |
+          for name in DB_ADMIN_PASSWORD ADMIN_PASSWORD; do
+            if docker compose exec -T app printenv "$name" > /dev/null; then echo "the app has $name"; exit 1; fi
+          done
+          test "$(docker compose port app 3000)" = "127.0.0.1:3000"
+
       - name: The app runs as a normal user, not root
         run: test "$(docker compose exec -T app id -u)" != "0"
 

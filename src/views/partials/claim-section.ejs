@@ -56,11 +56,14 @@
             <%- include('contact', { name: claim.claimant_name, email: claim.claimant_email, phone: claim.claimant_phone, firstName: currentUser.first_name, itemTitle: item.title }) %>
           <% } %>
           <% if (isOwner && claim.status === 'pending' && item.status === 'open') { %>
+            <% if (item.is_hidden) { %><p class="hint">An admin has hidden this item, so no claim can be approved.</p><% } %>
             <div class="actions">
+              <% if (!item.is_hidden) { %>
               <form method="post" action="/claims/<%= claim.id %>/approve">
                 <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
                 <button class="button" type="submit">Approve</button>
               </form>
+              <% } %>
               <form method="post" action="/claims/<%= claim.id %>/reject">
                 <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
                 <button class="button button-danger" type="submit">Reject</button>
