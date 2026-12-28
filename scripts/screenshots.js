@@ -125,8 +125,30 @@ async function narrowProblems(page, urls) {
         const tops = [...range.getClientRects()].filter((box) => box.width > 1 && box.height > 8).map((box) => box.top + box.height / 2);
         return tops.length > 0 && Math.max(...tops) - Math.min(...tops) > 14;
       }).map((el) => el.textContent.trim());
-      return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, wrapped };
+      // WCAG AA contrast and a 12px floor for every piece of text; tags are skipped (their colour is a gradient)
+      const rgb = (value) => (value.match(/[\d.]+/g) || []).map(Number);
+      const light = (colour) => colour.slice(0, 3).map((part) => part / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0);
+      const behind = (el) => {
+        for (let node = el; node; node = node.parentElement) {
+          const colour = rgb(getComputedStyle(node).backgroundColor);
+          if (colour.length === 3 || colour[3] > 0.5) return colour;
+        }
+        return [255, 255, 255];
+      };
+      const hard = [...document.querySelectorAll('body *')].filter((el) => {
+        const hasText = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+        if (!hasText || el.getClientRects().length === 0 || el.closest('.tag, .tag-cta, .photo-none, .visually-hidden, .skip-link, option')) return false;
+        const style = getComputedStyle(el);
+        const size = parseFloat(style.fontSize);
+        const [a, b] = [light(rgb(style.color)), light(behind(el))];
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        return size < 12 || ratio < (size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5);
+      }).map((el) => `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 30)}"`);
+      return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, wrapped, hard };
     });
+    if (result.hard.length > 0) found.push(`${url} hard to read: ${[...new Set(result.hard)].slice(0, 4).join(', ')}`);
     if (result.overflow > 0) found.push(`${url} scrolls sideways by ${result.overflow}px`);
     if (result.wrapped.length > 0) found.push(`${url} wraps: ${result.wrapped.join(', ')}`);
   }
@@ -720,6 +742,22 @@ async function main() {
         assert(!left, `${file} was not deleted from the upload folder`);
       }
     });
+    await step('pagination, "Cancel" and "Clear filters" go where they say', async () => {
+      await A.goto(`${BASE}/items?status=any`);
+      await Promise.all([A.waitForURL(/page=2/), A.getByRole('link', { name: 'Next' }).click()]);
+      await Promise.all([A.waitForURL(/page=1/), A.getByRole('link', { name: 'Previous' }).click()]);
+      await Promise.all([A.waitForURL(`${BASE}/items`), A.getByRole('link', { name: 'Clear filters' }).click()]);
+      await A.goto(`${BASE}/items/new?type=lost`);
+      await Promise.all([A.waitForURL(`${BASE}/`), A.getByRole('link', { name: 'Cancel' }).click()]);
+    });
+    await step('a handover problem: "Manage item" lists that item, "Mark as handled" closes it', async () => {
+      await A.goto(`${BASE}/admin/reports`);
+      await Promise.all([A.waitForURL(/\/admin\/items\?id=\d+/), rowOf(A, 'Toyota car key').getByRole('link', { name: /Manage item/ }).click()]);
+      assert(await A.locator('.admin-row').count() === 1, 'the link does not list just that item');
+      await A.goto(`${BASE}/admin/reports`);
+      await submit(A, rowOf(A, 'Toyota car key').getByRole('button', { name: /Mark as handled/ }));
+      assert(/Marked as handled/.test(await flash(A)), `no confirmation: ${await flash(A)}`);
+    });
     await step('reports: see the item, reason and reporter; dismiss one, hide the item of another', async () => {
       await A.goto(`${BASE}/admin/reports`);
       const chem = rowOf(A, 'Chemistry textbook');
@@ -818,6 +856,14 @@ async function main() {
       assert(await YS.locator('.recovery-codes code').count() === 10, 'no new codes shown');
       assert(/old ones no longer work/.test(await flash(YS)), 'no confirmation');
     });
+    await step('two-factor can be turned off with the password and a recovery code', async () => {
+      const fresh = await YS.locator('.recovery-codes code').first().innerText();
+      await YS.goto(`${BASE}/profile/2fa`);
+      await YS.fill('#current_password', passwords.student);
+      await YS.fill('#code', fresh);
+      await YS.click('button:has-text("Turn off two-factor login")');
+      assert(/Two-factor login is off/.test(await flash(YS)), `not turned off: ${await flash(YS)}`);
+    });
     await step('the admin sees the security log, with failed logins and no passwords', async () => {
       await A.goto(`${BASE}/admin/security`);
       const page = await text(A);
@@ -839,7 +885,7 @@ async function main() {
         const { count, broken } = await crawl(page || guestPage, start);
         assert(broken.length === 0, `${broken.length} of ${count} are broken: ${broken.slice(0, 5).join('; ')}`);
       });
-      await step(`${role}: no sideways scrolling or wrapped buttons at 320px`, async () => {
+      await step(`${role}: readable at 320px, no sideways scrolling or wrapped buttons`, async () => {
         const own = (await (page || guestPage).request.get(`${BASE}/items`)).url().endsWith('/login') ? [] : [`/items/${await idOf('Toyota car key')}`, `/items/${await idOf('Black Samsung phone')}`];
         const found = await narrowProblems(page || guestPage, [...start, ...own]);
         assert(found.length === 0, found.join('; '));

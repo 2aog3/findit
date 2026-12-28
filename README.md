@@ -2,11 +2,11 @@
 
 [![tests](https://github.com/2aog3/findit/actions/workflows/tests.yml/badge.svg)](https://github.com/2aog3/findit/actions/workflows/tests.yml)
 
-A web app where students at the German Jordanian University (GJU) report lost and found items, get suggested matches, claim what is theirs with proof, and follow each item until it is handed back. Admins moderate users, items and suspicious reports.
+A web app where students at the German Jordanian University (GJU) report lost and found items, get suggested matches, claim what is theirs with proof, and follow each item until it is handed back. Admins moderate users, items and reports.
 
 CS342 Software Engineering course project, and a portfolio project.
 
-![FindIt home page: two luggage-tag buttons to report a lost or found item, and the latest open items](docs/screenshots/home-desktop.png)
+![FindIt home page: two luggage-tag buttons to report a lost or found item, and the recently found and recently lost items](docs/screenshots/home-desktop.png)
 
 > The screenshots in this README use made-up items drawn for the purpose. No real student data is in this repository.
 
@@ -23,7 +23,7 @@ Today, lost and found at GJU lives in a WhatsApp group. Every post is a photo an
 | You guess who owns it | Suggested matches with a score and the reasons for it |
 | "That's mine" in public | A claim with private proof that only the finder, the claimant and admins can read |
 | Phone numbers in public | Contact details are shared only after the finder approves a claim, and only with that claimant |
-| Nobody moderates | Admins can hide an item, disable an account and review suspicious reports |
+| Nobody moderates | Admins can hide an item, disable an account and review reports |
 
 Places are real GJU places: a campus (Main Campus in Mushaqar, or Jabal Amman), a building, a spot such as "Corridor" or "Cafeteria", and an optional room such as `H202` or `SI202`. The form checks that the room fits the building.
 
@@ -31,7 +31,7 @@ Places are real GJU places: a campus (Main Campus in Mushaqar, or Jabal Amman), 
 
 ### Students
 
-- **Register and log in.** Registration is limited to `@gju.edu.jo` addresses. Sessions are stored in MySQL and expire after 2 idle hours.
+- **Register and log in.** Registration is limited to `@gju.edu.jo` addresses. Sessions are stored in MySQL and expire after 30 idle minutes, 8 hours at most.
 - **Report a lost or found item** with category, color, place, date, description and an optional photo.
 - **Browse and search** all open items, with filters and pages.
 - **Suggested matches** on each open item, scored out of 100 (category, color, building, room, date). Only matches of 60 or more are shown, each with its reasons.
@@ -39,7 +39,10 @@ Places are real GJU places: a campus (Main Campus in Mushaqar, or Jabal Amman), 
 - **Track status:** open, then claimed, then returned when the finder confirms the handover.
 - **Contact after approval.** The finder and the approved claimant see each other's email and, if they added one on their Profile page, a "Chat on WhatsApp" link with a ready message in English or Arabic.
 - **Notifications** for new claims, decisions and matches, with an unread count in the navbar.
-- **Report an item as suspicious** with a reason. The owner never sees who reported.
+- **Report a problem** with a reason. While an item is open, anyone but its owner can flag it as suspicious. Once it is claimed, only the approved claimant can report a problem with the handover. A returned item cannot be reported.
+- **Home page** with "Recently found" (items with photos first) and "Recently lost".
+- **Arabic titles and names** show correctly, with a self-hosted Arabic font.
+- **Privacy page** saying what is stored, who sees it and how to have it deleted.
 - **Profile page** to edit first and last name, add an optional WhatsApp number, change the password and turn on two-factor login.
 
 | Browse and filter | Suggested matches |
@@ -58,10 +61,10 @@ Every page also has a phone layout: see `docs/screenshots/*-phone.png`.
 
 An admin logs in through the same form and gets an **Admin** link. Every page under `/admin` is for admins only (a student gets 403) and every action needs a CSRF token.
 
-- **Overview:** users, items (lost and found, open, claimed, returned), claims waiting, suspicious reports waiting and items returned this month, plus the latest admin actions.
+- **Overview:** users, items (lost and found, open, claimed, returned), claims waiting, reports waiting and items returned this month, plus the latest admin actions.
 - **Users:** search, disable or enable a student. A disabled student is logged out at once. An admin cannot disable themselves or another admin.
 - **Items:** search and filter (including hidden items and items with a pending report), hide or unhide, delete (this also removes the item photo and every claim proof photo), or override the status. Setting a claimed item back to Open rejects its approved claim.
-- **Reports:** each suspicious report with its reason. Only admins see who reported. Dismiss it, or hide the item (which closes every waiting report on that item).
+- **Reports:** suspicious items and handover problems, each with its reason. Only admins see who reported. A suspicious report is dismissed, or the item is hidden. A handover problem is marked as handled, with a link to manage the item (hiding it would cut the claimant off from the finder).
 - **Action log:** every admin change is written to `admin_actions` in the same transaction as the change.
 - **Security log:** logins, failed logins, lockouts, two-factor and password changes.
 
@@ -149,7 +152,7 @@ The full checklist is in [docs/security-audit.md](docs/security-audit.md) and th
 
 - **Passwords** are hashed with bcrypt and never logged. They need 10 or more characters, may not be a common password or the email, and are checked against known breaches (Have I Been Pwned, k-anonymity: only the first 5 characters of a hash are sent; if the service is down the check is skipped and logged).
 - **Login protection:** 5 wrong passwords lock that account for 15 minutes, on top of a per-address limit. A wrong password, an unknown email and a locked account all show the same message, so nobody can tell which emails exist.
-- **Two-factor login** (authenticator app, TOTP): optional for students, required for admins. Each code works once, there are ten one-time recovery codes (stored hashed), and turning it off needs the password and a code.
+- **Two-factor login** (authenticator app, TOTP): optional for students, required for admins. Each code works once, there are ten one-time recovery codes (stored hashed), and turning it off needs the password and a code. New recovery codes can be copied or downloaded as a text file (made in the browser; the server keeps only hashes), replaced after the password or a code, and you are warned when 3 or fewer are left.
 - **Sessions:** a new id at login, password change and two-factor changes; 30 minutes idle and 8 hours at most; `httpOnly`, `sameSite=lax`, `Secure` over HTTPS. Changing the password logs out every other device.
 - **Security log** for admins (`/admin/security`): logins, failures, lockouts, two-factor and password changes, admin actions on accounts. Passwords and codes are never written to it.
 - **CSRF token** on every POST form. **Rate limits** on login, registration, codes, password changes, claims, reports, uploads and search.
@@ -157,7 +160,7 @@ The full checklist is in [docs/security-audit.md](docs/security-audit.md) and th
 - **XSS and headers:** EJS escapes all user data. A strict Content-Security-Policy (own origin only, no inline code), frame denial, `nosniff`, a referrer policy, a locked-down `Permissions-Policy`, and cross-origin policies. An OWASP ZAP scan runs in CI.
 - **Admin access:** every `/admin` route is checked by a test (visitors are sent to log in, students get 403). The app refuses to start with a weak `SESSION_SECRET`, and in production with the database `root` user.
 - **Ownership is checked** on every edit, claim decision and status change, not only at login.
-- **Uploads:** JPEG, PNG or WebP only (checked from the first bytes of the file, not the name), 2 MB at most, server-generated file names. Every photo is re-encoded with `sharp`, which drops EXIF and GPS data.
+- **Uploads:** JPEG, PNG or WebP only (checked from the first bytes of the file, not the name), 2 MB at most, server-generated file names. Every photo is re-encoded with `sharp` to WebP, at most 1600px with a smaller thumbnail for cards, which drops EXIF and GPS data.
 - **Photos are not static files.** `GET /items/:id/photo` applies the item's visibility rules, and a claim's proof photo is served only to the claimant, the finder and admins.
 - **Contact details** (email and phone) are read from the database only for an approved claim. A pending or rejected claimant never sees them, and an item page shows a reporter's name, never an email.
 - **No identity documents:** the app never asks for student ID numbers, and the proof form tells students not to upload photos of ID cards.
@@ -176,13 +179,13 @@ Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the
 npm test
 ```
 
-849 tests in 32 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
+878 tests in 33 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
 
 ```bash
 npm run screenshots
 ```
 
-starts the app on the test database with made-up items and random passwords, walks through every student and admin flow as the demo accounts with Playwright (checking the result of each step against the database) and rewrites `docs/screenshots/`. Run `npx playwright install chromium` once before the first time.
+starts the app on the test database with made-up items and random passwords, walks through every student and admin flow as the demo accounts with Playwright (checking the result of each step against the database), follows every link for each role, checks contrast and sideways scrolling at 320px and rewrites `docs/screenshots/`. Run `npx playwright install chromium` once before the first time.
 
 ## Setup
 
@@ -200,11 +203,18 @@ You need Node.js and MySQL or MariaDB (XAMPP is enough).
    - `DB_USER` and `DB_PASSWORD`: a limited database user that `npm run db:setup` creates for you (the example uses `findit_app`). Choose any password. The app never connects as `root`.
    - `DB_ADMIN_USER` and `DB_ADMIN_PASSWORD`: the database server's own admin, used only by `db:setup` to create the databases, tables and that limited user. In XAMPP this is `root` with no password.
    - `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 or more characters): the admin account of the site.
+   - `CONTACT_EMAIL` (optional): shown on the Privacy page for deletion requests. Empty points to this repository.
+   - `APP_URL` (optional): the site's public address, needed only for the preview picture of shared links.
 4. Copy `.env` to `.env.test` and change `DB_NAME` to `findit_test`.
 5. Create the databases, the limited user and the admin: `npm run db:setup` (run it again after pulling changes: it also upgrades an older database). The limited user can only read and write rows (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) in the two FindIt databases. It cannot create or drop tables, grant rights or see other databases, so a bug in the app cannot wipe the database.
 6. `npm run dev`, then open http://localhost:3000.
 
 `npm run db:setup -- --reset` drops both databases and creates them again.
+
+**Maintenance.**
+
+- `npm run delete-user -- name@gju.edu.jo` shows what an account holds; add `--yes` to delete the account, its items, claims and photos for good. Admin accounts are refused.
+- `npm run photos:optimize` converts photos saved by an older version to WebP with thumbnails. It first copies the originals to `uploads-backup/` (not in git); delete that folder once you are happy, because it still holds them.
 
 **Run with Docker.** If you prefer not to install MySQL, Docker runs the app and its own MariaDB 10.11 together:
 
@@ -223,6 +233,7 @@ Their passwords are the ones you set as `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_
 
 ## Future improvements
 
+- **A "Delete my account" button** on the Profile page. Today deletion is a request by email, carried out with `npm run delete-user`.
 - **Email verification link on registration.** Email a one-time token and activate the account only after the link is clicked. This would close the gap in the `@gju.edu.jo` rule.
 - **Full Arabic and English site with a right-to-left layout.** Today only the WhatsApp message has both languages. A full version needs translated pages, a language switch saved per user, and RTL styles.
 
