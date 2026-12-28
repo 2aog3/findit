@@ -35,8 +35,8 @@ Places are real GJU places: a campus (Main Campus in Mushaqar, or Jabal Amman), 
 - **Report a lost or found item** with category, color, place, date, description and an optional photo.
 - **Browse and search** all open items, with filters and pages.
 - **Suggested matches** on each open item, scored out of 100 (category, color, building, room, date). Only matches of 60 or more are shown, each with its reasons.
-- **Claim a found item** by describing proof, with an optional private photo. The finder approves or rejects. Approving one claim rejects the others in the same transaction.
-- **Track status:** open, then claimed, then returned when the finder confirms the handover.
+- **Claim a found item** by describing proof, with an optional private photo and, if you reported it as lost, a link to your own lost report. The finder approves or rejects. Approving one claim rejects the others in the same transaction.
+- **Track status:** open, then claimed, then returned when the finder confirms the handover, which also closes the linked lost report. If you find your lost item yourself, close its report with "I got it back".
 - **Contact after approval.** The finder and the approved claimant see each other's email and, if they added one on their Profile page, a "Chat on WhatsApp" link with a ready message in English or Arabic.
 - **Notifications** for new claims, decisions and matches, with an unread count in the navbar.
 - **Report a problem** with a reason. While an item is open, anyone but its owner can flag it as suspicious. Once it is claimed, only the approved claimant can report a problem with the handover. A returned item cannot be reported.
@@ -183,7 +183,7 @@ Known limit: the `@gju.edu.jo` rule checks the text of the address, not that the
 npm test
 ```
 
-878 tests in 33 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
+916 tests in 33 suites (Jest and Supertest), including the failure and permission cases: ownership, hidden items, CSRF, upload rejection, invalid status changes, admin access and every admin action. Unit tests cover the matching score and the validators without a database. Integration tests run against a separate `findit_test` database and never touch `findit`.
 
 ```bash
 npm run screenshots

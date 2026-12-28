@@ -22,7 +22,8 @@ CS342 Software Engineering. This is the Assignment 3 pseudocode, updated to matc
 **Claims and status**
 - A claim has one proof text and an optional private photo.
 - After approval the finder and claimant see each other's contact details.
-- A lost item can no longer be marked returned by its owner. Only a claimed item can, or an admin can override.
+- A claim can be linked to the claimant's own open lost report. When the found item is marked returned, that report is closed with it.
+- The owner of an open lost report can close it with "I got it back". A found item is marked returned only after a claim is approved, or by an admin.
 
 **Reports and administration**
 - The `flagged` field became Reports with two kinds: suspicious item and handover problem.
@@ -35,7 +36,7 @@ CS342 Software Engineering. This is the Assignment 3 pseudocode, updated to matc
 |---|---|
 | D1 Users | first and last name, email, password hash, role, isActive, phone, failed logins, lock time, session version, two-factor secret (encrypted), recovery code hashes |
 | D2 Items | owner, type (lost / found), title, category, color, campus, building, spot, room, event date, description, photo name, status (open / claimed / returned), isHidden, returned date |
-| D3 Claims | item, claimant, proof, proof photo name, status (pending / approved / rejected), decision date |
+| D3 Claims | item, claimant, linked lost item (optional), proof, proof photo name, status (pending / approved / rejected), decision date |
 | D4 Notifications | user, item, type, message, isRead |
 | D5 Reports | item, reporter, kind (suspicious / handover), reason, status (pending / dismissed / actioned) |
 | D6 Security & Admin Logs | security events (event, user, address) and admin actions (admin, action, target, summary) |
@@ -356,7 +357,7 @@ BEGIN DeleteOwnItem(itemId)
         RETURN "Cannot delete this item"
     END IF
     READ proof photo names of its claims FROM D3 Claims
-    DELETE item FROM D2 Items                 // its claims and reports go with it
+    DELETE item FROM D2 Items                 // its claims and reports go with it; a claim linked to it only loses the link
     DELETE item photo and proof photos FROM D7 Photo Files
 END
 ```
@@ -391,7 +392,7 @@ BEGIN ViewItem(itemId)
         CALL SuggestMatches(item)
     END IF
     offer the actions the user is allowed: claim (4.0), report (7.0),
-          edit or delete (2.0), mark returned (5.0)
+          edit or delete (2.0), mark returned or "I got it back" (5.0)
 END
 
 BEGIN CalculateMatchScore(a, b)
@@ -442,9 +443,14 @@ BEGIN SubmitClaim(itemId)
     READ item FROM D2 Items
     IF item is hidden from the user THEN RETURN "Page not found"
     IF item.owner = current user THEN RETURN "You cannot claim your own item"
-    INPUT proof, proofPhoto (optional)
+    READ open lost items of current user FROM D2 Items
+    INPUT proof, proofPhoto (optional), lostItem (optional, one of those)
     IF proof is shorter than 10 or longer than 1000 characters THEN
         OUTPUT the problem
+        RETURN
+    END IF
+    IF lostItem is given AND it is not an open lost item of the current user THEN
+        OUTPUT "Choose one of your own open lost reports"
         RETURN
     END IF
     photoName ← NULL
@@ -459,7 +465,7 @@ BEGIN SubmitClaim(itemId)
         DELETE photoName FROM D7 Photo Files
         OUTPUT "You have already claimed this item"
     ELSE
-        SAVE new claim (item, current user, proof, photoName, "pending") TO D3 Claims
+        SAVE new claim (item, current user, lostItem, proof, photoName, "pending") TO D3 Claims
         CALL SendNotification(item.owner, "new claim", claimant's name, item)
         OUTPUT "Your claim was sent to the finder"
     END IF
@@ -522,7 +528,7 @@ END
 
 ## 5.0 Update & Track Item Status
 
-Status moves one way: open → claimed (by approving a claim, 4.0) → returned. Only an admin can override it (8.0).
+Status moves one way: open → claimed (by approving a claim, 4.0) → returned. A lost report can also go straight from open to returned. Only an admin can override it (8.0), and an override does not close a linked report.
 
 ```text
 BEGIN UpdateItemStatus(itemId)                 // "Mark as returned"
@@ -531,6 +537,23 @@ BEGIN UpdateItemStatus(itemId)                 // "Mark as returned"
         OUTPUT "Not your item"
     ELSE IF item.status <> "claimed" THEN
         OUTPUT "Only a claimed item can be marked as returned"
+    ELSE
+        // Both changes happen together, or neither does
+        UPDATE item.status ← "returned", returnedAt ← now IN D2 Items
+        READ approved claim of item FROM D3 Claims
+        IF the claim has a linked lost item AND that item is still open THEN
+            UPDATE lostItem.status ← "returned", returnedAt ← now IN D2 Items
+        END IF
+        OUTPUT current item status
+    END IF
+END
+
+BEGIN GotItBack(itemId)                        // the owner found it themselves
+    READ item FROM D2 Items
+    IF item.owner <> current user THEN RETURN "Not your item"   // not even an admin
+    INPUT confirmation
+    IF item.type <> "lost" OR item.status <> "open" THEN
+        OUTPUT "Only your own open lost report can be closed this way"
     ELSE
         UPDATE item.status ← "returned", returnedAt ← now IN D2 Items
         OUTPUT current item status
@@ -707,8 +730,8 @@ END
 | 1.0 Manage Accounts & Security | Register, Log In, Authenticate User, Enter Two-Factor Code, Log Out, Manage Profile, Set Up Two-Factor Login | Register, CheckNewPassword, LogIn, AuthenticateUser, CountFailure, EnterTwoFactorCode, CheckSecondFactor, StartSession, LogOut, ManageProfile, ChangePassword, ManageTwoFactor | D1, D6 |
 | 2.0 Report & Manage Items | Report Lost Item, Report Found Item, Upload Item Photo, Edit / Delete Own Item | ReportItem, CheckItemForm, SavePhoto, EditOwnItem, DeleteOwnItem | D2, D3, D7 |
 | 3.0 Search, View & Match Items | Search Items (Filter), View Suggested Matches | SearchItems, ViewItem, CalculateMatchScore, FindMatches, SuggestMatches, CheckForMatches | D1, D2, D7 |
-| 4.0 Manage Ownership Claims | Submit Ownership Claim, Upload Proof Photo, Review & Respond to Claims, Verify Ownership, Exchange Contact Details | SubmitClaim, ReviewAndRespondToClaims, VerifyOwnership, ExchangeContactDetails, ViewMyClaims | D1, D2, D3, D7 |
-| 5.0 Update & Track Item Status | Update Item Status, Track Item Status | UpdateItemStatus, TrackItemStatus | D2 |
+| 4.0 Manage Ownership Claims | Submit Ownership Claim, Link My Lost Report, Upload Proof Photo, Review & Respond to Claims, Verify Ownership, Exchange Contact Details | SubmitClaim, ReviewAndRespondToClaims, VerifyOwnership, ExchangeContactDetails, ViewMyClaims | D1, D2, D3, D7 |
+| 5.0 Update & Track Item Status | Update Item Status, Track Item Status | UpdateItemStatus, GotItBack, TrackItemStatus | D2, D3 |
 | 6.0 Send Notifications | View Notifications | SendNotification, ViewNotifications | D4 |
 | 7.0 Handle Reports | Report Suspicious Item, Report Handover Problem | ReportItemProblem | D2, D3, D5 |
 | 8.0 Administer System | View Dashboard, Manage Users, Reset Student Two-Factor, Manage Items, Review Reports, View Security Log | AdminArea, ViewDashboard, ManageUsers, ResetStudentTwoFactor, ManageItems, ReviewReports, ViewSecurityLog | D1, D2, D3, D5, D6, D7 |
