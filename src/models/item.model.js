@@ -88,6 +88,16 @@ async function search(filters, { limit, offset = 0 }) {
   return { items, total };
 }
 
+// the home page: the newest visible open items of one type. `photosFirst` puts those with a picture ahead.
+async function findRecentOpen(type, limit, { photosFirst = false } = {}) {
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS} FROM items WHERE type = ? AND status = 'open' AND is_hidden = FALSE
+     ORDER BY ${photosFirst ? 'photo_path IS NULL, ' : ''}created_at DESC, id DESC LIMIT ?`,
+    [type, limit],
+  );
+  return rows;
+}
+
 // everything the user reported, hidden items too
 async function findByOwner(userId) {
   const [rows] = await pool.execute(
@@ -190,6 +200,6 @@ async function removeAny(id, db = pool) {
 }
 
 module.exports = {
-  create, findById, update, remove, search, findByOwner, markReturned, findMatchCandidates,
+  create, findById, update, remove, search, findRecentOpen, findByOwner, markReturned, findMatchCandidates,
   searchForAdmin, setHidden, setStatus, removeAny,
 };

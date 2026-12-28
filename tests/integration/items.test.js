@@ -617,6 +617,22 @@ describe('home page', () => {
     expect(text).toContain('Report found');
   });
 
+  test('has a section for found items, photos first, and one for lost items', async () => {
+    await createItem(owner, { title: 'Older with photo' }, [[PNG, 'a.png']]);
+    await createItem(owner, { title: 'Newer without photo' });
+    await createItem(owner, { title: 'Missing scarf', type: 'lost' });
+
+    const { text } = await other.get('/');
+    const [, found, lost] = text.split('<section class="home-section"');
+
+    expect(found).toContain('Recently found');
+    expect(found.indexOf('Older with photo')).toBeGreaterThan(-1);
+    expect(found.indexOf('Older with photo')).toBeLessThan(found.indexOf('Newer without photo'));
+    expect(found).not.toContain('Missing scarf');
+    expect(lost).toContain('Recently lost');
+    expect(lost).toContain('Missing scarf');
+  });
+
   test('shows visitors the landing section and no items', async () => {
     await createItem(owner);
 

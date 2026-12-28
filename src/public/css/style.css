@@ -477,6 +477,7 @@ summary { cursor: pointer; color: var(--danger); }
 details form { margin-top: var(--space-3); }
 
 /* ---------- Home ---------- */
+.home-section + .home-section { margin-top: var(--gap-section); }
 .choices { display: grid; gap: var(--gap-block); grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); margin-bottom: var(--gap-section); }
 /* The signature: a luggage tag with a notch on the left and a punched hole, like the lost and found badges. */
 .tag-cta {

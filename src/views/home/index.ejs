@@ -12,21 +12,23 @@
   </a>
 </div>
 
-<div class="page-head">
-  <h2>Recent open items</h2>
-  <a href="/items">Browse all items</a>
-</div>
-<% if (items.length > 0) { %>
-  <%- include('../partials/item-grid', { items, headingLevel: 3 }) %>
-<% } else { %>
-  <%- include('../partials/empty-state', {
-    icon: 'package',
-    title: 'Nothing has been reported yet',
-    text: 'New lost and found reports will show up here. Be the first.',
-    actions: [
-      { href: '/items/new?type=lost', label: 'Report lost', kind: 'lost' },
-      { href: '/items/new?type=found', label: 'Report found', kind: 'found' },
-    ],
-  }) %>
-<% } %>
+<%# what was found comes first: that is where someone looking for their thing checks %>
+<% [['found', 'Recently found', found], ['lost', 'Recently lost', lost]].forEach(([type, heading, items]) => { %>
+  <section class="home-section" aria-labelledby="recent-<%= type %>">
+    <div class="page-head">
+      <h2 id="recent-<%= type %>"><%= heading %></h2>
+      <a href="/items?type=<%= type %>">All <%= type %> items</a>
+    </div>
+    <% if (items.length > 0) { %>
+      <%- include('../partials/item-grid', { items, headingLevel: 3 }) %>
+    <% } else { %>
+      <%- include('../partials/empty-state', {
+        icon: 'package',
+        title: `No open ${type} items`,
+        text: type === 'found' ? 'Items that students find will show up here.' : 'Items that students report as lost will show up here.',
+        actions: [{ href: `/items/new?type=${type}`, label: `Report ${type}`, kind: type }],
+      }) %>
+    <% } %>
+  </section>
+<% }) %>
 <%- include('../partials/footer') %>

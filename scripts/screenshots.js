@@ -272,7 +272,7 @@ async function main() {
       await L.goto(BASE);
       const page = await text(L);
       assert(/Report lost/.test(page) && /Report found/.test(page), 'report buttons missing');
-      assert(await L.locator('.card-grid a').count() >= 4, 'no recent items');
+      assert(await L.locator('.home-section').count() === 2 && await L.locator('.card-grid a').count() === 6, 'the two home sections should show three items each');
       await shoot(L, 'home');
     });
     await step('browse lists open items, newest first, with pages', async () => {
