@@ -102,7 +102,7 @@ body {
   background: var(--ground);
 }
 
-h1, h2, h3 { line-height: 1.15; margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
+h1, h2, h3 { line-height: 1.15; margin: 0 0 var(--space-4); overflow-wrap: anywhere; text-wrap: balance; }
 h1 { font-size: var(--text-xl); font-weight: 800; }
 /* The page title, under the navbar or the flash message. */
 main > h1, .auth-card > h1 { margin-bottom: var(--gap-block); }
@@ -187,6 +187,7 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   list-style: none;
 }
 .nav-account { margin-left: auto; gap: var(--space-1) var(--space-3); }
+.nav-links a, .nav-account a, .nav-account button, .tag, .status, .match-pill, .lang-toggle a, .subnav a, .tabs a { white-space: nowrap; }
 
 .nav-links a, .nav-account a, .nav-account button {
   display: inline-block;
@@ -232,6 +233,7 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   border: 2px solid var(--primary);
   border-radius: var(--radius-control);
   cursor: pointer;
+  white-space: nowrap;
 }
 .button:hover { color: var(--surface); background: var(--primary-dark); border-color: var(--primary-dark); }
 
@@ -273,6 +275,9 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 .form > .button, .form .actions { justify-self: start; }
 .panel-intro { margin: var(--space-1) 0 0; color: var(--ink-soft); }
 .panel > div > h2, .panel > h2 { margin-bottom: 0; }
+/* a button or form directly under a panel's heading text */
+.panel > .panel-intro + *, .panel > div + .button { margin-top: var(--space-4); }
+.form > .panel-intro + * { margin-top: 0; }
 input[type='file'] { padding: var(--space-2); }
 input[type='file']::file-selector-button { margin-right: var(--space-3); padding: var(--space-1) var(--space-3); font: inherit; font-weight: 700; color: var(--primary); background: var(--surface); border: 2px solid var(--primary); border-radius: var(--radius-control); cursor: pointer; }
 input[type='file']::file-selector-button:hover { color: var(--surface); background: var(--primary); }
@@ -427,7 +432,7 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .item { display: grid; gap: var(--gap-section); grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: start; }
 .item-media { position: sticky; top: var(--space-5); }
 .item .photo { border-radius: var(--radius-surface); }
-.item img.photo { aspect-ratio: auto; max-height: 34rem; object-fit: contain; }
+/* keeps the 4:3 frame of .photo, so nothing moves when the picture arrives */
 .item-main { display: grid; gap: var(--gap-block); min-width: 0; }
 .item-main > * { margin: 0; }
 
@@ -511,6 +516,8 @@ ul.flash { list-style: none; }
 /* ---------- Small screens ---------- */
 @media (max-width: 40rem) {
   main.wrap { padding-block: var(--space-5); }
+  .panel, .claim-box { padding: var(--space-4); }
+  .button { padding-inline: var(--space-4); }
   .wrap { padding-inline: var(--space-4); }
   .nav-links { order: 3; width: 100%; justify-content: space-between; gap: 0; }
   .nav-links a { padding-inline: var(--space-1); font-size: var(--text-sm); }
@@ -542,7 +549,7 @@ ul.flash { list-style: none; }
 .inline-form { margin-top: var(--space-5); }
 
 /* ---------- Proof photo and contact ---------- */
-.proof-photo { display: block; max-width: min(100%, 24rem); max-height: 20rem; object-fit: contain; border-radius: var(--radius-surface); border: 1px solid var(--line); margin-block: var(--space-3); }
+.proof-photo { display: block; width: min(100%, 24rem); aspect-ratio: 4 / 3; object-fit: contain; background: var(--ground-deep); border-radius: var(--radius-surface); border: 1px solid var(--line); margin-block: var(--space-3); }
 .contact { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
 
 /* ---------- Name hint ---------- */
@@ -569,7 +576,7 @@ ul.flash { list-style: none; }
 .bell-count {
   position: absolute; top: 0.15rem; right: 0.1rem; min-width: 1.2rem; padding: 0 0.3rem;
   border-radius: 999px; border: 2px solid var(--ink); background: var(--lost); color: var(--surface);
-  font-size: 0.7rem; font-weight: 700; line-height: 1rem; text-align: center;
+  font-size: 0.75rem; font-weight: 700; line-height: 1rem; text-align: center;
 }
 .notifications { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .notification { background: transparent; border: 1px solid var(--line); border-radius: var(--radius-surface); }
@@ -649,6 +656,8 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .admin-row-actions form { margin: 0; }
 .admin-row-actions .button { white-space: nowrap; }
 .admin-row-actions .delete-box { flex: none; }
+/* "Delete" is plain text, so give it the height of the buttons beside it */
+.admin-row-actions .delete-box summary { line-height: 2.25rem; }
 .admin-row-actions .delete-box form { display: grid; gap: var(--space-2); max-width: 16rem; margin-top: var(--space-2); }
 .admin-row-actions .delete-box .hint { margin: 0; }
 .status-form { display: flex; gap: var(--space-2); align-items: center; }
