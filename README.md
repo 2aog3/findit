@@ -10,6 +10,14 @@ CS342 Software Engineering course project, and a portfolio project.
 
 > The screenshots in this README use made-up items drawn for the purpose. No real student data is in this repository.
 
+## Why FindIt exists
+
+During exam week, I left my iPad on a bench on campus and ran to make it to my exam on time. Getting it back took a long time: I posted in the university WhatsApp group, then scrolled through hundreds of messages about lost chargers, keys and water bottles, hoping the right person would see the right message.
+
+FindIt is the app I wish I'd had that day: one place to report a lost or found item, search properly, and get matched automatically, instead of relying on luck and a busy group chat.
+
+Lesson learned: the exam mattered. So did the iPad. 🙂
+
 ## The problem
 
 Today, lost and found at GJU lives in a WhatsApp group. Every post is a photo and a line of text, and a new post buries the old one. There is no search and no way to see whether an item is still waiting or already returned. People post phone numbers and photos of their ID cards in front of hundreds of members, and anyone can answer "that's mine".
@@ -194,6 +202,8 @@ starts the app on the test database with made-up items and random passwords, wal
 ## Setup
 
 You need Node.js and MySQL or MariaDB (XAMPP is enough).
+
+npm install may report moderate vulnerabilities; they are all in development tools, and npm audit --omit=dev reports 0.
 
 1. Start MySQL from the XAMPP Control Panel.
 2. Get the code and install it (if you have the project as a zip, unzip it and run only `npm install` in its folder):
