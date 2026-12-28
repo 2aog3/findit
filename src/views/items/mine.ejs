@@ -20,10 +20,10 @@
     <ul class="claims">
       <% claims.forEach((claim) => { %>
         <li class="panel">
-          <p><a href="/items/<%= claim.item_id %>"><%= claim.item_title %></a>
+          <p><a href="/items/<%= claim.item_id %>"><bdi><%= claim.item_title %></bdi></a>
             <span class="status status-<%= claim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(claim.status) %></span></p>
           <% if (claim.status === 'approved') { %>
-            <p>Contact <%= claim.finder_name %> to collect it<%= claim.item_status === 'returned' ? ' (already marked as returned)' : '' %>.</p>
+            <p>Contact <bdi><%= claim.finder_name %></bdi> to collect it<%= claim.item_status === 'returned' ? ' (already marked as returned)' : '' %>.</p>
             <%- include('../partials/contact', { name: claim.finder_name, email: claim.finder_email, phone: claim.finder_phone, firstName: currentUser.first_name, itemTitle: claim.item_title }) %>
           <% } %>
         </li>

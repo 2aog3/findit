@@ -31,7 +31,7 @@
       <li class="admin-row">
         <div class="admin-row-main">
           <p class="admin-row-title">
-            <strong><%= user.name %></strong>
+            <strong><bdi><%= user.name %></bdi></strong>
             <% if (user.role === 'admin') { %><span class="status status-open">Admin</span><% } %>
             <% if (!user.is_active) { %><span class="status status-hidden">Disabled</span><% } %>
           </p>

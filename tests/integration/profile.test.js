@@ -250,7 +250,7 @@ describe('profile layout', () => {
   it('shows the account with initials, name and email at the top', async () => {
     const page = (await agent.get('/profile')).text;
     expect(page).toMatch(/<span class="avatar" aria-hidden="true">PP<\/span>/);
-    expect(page).toMatch(/<p class="profile-name">Pat Profile<\/p>/);
+    expect(page).toMatch(/<p class="profile-name"><bdi>Pat Profile<\/bdi><\/p>/);
     expect(page).toContain(`<p class="profile-email">${EMAIL}</p>`);
   });
 

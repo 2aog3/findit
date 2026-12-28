@@ -471,7 +471,7 @@ describe('search', () => {
 
   const titles = async (query) => {
     const { text } = await other.get(`/items?${new URLSearchParams(query)}`);
-    return ['Silver keys', 'Black backpack'].filter((title) => text.includes(`>${title}</a>`));
+    return ['Silver keys', 'Black backpack'].filter((title) => text.includes(`><bdi>${title}</bdi></a>`));
   };
 
   test.each([
@@ -575,14 +575,14 @@ describe('dates as dd/mm/yyyy', () => {
     await createItem(owner, { title: 'Oct item', event_date: '05/10/2026' });
 
     const page = (await other.get('/items?from=01%2F10%2F2026&to=31%2F10%2F2026')).text;
-    expect(page).toContain('>Oct item</a>');
+    expect(page).toContain('><bdi>Oct item</bdi></a>');
     expect(page).not.toContain('>Sept item</a>');
     expect(page).toContain('value="01/10/2026"');
     expect(page).toContain('value="31/10/2026"');
     expect(page).not.toContain('type="date"');
 
     // The links to other pages carry ISO, which is read the same way.
-    expect((await other.get('/items?from=2026-10-01')).text).toContain('>Oct item</a>');
+    expect((await other.get('/items?from=2026-10-01')).text).toContain('><bdi>Oct item</bdi></a>');
   });
 
   test('a filter that is not a date is ignored, and shown empty', async () => {
@@ -683,7 +683,7 @@ describe('item page layout', () => {
     expect(panel).toContain('Basic Sciences &amp; Humanities');
     expect(panel).toContain('Room H204 · Corridor · Main Campus (Mushaqar)');
     expect(panel).toContain('Found on 20 Dec 2026');
-    expect(panel).toMatch(/Reported by [^<]+ · (Just now|\d+ min ago)/);
+    expect(panel).toMatch(/Reported by <bdi>[^<]+<\/bdi> · (Just now|\d+ min ago)/);
     expect(panel).toContain('icon-pin');
     expect(panel).toContain('icon-calendar');
   });

@@ -17,15 +17,15 @@
       <li class="admin-row admin-row-report">
         <div class="admin-row-main">
           <p class="admin-row-title">
-            <a href="/items/<%= report.item_id %>"><strong><%= report.item_title %></strong></a>
+            <a href="/items/<%= report.item_id %>"><strong><bdi><%= report.item_title %></bdi></strong></a>
             <span class="tag tag-<%= report.item_type %>"><%= capitalize(report.item_type) %></span>
             <span class="status <%= report.kind === 'handover' ? 'status-claimed' : 'status-hidden' %>"><%= report.kind === 'handover' ? 'Handover problem' : 'Suspicious' %></span>
             <% if (report.item_is_hidden) { %><span class="status status-hidden">Hidden by admin</span><% } %>
           </p>
-          <p class="report-reason"><%= report.reason %></p>
+          <p class="report-reason" dir="auto"><%= report.reason %></p>
           <p class="admin-row-meta">
-            Reported by <strong><%= report.reporter_name %></strong> (<%= report.reporter_email %>) · <%= timeAgo(report.created_at) %>
-            · item by <%= report.owner_name %>
+            Reported by <strong><bdi><%= report.reporter_name %></bdi></strong> (<%= report.reporter_email %>) · <%= timeAgo(report.created_at) %>
+            · item by <bdi><%= report.owner_name %></bdi>
           </p>
           <% if (report.status !== 'pending') { %>
             <p class="admin-row-meta"><span class="status <%= report.status === 'actioned' ? 'status-hidden' : 'status-returned' %>"><%= report.status === 'actioned' ? 'Item hidden' : report.kind === 'handover' ? 'Handled' : 'Dismissed' %></span></p>

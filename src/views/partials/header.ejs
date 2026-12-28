@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> · FindIt</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#17233b">
   <%# the font arrives with the stylesheet, so text does not jump when it swaps in %>
   <link rel="preload" href="/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
@@ -33,7 +37,7 @@
             </svg>
             <% if (locals.unreadCount) { %><span class="bell-count" aria-hidden="true"><%= badgeText(unreadCount) %></span><% } %>
           </a>
-          <a class="nav-user" href="/profile" <%= current('/profile') %>><%= currentUser.name %></a>
+          <a class="nav-user" href="/profile" <%= current('/profile') %>><bdi><%= currentUser.name %></bdi></a>
           <form method="post" action="/logout">
             <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
             <button type="submit">Log out</button>

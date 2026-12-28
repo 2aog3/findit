@@ -54,7 +54,7 @@
       <ul class="admin-log">
         <% recent.forEach((entry) => { %>
           <li>
-            <span class="admin-log-summary"><%= entry.summary %></span>
+            <span class="admin-log-summary"><bdi><%= entry.summary %></bdi></span>
             <span class="admin-log-meta"><%= entry.admin_name %> · <time datetime="<%= entry.created_at.toISOString() %>" title="<%= entry.created_at.toLocaleString('en-GB') %>"><%= timeAgo(entry.created_at) %></time></span>
           </li>
         <% }) %>

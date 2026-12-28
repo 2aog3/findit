@@ -24,7 +24,7 @@
             <span class="notification-icon notification-icon-<%= notification.type %>"><%- include('../partials/icon', { name: icons[notification.type] || 'bell' }) %></span>
             <span class="notification-text">
               <% if (!notification.is_read) { %><span class="visually-hidden">Unread: </span><% } %>
-              <span class="notification-message"><%= notification.message %></span>
+              <span class="notification-message"><bdi><%= notification.message %></bdi></span>
               <time datetime="<%= notification.created_at.toISOString() %>" title="<%= notification.created_at.toLocaleString('en-GB') %>"><%= timeAgo(notification.created_at) %></time>
             </span>
             <% if (!notification.is_read) { %><span class="notification-dot" aria-hidden="true"></span><% } %>

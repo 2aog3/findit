@@ -16,7 +16,7 @@
             <span class="match-pill"><%= match.score %>% match</span>
             <%- include('badges', { item: match.item }) %>
           </div>
-          <h3><a href="/items/<%= match.item.id %>"><%= match.item.title %></a></h3>
+          <h3><a href="/items/<%= match.item.id %>"><bdi><%= match.item.title %></bdi></a></h3>
           <ul class="chips" aria-label="Why it matches">
             <% match.reasons.forEach((reason) => { %><li><%= reason %></li><% }) %>
           </ul>

@@ -53,9 +53,9 @@
       <li class="admin-row admin-row-item">
         <div class="admin-row-main">
           <%- include('../partials/badges', { item }) %>
-          <p class="admin-row-title"><a href="/items/<%= item.id %>"><strong><%= item.title %></strong></a></p>
+          <p class="admin-row-title"><a href="/items/<%= item.id %>"><strong><bdi><%= item.title %></bdi></strong></a></p>
           <p class="admin-row-meta">
-            <%= item.category %> · by <%= item.reporter_name %> · <%= timeAgo(item.created_at) %>
+            <%= item.category %> · by <bdi><%= item.reporter_name %></bdi> · <%= timeAgo(item.created_at) %>
             <% if (item.pending_reports > 0) { %>
               · <a href="/admin/reports"><%= item.pending_reports %> pending <%= item.pending_reports === 1 ? 'report' : 'reports' %></a>
             <% } %>

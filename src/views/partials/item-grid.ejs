@@ -9,7 +9,7 @@
       <% } %>
       <div class="card-body">
         <%- include('badges', { item }) %>
-        <h<%= level %>><a href="/items/<%= item.id %>"><%= item.title %></a></h<%= level %>>
+        <h<%= level %>><a href="/items/<%= item.id %>"><bdi><%= item.title %></bdi></a></h<%= level %>>
         <%# where, then when and what %>
         <p class="meta"><%- include('icon', { name: 'pin' }) %><span><%= placeText(item) %></span></p>
         <p class="meta"><%- include('icon', { name: 'calendar' }) %><span><%= capitalize(item.type) %> on <%= formatDate(item.event_date) %> · <%= item.category %></span></p>

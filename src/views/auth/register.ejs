@@ -5,11 +5,11 @@
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
   <div class="field">
     <label for="first_name">First name</label>
-    <input id="first_name" name="first_name" maxlength="50" autocomplete="given-name" required value="<%= locals.flash?.old?.first_name %>">
+    <input id="first_name" name="first_name" dir="auto" maxlength="50" autocomplete="given-name" required value="<%= locals.flash?.old?.first_name %>">
   </div>
   <div class="field">
     <label for="last_name">Last name</label>
-    <input id="last_name" name="last_name" maxlength="50" autocomplete="family-name" required aria-describedby="last-name-hint" value="<%= locals.flash?.old?.last_name %>">
+    <input id="last_name" name="last_name" dir="auto" maxlength="50" autocomplete="family-name" required aria-describedby="last-name-hint" value="<%= locals.flash?.old?.last_name %>">
     <p id="last-name-hint" class="hint" aria-live="polite"></p>
   </div>
   <div class="field">

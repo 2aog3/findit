@@ -24,12 +24,12 @@
   <section class="claim-box">
     <h2>Your claim</h2>
     <p><span class="status status-<%= myClaim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(myClaim.status) %></span></p>
-    <p class="proof"><%= myClaim.proof %></p>
+    <p class="proof" dir="auto"><%= myClaim.proof %></p>
     <% if (myClaim.has_proof_photo) { %>
       <img class="proof-photo" src="/claims/<%= myClaim.id %>/photo" alt="Your photo of the proof" loading="lazy">
     <% } %>
     <% if (myClaim.status === 'approved' && finderContact) { %>
-      <p>The finder approved your claim. Contact <%= item.reporter_name %> to collect it.</p>
+      <p>The finder approved your claim. Contact <bdi><%= item.reporter_name %></bdi> to collect it.</p>
       <%- include('contact', { name: item.reporter_name, email: finderContact.email, phone: finderContact.phone, firstName: currentUser.first_name, itemTitle: item.title }) %>
     <% } else if (myClaim.status === 'pending') { %>
       <p>Waiting for the finder to decide.</p>
@@ -45,10 +45,10 @@
     <ul class="claims">
       <% claims.forEach((claim) => { %>
         <li class="panel">
-          <p><strong><%= claim.claimant_name %></strong>
+          <p><strong><bdi><%= claim.claimant_name %></bdi></strong>
             <span class="status status-<%= claim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(claim.status) %></span>
             <small><%= formatDate(String(claim.created_at.toISOString()).slice(0, 10)) %></small></p>
-          <p class="proof"><%= claim.proof %></p>
+          <p class="proof" dir="auto"><%= claim.proof %></p>
           <% if (claim.has_proof_photo) { %>
             <img class="proof-photo" src="/claims/<%= claim.id %>/photo" alt="Photo of the proof from <%= claim.claimant_name %>" loading="lazy">
           <% } %>

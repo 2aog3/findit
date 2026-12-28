@@ -20,7 +20,7 @@
   <legend>What is it?</legend>
   <div class="field">
     <label for="title">Title</label>
-    <input id="title" name="title" maxlength="120" required value="<%= values.title %>">
+    <input id="title" name="title" dir="auto" maxlength="120" required value="<%= values.title %>">
     <p class="hint">A short name, such as "Black backpack".</p>
   </div>
 
@@ -86,7 +86,7 @@
   <legend>Details</legend>
   <div class="field">
     <label for="description">Description</label>
-    <textarea id="description" name="description" maxlength="2000" required><%= values.description %></textarea>
+    <textarea id="description" name="description" dir="auto" maxlength="2000" required><%= values.description %></textarea>
   </div>
 
   <!-- Keep the file last: if it is too large, the fields before it have already been read. -->

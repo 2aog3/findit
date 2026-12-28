@@ -21,6 +21,16 @@
   unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* Noto Sans Arabic (license: ../fonts/LICENSE-noto-sans-arabic.txt), for Arabic titles and names: */
+/* the font above has no Arabic letters. Downloaded only by pages that show some. */
+@font-face {
+  font-family: 'Noto Arabic';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../fonts/noto-sans-arabic-arabic-wght-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+
 /* ---------- Tokens ---------- */
 :root {
   /* The greys are one blue-grey family, from the navy ink to the page colour. */
@@ -95,7 +105,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  font-family: 'Atkinson Next', system-ui, sans-serif;
+  font-family: 'Atkinson Next', 'Noto Arabic', system-ui, sans-serif;
   font-size: var(--text-base);
   line-height: 1.55;
   color: var(--ink);
