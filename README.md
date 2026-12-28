@@ -148,6 +148,8 @@ The eight processes inside FindIt and the data stores they use.
 
 The editable draw.io sources are [use-case-diagram.drawio](docs/diagrams/use-case-diagram.drawio) and [dfd.drawio](docs/diagrams/dfd.drawio) (both data flow diagrams).
 
+The processes are written out in [pseudocode](docs/pseudocode.md), with a table linking each one to its use cases and data stores.
+
 ## Security and privacy
 
 The full checklist is in [docs/security-audit.md](docs/security-audit.md) and the reasoning (assets, attackers, STRIDE threats) in [docs/threat-model.md](docs/threat-model.md). Vulnerabilities can be reported privately: see [SECURITY.md](SECURITY.md).
