@@ -43,12 +43,14 @@ app.get('/healthz', async (req, res) => {
 });
 app.use(express.static(path.join(__dirname, 'public')));
 // serve just this file, not all of node_modules
-const PHONE_BUNDLE = path.join(__dirname, '../node_modules/libphonenumber-js/bundle/libphonenumber-max.js');
+const PHONE_DIR = path.join(__dirname, '../node_modules/libphonenumber-js/bundle');
 // served locally, no CDN
 const FLATPICKR_DIR = path.join(__dirname, '../node_modules/flatpickr/dist');
-app.get('/vendor/flatpickr.min.js', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.js'), { maxAge: '1d' }));
-app.get('/vendor/flatpickr.min.css', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.css'), { maxAge: '1d' }));
-app.get('/vendor/libphonenumber-max.js', (req, res) => res.sendFile(PHONE_BUNDLE, { maxAge: '1d' }));
+// with a root, a dot folder above the project (~/.something/findit) is not refused as a hidden file
+const vendor = (root, file) => (req, res) => res.sendFile(file, { root, maxAge: '1d' });
+app.get('/vendor/flatpickr.min.js', vendor(FLATPICKR_DIR, 'flatpickr.min.js'));
+app.get('/vendor/flatpickr.min.css', vendor(FLATPICKR_DIR, 'flatpickr.min.css'));
+app.get('/vendor/libphonenumber-max.js', vendor(PHONE_DIR, 'libphonenumber-max.js'));
 app.use(express.urlencoded({ extended: false }));
 
 // order matters: everything below needs the session

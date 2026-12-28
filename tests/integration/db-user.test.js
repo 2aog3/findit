@@ -56,7 +56,9 @@ describe('the database user the app runs as', () => {
 
   test('has no broad grants, and none outside the two FindIt databases', async () => {
     const [rows] = await connection.query('SHOW GRANTS');
-    const grants = rows.map((row) => Object.values(row)[0]).filter((line) => !line.startsWith('GRANT USAGE'));
+    // a new MariaDB install opens its empty "test" database to everyone, which is not our grant
+    const grants = rows.map((row) => Object.values(row)[0])
+      .filter((line) => !line.startsWith('GRANT USAGE') && !/ON `test[^`]*`\.\* TO PUBLIC/.test(line));
 
     expect(grants.length).toBeGreaterThan(0);
     grants.forEach((line) => {
