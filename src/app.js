@@ -83,6 +83,7 @@ app.use('/', notificationRoutes);
 app.use('/', profileRoutes);
 app.use('/admin', adminRoutes);
 
+// keep last: these only catch what nothing above handled
 app.use(notFound);
 app.use(errorHandler);
 
