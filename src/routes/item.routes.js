@@ -25,6 +25,7 @@ router.get('/items/:id', authorize('item:browse'), loadItem, itemController.show
 router.get('/items/:id/edit', ownOpenItem, itemController.showEdit);
 router.post('/items/:id', ownOpenItem, uploadLimiter, uploadPhoto, verifyCsrf, itemController.update);
 router.post('/items/:id/return', authorize('item:edit'), loadItem, requireOwnerOrAdmin, verifyCsrf, itemController.markReturned);
+router.post('/items/:id/got-back', authorize('item:edit'), loadItem, requireOwner, verifyCsrf, itemController.gotBack);
 router.post('/items/:id/delete', ownOpenItem, verifyCsrf, itemController.remove);
 
 module.exports = router;

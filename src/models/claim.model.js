@@ -5,17 +5,20 @@ const { fullNameSql } = require('./name-sql');
 // selected: pages use /claims/:id/photo, which checks the viewer.
 const CLAIM_WITH_PEOPLE = `claims.id, claims.item_id, claims.claimant_id, claims.proof, claims.status,
   claims.decided_at, claims.created_at, ${fullNameSql('users')} AS claimant_name,
-  claims.proof_photo_path IS NOT NULL AS has_proof_photo,
+  claims.proof_photo_path IS NOT NULL AS has_proof_photo, claims.lost_item_id,
+  (SELECT title FROM items WHERE items.id = claims.lost_item_id) AS lost_item_title,
   CASE WHEN claims.status = 'approved' THEN users.email END AS claimant_email,
   CASE WHEN claims.status = 'approved' THEN users.phone END AS claimant_phone`;
 
 // the WHERE repeats the claim rules, so a stale page can't claim; a second claim throws ER_DUP_ENTRY
-async function create(itemId, claimantId, proof, proofPhotoPath = null) {
+async function create(itemId, claimantId, proof, proofPhotoPath = null, lostItemId = null) {
   const [result] = await pool.execute(
-    `INSERT INTO claims (item_id, claimant_id, proof, proof_photo_path)
-     SELECT id, ?, ?, ? FROM items
-     WHERE id = ? AND type = 'found' AND status = 'open' AND is_hidden = FALSE AND user_id <> ?`,
-    [claimantId, proof, proofPhotoPath, itemId, claimantId],
+    `INSERT INTO claims (item_id, claimant_id, proof, proof_photo_path, lost_item_id)
+     SELECT id, ?, ?, ?, ? FROM items
+     WHERE id = ? AND type = 'found' AND status = 'open' AND is_hidden = FALSE AND user_id <> ?
+       AND (? IS NULL OR EXISTS (SELECT 1 FROM items AS lost
+            WHERE lost.id = ? AND lost.user_id = ? AND lost.type = 'lost' AND lost.status = 'open'))`,
+    [claimantId, proof, proofPhotoPath, lostItemId, itemId, claimantId, lostItemId, lostItemId, claimantId],
   );
   return result.affectedRows === 1;
 }

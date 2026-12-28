@@ -48,12 +48,15 @@ CREATE TABLE IF NOT EXISTS claims (
   proof       TEXT NOT NULL,
   -- private: only served through GET /claims/:id/photo
   proof_photo_path VARCHAR(255) NULL,
+  -- the claimant's own lost report, closed together with this item when it is returned
+  lost_item_id INT UNSIGNED NULL,
   status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   decided_at  TIMESTAMP NULL DEFAULT NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_claims_item_claimant (item_id, claimant_id),
   FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
-  FOREIGN KEY (claimant_id) REFERENCES users (id) ON DELETE CASCADE
+  FOREIGN KEY (claimant_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_claims_lost_item FOREIGN KEY (lost_item_id) REFERENCES items (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notifications (

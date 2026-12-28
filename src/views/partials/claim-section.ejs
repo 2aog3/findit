@@ -8,6 +8,18 @@
         <label for="proof">Proof of ownership</label>
         <textarea id="proof" name="proof" minlength="10" maxlength="1000" required><%= values.proof || '' %></textarea>
       </div>
+      <% if (ownLostItems.length > 0) { %>
+      <div class="field">
+        <label for="lost_item_id">This is the item I reported as lost (optional)</label>
+        <select id="lost_item_id" name="lost_item_id" aria-describedby="lost-hint">
+          <option value="">None of my reports</option>
+          <% ownLostItems.forEach((lost) => { %>
+            <option value="<%= lost.id %>" <%= values.lost_item_id === String(lost.id) ? 'selected' : '' %>><%= lost.title %> (lost <%= formatDate(lost.event_date) %>)</option>
+          <% }) %>
+        </select>
+        <p id="lost-hint" class="hint">Your lost report is then closed too, when the finder marks this item as returned.</p>
+      </div>
+      <% } %>
       <!-- file last: if it's too large, the fields before it are already read -->
       <div class="field">
         <label for="photo">Photo of your proof (optional)</label>
@@ -24,6 +36,9 @@
     <h2>Your claim</h2>
     <p><span class="status status-<%= myClaim.status === 'approved' ? 'claimed' : 'open' %>"><%= capitalize(myClaim.status) %></span></p>
     <p class="proof" dir="auto"><%= myClaim.proof %></p>
+    <% if (myClaim.lost_item_id) { %>
+      <p>Linked to your lost report <a href="/items/<%= myClaim.lost_item_id %>"><bdi><%= myClaim.lost_item_title %></bdi></a>.</p>
+    <% } %>
     <% if (myClaim.has_proof_photo) { %>
       <img class="proof-photo" src="/claims/<%= myClaim.id %>/photo" alt="Your photo of the proof" loading="lazy">
     <% } %>

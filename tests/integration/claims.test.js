@@ -359,6 +359,161 @@ describe('POST /items/:id/return', () => {
   });
 });
 
+describe('linking a lost report to a claim', () => {
+  const lostItem = (owner, fields = {}) => addItem(owner.id, { type: 'lost', title: 'My lost wallet', ...fields });
+  const claimWith = (agent, itemId, lostId) => post(agent, `/items/${itemId}/claims`, { proof: PROOF, lost_item_id: String(lostId) });
+  const claimOn = async (itemId, claimantId) => (await pool.execute(
+    'SELECT * FROM claims WHERE item_id = ? AND claimant_id = ?', [itemId, claimantId],
+  ))[0][0];
+
+  // claim, approve and return, leaving the lost report wherever the rules put it
+  async function handOver(found, lost) {
+    await claimWith(claimant, found, lost);
+    await post(finder, `/claims/${(await claimOn(found, claimant.id)).id}/approve`);
+    await post(finder, `/items/${found}/return`);
+  }
+
+  it('offers only your own open lost reports on the claim form', async () => {
+    const found = await addItem(finder.id);
+    const mine = await lostItem(claimant, { title: 'Offered report' });
+    await lostItem(claimant, { title: 'Closed report', status: 'returned' });
+    await lostItem(rival, { title: 'Rival report' });
+
+    const page = (await claimant.get(`/items/${found}`)).text;
+
+    expect(page).toContain(`<option value="${mine}"`);
+    expect(page).toContain('This is the item I reported as lost');
+    expect(page).not.toContain('Closed report');
+    expect(page).not.toContain('Rival report');
+  });
+
+  it('saves the link, and shows it to the claimant', async () => {
+    const found = await addItem(finder.id);
+    const lost = await lostItem(claimant, { title: 'Linked report' });
+
+    await claimWith(claimant, found, lost);
+
+    expect((await claimOn(found, claimant.id)).lost_item_id).toBe(lost);
+    expect((await claimant.get(`/items/${found}`)).text).toContain('Linked to your lost report');
+  });
+
+  it('still takes a claim with no link', async () => {
+    const found = await addItem(finder.id);
+
+    await claimWith(claimant, found, '');
+
+    expect((await claimOn(found, claimant.id)).lost_item_id).toBeNull();
+  });
+
+  it('refuses a link to anything but your own open lost report', async () => {
+    const found = await addItem(finder.id);
+    const refused = [
+      await lostItem(rival),
+      await lostItem(claimant, { status: 'returned' }),
+      await addItem(claimant.id, { type: 'found' }),
+      999999,
+      'abc',
+    ];
+
+    for (const lostId of refused) {
+      await claimWith(claimant, found, lostId);
+      expect((await claimant.get(`/items/${found}`)).text).toContain('Choose one of your own open lost reports');
+    }
+    expect(await claimOn(found, claimant.id)).toBeUndefined();
+  });
+
+  it('is enforced by the insert too, if a request skips the controller', async () => {
+    const found = await addItem(finder.id);
+    const others = await lostItem(rival);
+
+    expect(await claimModel.create(found, claimant.id, PROOF, null, others)).toBe(false);
+    expect(await claimOn(found, claimant.id)).toBeUndefined();
+  });
+
+  it('closes the lost report when the finder marks the found item returned', async () => {
+    const found = await addItem(finder.id);
+    const lost = await lostItem(claimant);
+    const unrelated = await lostItem(claimant, { title: 'Another report' });
+
+    await handOver(found, lost);
+
+    expect(await itemRow(lost)).toMatchObject({ status: 'returned' });
+    expect((await itemRow(lost)).returned_at).not.toBeNull();
+    expect((await itemRow(unrelated)).status).toBe('open');
+  });
+
+  it('closes it when an admin confirms the handover too', async () => {
+    const found = await addItem(finder.id);
+    const lost = await lostItem(claimant);
+    await claimWith(claimant, found, lost);
+    await post(finder, `/claims/${(await claimOn(found, claimant.id)).id}/approve`);
+    expect((await itemRow(lost)).status).toBe('open');
+
+    await post(admin, `/items/${found}/return`);
+
+    expect((await itemRow(lost)).status).toBe('returned');
+  });
+
+  it('leaves the lost report of a rejected claim alone', async () => {
+    const found = await addItem(finder.id);
+    const lost = await lostItem(rival);
+    await claimWith(rival, found, lost);
+    await post(finder, `/claims/${(await claimOn(found, rival.id)).id}/reject`);
+    expect((await itemRow(lost)).status).toBe('open');
+
+    await handOver(found, await lostItem(claimant));
+
+    expect((await itemRow(found)).status).toBe('returned');
+    expect((await itemRow(lost)).status).toBe('open');
+  });
+});
+
+describe('"I got it back"', () => {
+  const lostItem = (fields = {}) => addItem(claimant.id, { type: 'lost', title: 'Recovered keys', ...fields });
+  const gotBack = (agent, id) => post(agent, `/items/${id}/got-back`);
+
+  it('closes your own open lost report, after a confirm step', async () => {
+    const id = await lostItem();
+    const page = (await claimant.get(`/items/${id}`)).text;
+    expect(page).toMatch(/<summary>I got it back<\/summary>[\s\S]*Yes, I got it back/);
+
+    const res = await gotBack(claimant, id);
+
+    expect(res.headers.location).toBe(`/items/${id}`);
+    expect((await itemRow(id)).status).toBe('returned');
+    expect((await itemRow(id)).returned_at).not.toBeNull();
+    expect((await claimant.get(`/items/${id}`)).text).not.toContain('I got it back');
+  });
+
+  it('is for the owner only, not even an admin', async () => {
+    const id = await lostItem();
+
+    expect((await gotBack(stranger, id)).status).toBe(403);
+    expect((await gotBack(admin, id)).status).toBe(403);
+    expect((await itemRow(id)).status).toBe('open');
+  });
+
+  it('does not work on a found item or one that is not open', async () => {
+    const found = await addItem(claimant.id, { type: 'found' });
+    const claimed = await lostItem({ status: 'claimed' });
+
+    await gotBack(claimant, found);
+    await gotBack(claimant, claimed);
+
+    expect((await itemRow(found)).status).toBe('open');
+    expect((await itemRow(claimed)).status).toBe('claimed');
+    expect((await claimant.get(`/items/${found}`)).text).not.toContain('I got it back');
+  });
+
+  it('needs the CSRF token and a login', async () => {
+    const id = await lostItem();
+
+    expect((await claimant.post(`/items/${id}/got-back`).type('form').send({})).status).toBe(403);
+    expect((await request(app).post(`/items/${id}/got-back`)).status).not.toBe(200);
+    expect((await itemRow(id)).status).toBe('open');
+  });
+});
+
 describe('what each person sees on the item page', () => {
   const XSS = '<script>alert("proof")</script>';
 

@@ -30,6 +30,15 @@ describe('database schema', () => {
     expect(photo).toMatchObject({ Type: 'varchar(255)', Null: 'YES' });
   });
 
+  test('a claim can point at a lost report, and deleting the report only clears the link', async () => {
+    const [rows] = await pool.query(
+      `SELECT DELETE_RULE AS rule FROM information_schema.referential_constraints
+       WHERE constraint_schema = DATABASE() AND constraint_name = 'fk_claims_lost_item'`,
+    );
+
+    expect(rows).toEqual([{ rule: 'SET NULL' }]);
+  });
+
   test('strict mode rejects an invalid value', async () => {
     const insert = pool.execute(
       'INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',

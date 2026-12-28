@@ -129,6 +129,9 @@ async function show(req, res) {
   }
   const myReport = reportKind ? await reportModel.findByReporter(item.id, user.id, reportKind) : null;
 
+  const canClaim = item.type === 'found' && item.status === 'open' && !isOwner && !myClaim;
+  const ownLostItems = canClaim ? await itemModel.findOpenLostByOwner(user.id) : [];
+
   res.render('items/show', {
     // the id tells apart two items with the same name
     title: `${capitalize(item.type)}: ${item.title} (#${item.id})`,
@@ -141,7 +144,8 @@ async function show(req, res) {
     finderContact,
     reportKind,
     myReport,
-    canClaim: item.type === 'found' && item.status === 'open' && !isOwner && !myClaim,
+    canClaim,
+    ownLostItems,
     canReturn: item.status === 'claimed' && (isOwner || isAdmin),
     values: res.locals.flash?.old || {},
   });
@@ -154,6 +158,14 @@ async function markReturned(req, res) {
   req.flash(returned
     ? { success: 'The item is marked as returned.' }
     : { errors: ['Only a claimed item can be marked as returned.'] });
+  return res.redirect(`/items/${req.item.id}`);
+}
+
+async function gotBack(req, res) {
+  const done = await itemModel.markRecovered(req.item.id, req.user.id);
+  req.flash(done
+    ? { success: 'Glad you got it back. Your report is closed.' }
+    : { errors: ['Only your own open lost report can be closed this way.'] });
   return res.redirect(`/items/${req.item.id}`);
 }
 
@@ -227,5 +239,5 @@ async function sendPhoto(req, res, next) {
 }
 
 module.exports = {
-  showSearch, showMine, showNew, create, show, showEdit, update, remove, sendPhoto, markReturned,
+  showSearch, showMine, showNew, create, show, showEdit, update, remove, sendPhoto, markReturned, gotBack,
 };

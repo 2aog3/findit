@@ -1,6 +1,7 @@
 const { can } = require('../config/permissions');
 const claimModel = require('../models/claim.model');
-const { validateClaim } = require('../validators/claim.validator');
+const itemModel = require('../models/item.model');
+const { validateClaim, NOT_YOUR_LOST_ITEM } = require('../validators/claim.validator');
 const { cleanPhoto, photoError, savePhoto, removePhoto } = require('../services/photo.service');
 const { UPLOAD_DIR } = require('../config/multer');
 const { canSee, notFoundError } = require('../middleware/item');
@@ -16,6 +17,10 @@ async function create(req, res) {
   }
 
   const { values, errors } = validateClaim(req.body);
+  const lostItemId = errors.length === 0 && values.lost_item_id ? Number(values.lost_item_id) : null;
+  if (lostItemId && !(await itemModel.findOpenLostByOwner(req.user.id)).some((lost) => lost.id === lostItemId)) {
+    errors.push(NOT_YOUR_LOST_ITEM);
+  }
   let photo = null;
   if (req.uploadError) errors.push(req.uploadError);
   else if (req.file) {
@@ -31,7 +36,7 @@ async function create(req, res) {
   const photoPath = photo ? await savePhoto({ ...photo, thumb: null }) : null;
   let created = false;
   try {
-    created = await claimModel.create(item.id, req.user.id, values.proof, photoPath);
+    created = await claimModel.create(item.id, req.user.id, values.proof, photoPath, lostItemId);
   } catch (error) {
     await removePhoto(photoPath);
     if (error.code !== 'ER_DUP_ENTRY') throw error;

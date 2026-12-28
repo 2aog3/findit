@@ -37,6 +37,16 @@
     <% if (isOwner && item.status === 'open') { %>
       <div class="owner-actions">
         <a class="button button-secondary" href="/items/<%= item.id %>/edit">Edit item</a>
+        <% if (item.type === 'lost') { %>
+        <details class="delete-box">
+          <summary>I got it back</summary>
+          <form method="post" action="/items/<%= item.id %>/got-back">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <p>This closes your report as returned. You can't reopen it yourself.</p>
+            <button class="button" type="submit">Yes, I got it back</button>
+          </form>
+        </details>
+        <% } %>
         <details class="delete-box">
           <summary>Delete this item</summary>
           <form method="post" action="/items/<%= item.id %>/delete">

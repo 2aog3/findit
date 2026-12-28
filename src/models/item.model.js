@@ -104,14 +104,53 @@ async function findByOwner(userId) {
   return rows;
 }
 
-// the WHERE is the transition rule; null ownerId means admin
+// the WHERE is the transition rule; null ownerId means admin.
+// One transaction, so a handed-over item never leaves its owner's lost report open.
 async function markReturned(id, ownerId) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
+      `UPDATE items SET status = 'returned', returned_at = NOW()
+       WHERE id = ? AND status = 'claimed' AND (? IS NULL OR user_id = ?)`,
+      [id, ownerId, ownerId],
+    );
+    if (result.affectedRows === 1) {
+      await connection.execute(
+        `UPDATE items AS lost
+         JOIN claims ON claims.lost_item_id = lost.id AND claims.claimant_id = lost.user_id
+         SET lost.status = 'returned', lost.returned_at = NOW()
+         WHERE claims.item_id = ? AND claims.status = 'approved' AND lost.type = 'lost' AND lost.status = 'open'`,
+        [id],
+      );
+    }
+    await connection.commit();
+    return result.affectedRows === 1;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+// "I got it back": only your own lost report, only while open
+async function markRecovered(id, ownerId) {
   const [result] = await pool.execute(
     `UPDATE items SET status = 'returned', returned_at = NOW()
-     WHERE id = ? AND status = 'claimed' AND (? IS NULL OR user_id = ?)`,
-    [id, ownerId, ownerId],
+     WHERE id = ? AND user_id = ? AND type = 'lost' AND status = 'open'`,
+    [id, ownerId],
   );
   return result.affectedRows === 1;
+}
+
+async function findOpenLostByOwner(userId) {
+  const [rows] = await pool.execute(
+    `SELECT id, title, event_date FROM items
+     WHERE user_id = ? AND type = 'lost' AND status = 'open' ORDER BY created_at DESC, id DESC`,
+    [userId],
+  );
+  return rows;
 }
 
 // only a prefilter. Category isn't filtered because 60 points are reachable without it.
@@ -198,6 +237,6 @@ async function findAllPhotoPaths() {
 }
 
 module.exports = {
-  findAllPhotoPaths, create, findById, update, remove, search, findRecentOpen, findByOwner, markReturned, findMatchCandidates,
+  findAllPhotoPaths, create, findById, update, remove, search, findRecentOpen, findByOwner, markReturned, markRecovered, findOpenLostByOwner, findMatchCandidates,
   searchForAdmin, setHidden, setStatus, removeAny,
 };

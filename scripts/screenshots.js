@@ -210,6 +210,7 @@ async function main() {
   await connection.query(STRICT_MODE);
   const sql = async (query, params = []) => (await connection.query(query, params))[0];
   const idOf = async (title) => (await sql('SELECT id FROM items WHERE title = ?', [title]))[0].id;
+  let lostHoodie;
 
   // clean start: drop earlier demo accounts and their data
   await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
@@ -460,10 +461,18 @@ async function main() {
       assert(/My black wallet/.test(await text(R)), 'the notification does not name the new item');
     });
     await step('Dana claims an item with proof and a photo, and the finder is told', async () => {
+      // straight into the database, so no match alert shifts the bell counts
+      await sql(`INSERT INTO items (user_id, type, title, category, color, campus, building, spot, event_date, description)
+        SELECT id, 'lost', 'My gray hoodie', 'Clothing', 'Gray', 'Main Campus', 'Building H', 'Classroom', CURDATE(), 'Lost after class.'
+        FROM users WHERE email = 'demo5@findit.local'`);
+      lostHoodie = (await sql("SELECT id FROM items WHERE title = 'My gray hoodie'"))[0].id;
+      await openItem(D, 'Gray zip-up hoodie', 'found');
       const before = await freshUnread(R);
       await D.fill('#proof', 'It is a gray zip-up with a small tear in the left pocket and my name inside the hood.');
       await D.setInputFiles('#photo', pictures.proof);
+      await D.selectOption('#lost_item_id', String(lostHoodie));
       await Promise.all([D.waitForLoadState('load'), D.click('.claim-box form button[type=submit]')]);
+      assert(/Linked to your lost report/.test(await text(D)), 'the lost report is not linked');
       assert(/Your claim/.test(await text(D)), 'the claim is not shown');
       assert(/Pending/.test(await text(D)), 'the claim is not pending');
       assert((await freshUnread(R)) === before + 1, `the finder was not told (bell ${before} -> ${await unreadCount(R)}; ${JSON.stringify(await sql("SELECT u.email, n.type, n.is_read, n.created_at FROM notifications n JOIN users u ON u.id = n.user_id ORDER BY n.id DESC LIMIT 3"))})`);
@@ -512,6 +521,14 @@ async function main() {
       await Promise.all([R.waitForLoadState('load'), R.locator('form[action$="/return"] button').click()]);
       assert(/Returned/.test(await text(R)), 'the item is not returned');
       assert(await R.locator('form[action$="/return"]').count() === 0, 'the button is still offered');
+      assert((await sql('SELECT status FROM items WHERE id = ?', [lostHoodie]))[0].status === 'returned', 'the linked lost report is still open');
+    });
+    await step('Dana finds her pencil case herself and closes the report', async () => {
+      await openItem(D, 'Pink pencil case', 'lost');
+      await D.click('summary:has-text("I got it back")');
+      await Promise.all([D.waitForLoadState('load'), D.click('text=Yes, I got it back')]);
+      assert(/Returned/.test(await text(D)), 'the report is not closed');
+      assert(await D.locator('form[action$="/got-back"]').count() === 0, 'the button is still offered');
     });
     await step('Rana rejects a claim: Omar sees it was not accepted and is told', async () => {
       const before = await freshUnread(O);

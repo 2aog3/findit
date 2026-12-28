@@ -104,7 +104,7 @@ test('an older database gets the phone and proof photo columns, once', async () 
   // Temporary tables stand in for an older database; the up-to-date items table is not touched.
   await connection.query(`CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL, ${OLD_ITEM_COLUMNS})`);
   await connection.query('CREATE TEMPORARY TABLE users (id INT, is_active BOOLEAN)');
-  await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT)');
+  await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT, lost_item_id INT NULL)');
   await connection.query('INSERT INTO users VALUES (1, TRUE)');
 
   expect(await migrate(connection)).toBe(true);
@@ -120,7 +120,7 @@ test('an older database gets the phone and proof photo columns, once', async () 
 test('one name column becomes a first and a last name, once', async () => {
   await connection.query(`CREATE TEMPORARY TABLE items (campus VARCHAR(30) NOT NULL, room VARCHAR(5) NULL, ${OLD_ITEM_COLUMNS})`);
   await connection.query('CREATE TEMPORARY TABLE users (id INT, name VARCHAR(100) NOT NULL, is_active BOOLEAN, phone VARCHAR(16) NULL)');
-  await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT, proof_photo_path VARCHAR(255) NULL)');
+  await connection.query('CREATE TEMPORARY TABLE claims (id INT, proof TEXT, proof_photo_path VARCHAR(255) NULL, lost_item_id INT NULL)');
   const names = [
     'Sara Ali', 'Demo Student 1', 'Admin', '  Mary   Ann  Abu Zaid ', 'أحمد الحسن', `${'a'.repeat(60)} ${'b'.repeat(30)}`,
   ];

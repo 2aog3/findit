@@ -82,6 +82,11 @@ async function migrate(connection) {
     changed = true;
   }
 
+  if (!(await column(connection, 'lost_item_id', 'claims'))) {
+    await connection.query(readSql('migrations/009_claim_lost_item.sql'));
+    changed = true;
+  }
+
   return changed;
 }
 
