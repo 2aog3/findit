@@ -5,8 +5,16 @@ const MESSAGES = {
   500: 'Something went wrong on our side.',
 };
 
+// the heading and tab title, in words
+const TITLES = {
+  403: 'Not allowed',
+  404: 'Page not found',
+  429: 'Too many requests',
+  500: 'Something went wrong',
+};
+
 function notFound(req, res) {
-  res.status(404).render('error', { title: 'Not found', status: 404, message: MESSAGES[404] });
+  res.status(404).render('error', { title: TITLES[404], status: 404, message: MESSAGES[404] });
 }
 
 // Express spots an error handler by its 4 parameters, so keep `next`
@@ -16,7 +24,7 @@ function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
 
   res.status(status).render('error', {
-    title: 'Error',
+    title: TITLES[status] || 'That did not work',
     status,
     // never show internals; publicMessage is written by us for people, so it is safe
     message: error.publicMessage || MESSAGES[status] || 'The request could not be processed.',

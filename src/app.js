@@ -61,9 +61,17 @@ app.use(flash);
 app.use(csrfLocals);
 app.use(loadUnreadCount);
 app.use(requireAdminTwoFactor);
+// read on each request, so tests can change them
+app.use((req, res, next) => {
+  res.locals.appUrl = env.appUrl;
+  res.locals.contactEmail = env.contactEmail;
+  next();
+});
 // lets the navbar mark the current page
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
+  // for the page title of page 2 and on
+  res.locals.pageNumber = Number(req.query.page) > 1 ? Math.floor(Number(req.query.page)) : 0;
   res.locals.currentType = typeof req.query.type === 'string' ? req.query.type : '';
   next();
 });

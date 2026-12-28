@@ -3,7 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %> · FindIt</title>
+  <title><%= title %><%= locals.pageNumber ? `, page ${pageNumber}` : '' %> · FindIt</title>
+  <%# the card a shared link shows. The same on every page: item pages need a login and nothing about an item belongs in a preview %>
+  <% const summary = 'Lost and found for students at the German Jordanian University. Report it, find it, get it back.'; %>
+  <meta name="description" content="<%= summary %>">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FindIt">
+  <meta property="og:title" content="FindIt – Campus Lost &amp; Found">
+  <meta property="og:description" content="<%= summary %>">
+  <meta name="twitter:card" content="<%= locals.appUrl ? 'summary_large_image' : 'summary' %>">
+  <% if (locals.appUrl) { %>
+    <meta property="og:url" content="<%= appUrl %>/">
+    <meta property="og:image" content="<%= appUrl %>/images/share-card.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="FindIt: lost and found tags">
+  <% } %>
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">

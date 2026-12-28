@@ -55,6 +55,11 @@ const env = {
   // on localhost) sets SECURE_COOKIES=false: a Secure cookie would never come back.
   secureCookies: process.env.SECURE_COOKIES ? process.env.SECURE_COOKIES === 'true' : isProduction,
   port: Number(process.env.PORT) || 3000,
+  // shown on the Privacy page for deletion requests; empty means "through the GitHub repository"
+  contactEmail: (process.env.CONTACT_EMAIL || '').trim(),
+  // the site's public address, such as https://findit.example.org. Only used for the preview picture of shared
+  // links, which must be a full address. Never taken from the request: its Host header can be forged.
+  appUrl: /^https?:\/\/[^\s/]+\/?$/.test(process.env.APP_URL || '') ? process.env.APP_URL.replace(/\/$/, '') : '',
   // proxies in front of the app (a host's load balancer is 1); production only, see app.js
   trustProxy: Number(process.env.TRUST_PROXY ?? 1),
   sessionSecret: required('SESSION_SECRET'),

@@ -81,7 +81,7 @@ async function show(req, res) {
   const remaining = req.user.totp_enabled ? await userModel.countRecoveryCodes(req.user.id) : 0;
   res.set('Cache-Control', 'no-store'); // may show recovery codes, once
   res.render('security/two-factor', {
-    title: 'Two-factor login',
+    title: 'Two-factor settings',
     qr: setup ? (await totp.newSetupFrom(setup.secret, req.user.email)) : null,
     secret: setup ? setup.secret : null,
     remaining,

@@ -139,7 +139,8 @@ async function show(req, res) {
   const myReport = reportKind ? await reportModel.findByReporter(item.id, user.id, reportKind) : null;
 
   res.render('items/show', {
-    title: item.title,
+    // the number keeps two items with the same name apart
+    title: `${capitalize(item.type)}: ${item.title} (#${item.id})`,
     item,
     isOwner,
     isAdmin,
@@ -167,7 +168,7 @@ async function markReturned(req, res) {
 
 function showEdit(req, res) {
   res.render('items/form', {
-    title: 'Edit item',
+    title: `Edit ${req.item.title} (#${req.item.id})`,
     type: req.item.type,
     item: req.item,
     // after a failed save show what was typed, not what is stored

@@ -1,0 +1,42 @@
+<%- include('partials/header', { width: 'form' }) %>
+<%# what the code really does: update this page when what is stored or who sees it changes %>
+<h1>Privacy policy</h1>
+<div class="panel prose">
+  <p>FindIt is a student project at the German Jordanian University. It stores only what it needs to get lost items back to their owners. There are no ads, no analytics and no tracking.</p>
+
+  <h2>What we collect</h2>
+  <ul>
+    <li><strong>Your account:</strong> first name, last name, GJU email, and your password as a scrambled hash (never the password itself). If you turn on two-factor login, its key, encrypted.</li>
+    <li><strong>WhatsApp number:</strong> only if you add one on your profile.</li>
+    <li><strong>Your reports:</strong> what the item is, where and when, your description and, if you add one, a photo. Location data and other hidden details are removed from every photo.</li>
+    <li><strong>Claims:</strong> the proof you write and, if you add one, a photo of it. Do not send ID cards or documents. We never ask for a student ID number.</li>
+    <li><strong>Flags:</strong> what you write when you report an item or a handover problem.</li>
+    <li><strong>Security log:</strong> logins, failed logins and password or two-factor changes, with the time and IP address.</li>
+    <li><strong>One cookie,</strong> which keeps you logged in.</li>
+  </ul>
+
+  <h2>Who sees it</h2>
+  <ul>
+    <li><strong>Every logged-in user:</strong> your items (with photo) and your name on them. Never your email or number.</li>
+    <li><strong>The finder and the approved claimant:</strong> each other's email and WhatsApp number, only after the claim is approved.</li>
+    <li><strong>A claim's proof and its photo:</strong> the claimant, the finder and admins.</li>
+    <li><strong>Admins:</strong> accounts, items (including hidden ones), claims, flags and who sent them, and the security log.</li>
+    <li><strong>Visitors who are not logged in:</strong> none of this.</li>
+  </ul>
+
+  <h2>Services outside FindIt</h2>
+  <p>When you choose a password, the first 5 characters of a scrambled form of it are sent to Have I Been Pwned, to check it against known leaks. The password itself is not sent. If you press "Chat on WhatsApp", WhatsApp opens with a message that names you and the item. Nothing is shared with anyone else.</p>
+
+  <h2>How long we keep it</h2>
+  <p>Until you delete it or ask us to. Nothing is removed automatically, except that a login ends after 30 minutes without use, or 8 hours at most.</p>
+
+  <h2>How to delete it</h2>
+  <p>You can delete your own items while they are open, and remove your WhatsApp number on your profile. To delete your whole account with its items, claims and photos,
+    <% if (contactEmail) { %>
+      email <a href="mailto:<%= contactEmail %>"><%= contactEmail %></a> from your GJU address.
+    <% } else { %>
+      contact the project maintainer through the <a href="https://github.com/2aog3/findit" rel="noopener noreferrer">GitHub repository</a>. The repository is public, so do not post personal details there.
+    <% } %>
+  </p>
+</div>
+<%- include('partials/footer') %>
