@@ -1,5 +1,4 @@
-// "Copy all" and "Download as .txt" for new recovery codes. Both work from the codes already on the page:
-// nothing is asked of the server, which keeps only hashes. Without JavaScript the buttons stay hidden.
+// works from the codes on the page, since the server only keeps hashes; buttons stay hidden without JavaScript
 (() => {
   const box = document.querySelector('[data-recovery]');
   if (!box) return;

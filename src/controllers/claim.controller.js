@@ -6,7 +6,6 @@ const { UPLOAD_DIR } = require('../config/multer');
 const { canSee, notFoundError } = require('../middleware/item');
 const notifications = require('../services/notification.service');
 
-// rule and form problems flash a message and go back to the item
 async function create(req, res) {
   const { item } = req;
   const back = `/items/${item.id}`;
@@ -17,7 +16,6 @@ async function create(req, res) {
   }
 
   const { values, errors } = validateClaim(req.body);
-  // the optional proof photo follows the item photo rules
   let photo = null;
   if (req.uploadError) errors.push(req.uploadError);
   else if (req.file) {
@@ -29,15 +27,13 @@ async function create(req, res) {
     return res.redirect(back);
   }
 
-  // saved only after everything else passed, and removed if the claim is not stored
-  // a proof photo is shown once, at full size, so it gets no thumbnail
+  // save only after all checks pass. No thumbnail: a proof photo is only shown full size.
   const photoPath = photo ? await savePhoto({ ...photo, thumb: null }) : null;
   let created = false;
   try {
     created = await claimModel.create(item.id, req.user.id, values.proof, photoPath);
   } catch (error) {
     await removePhoto(photoPath);
-    // unique (item, claimant) stops a second claim
     if (error.code !== 'ER_DUP_ENTRY') throw error;
     req.flash({ errors: ['You have already claimed this item.'] });
     return res.redirect(back);
@@ -56,7 +52,6 @@ async function approve(req, res) {
   if (approved) {
     const item = { id: req.claim.item_id, title: req.claim.item_title };
     await notifications.notifyClaimApproved(item, approved.claimantId);
-    // the others were rejected with it
     await notifications.notifyClaimRejected(item, approved.rejectedClaimantIds);
   }
   req.flash(approved
@@ -79,7 +74,7 @@ async function reject(req, res) {
   return res.redirect(`/items/${req.claim.item_id}`);
 }
 
-// proof photo: claimant, finder and admins only, with the item's visibility; anyone else gets a 404
+// claimant, finder and admins only; anyone else gets a 404
 async function sendProofPhoto(req, res, next) {
   const claim = req.user ? await claimModel.findById(req.valid.params.id) : null;
   const allowed = claim && claim.proof_photo_path && (

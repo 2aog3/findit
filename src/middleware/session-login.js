@@ -1,8 +1,6 @@
 const { promisify } = require('util');
 
-// Starts a logged-in session. A new session id each time (session fixation: an id planted before
-// login is useless), and the same call is used when something changes who the session may be
-// (password change, two-factor on or off), so an old id never survives a change of privilege.
+// new session id on every change of privilege (login, password, 2FA), so a planted or old id is useless
 async function startSession(req, user, sessionVersion = user.session_version) {
   const keep = req.session.flash;
   await promisify(req.session.regenerate.bind(req.session))();

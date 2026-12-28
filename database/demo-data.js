@@ -1,7 +1,5 @@
-// Demo items for "npm run db:demo": real reports from the GJU lost & found group, rewritten in our own words, with no names,
-// numbers or quotes. "photo" is the number of a picture in the seed-data/ export (git-ignored, so photos are never
-// committed). Cards, documents, faces and online shop pictures were left out. Items go to the five demo students in turn;
-// `returned: true` marks a post that showed a handback. tests/integration/database.test.js checks each item with the real validator.
+// Real reports, rewritten with no names, numbers or quotes. "photo" numbers point into seed-data/ (git-ignored),
+// and cards, documents, faces and shop pictures were left out for privacy.
 const make = (type) => (title, category, color, building, spot, room, date, description, photo = null, more = {}) => ({
   type, title, category, color, campus: 'Main Campus', building, spot, room,
   event_date: date, description, photo, ...more,
@@ -10,7 +8,6 @@ const found = make('found');
 const lost = make('lost');
 
 module.exports = [
-  // Batch 1: 9 to 21 April 2026.
   found('Burgundy spiral notebook', 'Books & Stationery', 'Red', 'Building H', 'Classroom', 'H403',
     '2026-04-09', 'A spiral notebook with a pink and burgundy cover, left on a desk in a classroom.', '3006'),
   lost('German A1 textbook', 'Books & Stationery', 'Other', 'Building L', 'Library hall', null,
@@ -52,7 +49,6 @@ module.exports = [
   found('iPad taken by mistake', 'Electronics', 'Other', 'Building H', 'Classroom', null,
     '2026-04-21', 'Picked up after class by mistake, instead of the owner\'s own.'),
 
-  // Batch 2: 25 April to 21 May 2026.
   lost('White USB-C charger', 'Electronics', 'White', 'Building H', 'Parking', null,
     '2026-04-25', 'A white USB-C phone charger, left near the garages by Building H or in a hall in Building B.'),
   found('Black pen with a rose-gold clip', 'Books & Stationery', 'Black', 'Building H', 'Classroom', 'H516',
@@ -156,7 +152,6 @@ module.exports = [
   lost('Blue iPad with charger', 'Electronics', 'Blue', 'Building H', 'Cafeteria', null,
     '2026-05-21', 'A blue iPad in a leather-look case, with its charger, on an inner table in the cafeteria.'),
 
-  // Batch 3: 26 May to 27 August 2026.
   lost('iPad 9 left in Building C', 'Electronics', 'Other', 'Building C', 'Other', null,
     '2026-05-26', 'An iPad (9th generation) left in Building C before the Eid break.'),
   found('German coursebook, Momente', 'Books & Stationery', 'Multicolor', 'Building H', 'Classroom', 'H202',
@@ -240,7 +235,6 @@ module.exports = [
   lost('Phone charger', 'Electronics', 'Other', 'Building C', 'Classroom', 'C104',
     '2026-08-27', 'A phone charger forgotten in a classroom.'),
 
-  // Batch 4: 6 September to 11 November 2026.
   lost('Wallet lost near Building L', 'Accessories', 'Other', 'Building L', 'Other', null,
     '2026-09-06', 'A wallet lost the day before, probably around Building L.'),
   found('University cards at the security desk', 'ID & Cards', 'Other', 'Building L', 'Other', null,
@@ -334,7 +328,6 @@ module.exports = [
   lost('Apple Pencil Pro', 'Electronics', 'White', 'Other', 'Other', null,
     '2026-11-11', 'An Apple Pencil Pro that went missing.'),
 
-  // Batch 5: 16 November to 24 December 2026.
   lost('iPad in a black cover with stickers', 'Electronics', 'Black', 'Building H', 'Parking', null,
     '2026-11-16', 'An iPad in a black cover with stickers on it, left in the garage by Building H.'),
   lost('Portable Wi-Fi box', 'Electronics', 'Other', 'Bus Station', 'Bus', null,

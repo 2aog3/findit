@@ -33,13 +33,12 @@ async function create({
   return result.insertId;
 }
 
-// not in findById (on every request): a phone is read only where needed (profile, an approved claim)
+// kept out of findById, so the phone is read only where needed
 async function findPhone(id) {
   const [rows] = await pool.execute('SELECT phone FROM users WHERE id = ?', [id]);
   return rows[0]?.phone || null;
 }
 
-// phone: E.164 string, or null to remove
 async function updatePhone(id, phone) {
   await pool.execute('UPDATE users SET phone = ? WHERE id = ?', [phone, id]);
 }
@@ -48,7 +47,7 @@ async function updateName(id, firstName, lastName) {
   await pool.execute('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?', [firstName, lastName, id]);
 }
 
-// admin list: every account, newest first; shows the email, never the hash. status: active, disabled or ''
+// never selects the password hash
 async function searchForAdmin(filters, { limit, offset = 0 }) {
   const conditions = ['1 = 1'];
   const params = [];
@@ -72,8 +71,7 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   return { users, total };
 }
 
-// Only a student can be switched, and the WHERE says so even if a request skips the service. The row must be
-// in the opposite state, so a second click changes nothing and is not logged twice. `db` is the pool or a transaction.
+// students only, even if a request skips the service; a second click changes and logs nothing
 async function setActive(id, active, db = pool) {
   const [result] = await db.execute(
     "UPDATE users SET is_active = ? WHERE id = ? AND role = 'student' AND is_active = ?",
@@ -82,11 +80,8 @@ async function setActive(id, active, db = pool) {
   return result.affectedRows === 1;
 }
 
-// ---- sign-in protection and two-factor (the secret and hash columns are only read here)
-
-// One more failed login. The lock (locked_until) is set when this one reaches `limit`; a lock that
-// has run out starts the count again. MySQL and MariaDB both apply the assignments left to right,
-// so the second one sees the new failed_logins. Returns true if the account is now locked.
+// The lock check relies on MySQL and MariaDB applying assignments left to right, so it sees the new failed_logins.
+// An expired lock restarts the count.
 async function registerFailedLogin(id, { limit, minutes }) {
   await pool.execute(
     `UPDATE users SET
@@ -108,7 +103,7 @@ async function findPasswordHash(id) {
   return rows[0]?.password_hash || null;
 }
 
-// A new password ends every other session: they carry the old session_version. Returns the new one.
+// a new session_version ends every other session
 async function setPassword(id, passwordHash) {
   await pool.execute('UPDATE users SET password_hash = ?, session_version = session_version + 1, failed_logins = 0, locked_until = NULL WHERE id = ?', [passwordHash, id]);
   const [rows] = await pool.execute('SELECT session_version FROM users WHERE id = ?', [id]);
@@ -127,7 +122,7 @@ async function findTotp(id) {
 }
 
 async function saveTotpCounter(id, counter) {
-  // only moves forward, so two requests with the same code cannot both pass
+  // only moves forward, so two requests with the same code can't both pass
   const [result] = await pool.execute(
     'UPDATE users SET totp_last_counter = ? WHERE id = ? AND (totp_last_counter IS NULL OR totp_last_counter < ?)',
     [counter, id, counter],
@@ -143,7 +138,6 @@ async function enableTotp(id, encryptedSecret, counter, recoveryHashes, db = poo
   }
 }
 
-// new codes in place of the old ones, all or nothing
 async function replaceRecoveryCodes(id, hashes) {
   const db = await pool.getConnection();
   try {
@@ -166,8 +160,7 @@ async function disableTotp(id) {
   await pool.execute('DELETE FROM recovery_codes WHERE user_id = ?', [id]);
 }
 
-// The admin's reset, for a lost phone and lost codes. The WHERE keeps it to students with two-factor on, even if
-// a request skips the service; the new session_version ends their sessions. `db` is a transaction connection.
+// WHERE keeps it to students even if a request skips the service; bumping session_version logs them out
 async function resetTotpForStudent(id, db) {
   const [result] = await db.execute(
     `UPDATE users SET totp_secret = NULL, totp_enabled = FALSE, totp_last_counter = NULL, session_version = session_version + 1

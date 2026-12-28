@@ -1,5 +1,4 @@
-// npm run photos:orphans: lists files in uploads/ that no item or claim in the database (from .env) uses.
-// It deletes nothing. Check that .env names the right database before removing any file yourself.
+// npm run photos:orphans. Deletes nothing on purpose: check .env names the right database before removing files.
 const pool = require('../src/config/db');
 const env = require('../src/config/env');
 const { UPLOAD_DIR } = require('../src/config/multer');

@@ -1,8 +1,7 @@
 const helmet = require('helmet');
 const env = require('../config/env');
 
-// Pages load only our own scripts, styles, fonts and images (no CDN, no inline code or style=""),
-// so everything is 'self'. data: images are for the date picker's icons.
+// only our own files (no CDN or inline code); data: is for the date picker's icons
 const directives = {
   defaultSrc: ["'self'"],
   scriptSrc: ["'self'"],
@@ -15,23 +14,20 @@ const directives = {
   objectSrc: ["'none'"],
   frameAncestors: ["'none'"],
 };
-// upgrades http:// subresources; only safe behind HTTPS
 if (env.secureCookies) directives.upgradeInsecureRequests = [];
 
-// The site uses none of these browser features, so they are switched off for it and for anything it loads.
+// unused browser features, switched off
 const PERMISSIONS_POLICY = ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'bluetooth', 'accelerometer', 'gyroscope', 'magnetometer']
   .map((feature) => `${feature}=()`).join(', ');
 
 const baseHeaders = helmet({
   contentSecurityPolicy: { useDefaults: false, directives },
-  // no framing (clickjacking); the CSP frame-ancestors says the same, X-Frame-Options is for old browsers
+  // clickjacking; X-Frame-Options covers old browsers
   frameguard: { action: 'deny' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-  // HSTS in production only: over http://localhost it is ignored, and a wrong one is hard to undo
+  // only over HTTPS: a wrong HSTS is hard to undo
   strictTransportSecurity: env.secureCookies ? { maxAge: 15552000, includeSubDomains: true } : false,
-  // photos are fetched only by our own pages
   crossOriginResourcePolicy: { policy: 'same-origin' },
-  // the page may only embed resources that allow it; ours are all same-origin
   crossOriginEmbedderPolicy: { policy: 'require-corp' },
 });
 

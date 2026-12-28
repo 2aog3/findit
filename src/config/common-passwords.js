@@ -1,6 +1,4 @@
-// Well-known passwords and the words they are built from. A password is refused when, after
-// removing digits and symbols from its end, what is left is one of these (so "Welcome2026!" and
-// "password123" are both refused), or when it is on the whole-password list.
+// Trailing digits and symbols are stripped before matching, so "Welcome2026!" is refused like "welcome".
 const BASE_WORDS = [
   'password', 'passw0rd', 'p@ssw0rd', 'p@ssword', 'welcome', 'qwerty', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'letmein', 'admin', 'administrator',
   'iloveyou', 'football', 'basketball', 'baseball', 'monkey', 'dragon', 'master', 'sunshine', 'princess', 'superman',
@@ -16,7 +14,6 @@ const WHOLE_PASSWORDS = [
   '12345678910', 'aaaaaaaaaa', 'password1!', 'p@ssw0rd', 'p@ssword',
 ];
 
-// Digits and symbols at the end are the usual way to "strengthen" a weak word.
 function stripEnding(value) {
   return value.replace(/[\d\W_]+$/u, '');
 }

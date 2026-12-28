@@ -1,5 +1,4 @@
-<%# a report to the admins; a small link at the bottom so it never competes with real actions. Local: reportKind %>
-<%# 'suspicious' (open item, not the owner) or 'handover' (claimed item, the approved claimant only). %>
+<%# a small link at the bottom, so it never competes with real actions %>
 <% const handover = reportKind === 'handover'; %>
 <div class="report-box">
   <% if (myReport) { %>

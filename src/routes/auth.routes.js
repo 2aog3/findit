@@ -11,10 +11,10 @@ router.get('/register', requireGuest, authController.showRegister);
 router.post('/register', registerLimiter, verifyCsrf, requireGuest, authController.register);
 
 router.get('/login', requireGuest, authController.showLogin);
-// limiter after the CSRF check, so another site can't use up someone's attempts
+// limiter after CSRF, so another site can't use up someone's attempts
 router.post('/login', verifyCsrf, requireGuest, loginLimiter, authController.login);
 
-// second step, for accounts with two-factor login. The CSRF check comes first, as on the login form.
+// CSRF before the limiter here too
 router.get('/login/2fa', requireGuest, twoFactorController.showLoginCode);
 router.post('/login/2fa', verifyCsrf, requireGuest, twoFactorLimiter, twoFactorController.verifyLoginCode);
 

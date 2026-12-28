@@ -1,5 +1,4 @@
-// "First Last" as one SQL expression. `table` is an alias from our own queries, never user input.
-// An account made before the name split (no last name) shows the first name alone.
+// `table` is our own alias, never user input. Accounts from before the name split have no last name.
 function fullNameSql(table) {
   return `TRIM(CONCAT(${table}.first_name, ' ', ${table}.last_name))`;
 }

@@ -1,4 +1,4 @@
-// Every country the phone library knows (GJU has many international students), Jordan first.
+// every country, because GJU has many international students
 const { getCountries, getCountryCallingCode } = require('libphonenumber-js/max');
 
 const DEFAULT_COUNTRY = 'JO';

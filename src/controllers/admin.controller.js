@@ -1,4 +1,3 @@
-// Admin pages: read the request, call the models (lists) or admin.service (changes), render or redirect.
 const userModel = require('../models/user.model');
 const itemModel = require('../models/item.model');
 const reportModel = require('../models/report.model');
@@ -13,7 +12,6 @@ const {
 const { PER_PAGE, RECENT_ACTIONS } = require('../config/admin');
 const { STATUSES, CATEGORIES, TYPES } = require('../config/lists');
 
-// link to another page of the same list, keeping the filters
 function pageUrlFor(base, filters) {
   return (page) => {
     const params = new URLSearchParams(Object.entries({ ...filters, page }).filter(([, value]) => value));
@@ -21,15 +19,12 @@ function pageUrlFor(base, filters) {
   };
 }
 
-// where the admin was, to return to after a POST (page 1 is left out)
 function currentList(base, filters) {
   const kept = Object.entries(filters).filter(([name, value]) => value && !(name === 'page' && value === 1));
   const query = new URLSearchParams(kept).toString();
   return query ? `${base}?${query}` : base;
 }
 
-// Runs one service call for the id in the address, flashes its message, goes back to the list.
-// `change` gets (admin, id) and returns { ok, message }.
 async function act(req, res, fallback, change) {
   const result = await change(req.user, req.valid.params.id);
   req.flash(result.ok ? { success: result.message } : { errors: [result.message] });
@@ -107,8 +102,6 @@ async function showReports(req, res) {
 
 const dismissReport = (req, res) => act(req, res, '/admin/reports', (adminUser, id) => admin.dismissReport(adminUser, id));
 const actionReport = (req, res) => act(req, res, '/admin/reports', (adminUser, id) => admin.actionReport(adminUser, id));
-
-// ----------------------------------------------------------------- security log
 
 async function showSecurity(req, res) {
   const { page } = req.valid.query;

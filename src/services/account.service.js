@@ -2,8 +2,7 @@ const pool = require('../config/db');
 const accountModel = require('../models/account.model');
 const { removePhoto } = require('./photo.service');
 
-// Removes a student's account and everything in it. Without `confirm` it only counts, and changes nothing.
-// Admin accounts are refused. Returns { ok, message, counts?, files? }.
+// without `confirm` it only counts, as a dry run. Admin accounts are refused.
 async function deleteAccount(email, { confirm = false } = {}) {
   const db = await pool.getConnection();
   let files;
@@ -29,7 +28,7 @@ async function deleteAccount(email, { confirm = false } = {}) {
   } finally {
     db.release();
   }
-  // after the commit: a failed delete must not leave rows pointing at missing files
+  // files after commit, so a rollback never leaves rows pointing at missing files
   await Promise.all(files.map(removePhoto));
   return { ok: true, message: `Deleted ${email}`, counts, files: files.length };
 }

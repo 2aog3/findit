@@ -1,24 +1,23 @@
 const { rateLimit, MemoryStore, ipKeyGenerator } = require('express-rate-limit');
 
-// All limits in one place. Counts are in memory, so a restart clears them;
-// more than one server would need a shared store like Redis.
+// counts live in memory: a restart clears them, and several servers would need a shared store like Redis
 const MINUTE = 60 * 1000;
 const LIMITS = {
   login: { windowMs: 15 * MINUTE, limit: 5 }, // failed attempts
   register: { windowMs: 60 * MINUTE, limit: 10 },
   claim: { windowMs: 10 * MINUTE, limit: 10 },
-  report: { windowMs: 60 * MINUTE, limit: 10 }, // suspicious reports
-  upload: { windowMs: 10 * MINUTE, limit: 20 }, // item forms and claim photos
+  report: { windowMs: 60 * MINUTE, limit: 10 },
+  upload: { windowMs: 10 * MINUTE, limit: 20 },
   profile: { windowMs: 15 * MINUTE, limit: 10 },
   photo: { windowMs: 15 * MINUTE, limit: 1500 }, // a page shows up to 12 pictures, so this is generous
   twoFactor: { windowMs: 15 * MINUTE, limit: 10 }, // code attempts, on top of the account lockout
-  password: { windowMs: 15 * MINUTE, limit: 5 }, // change password
-  // safety net for everything else; a student is counted alone, visitors per address and fewer
+  password: { windowMs: 15 * MINUTE, limit: 5 },
+  // safety net; counted per student, and fewer for visitors
   member: { windowMs: 15 * MINUTE, limit: 600 },
   visitor: { windowMs: 15 * MINUTE, limit: 300 },
 };
 
-// off in tests (hundreds of requests from one address) except login; limiter tests set enabled = true
+// off in tests (one address, hundreds of requests), except login
 const settings = { enabled: process.env.NODE_ENV !== 'test' };
 
 const stores = [];
@@ -46,7 +45,7 @@ function limiter(name, { message, ...options } = {}) {
   });
 }
 
-// A failed login is a 302, which the library counts as a success, so the controller marks real successes.
+// the library counts a failed login's 302 as success, so the controller marks real successes
 const loginAttempts = newStore();
 const loginLimiter = rateLimit({
   ...LIMITS.login,
@@ -78,7 +77,7 @@ const twoFactorLimiter = limiter('twoFactor', {
 // needs the session, to tell a student from a visitor
 const memberLimiter = limiter('member', { message: WAIT });
 const visitorLimiter = limiter('visitor', { message: WAIT });
-// photos are served before the site limiter (a page of pictures must not use it up), so they have their own
+// photos skip the site limiter (one page has many), so they get their own
 const photoLimiter = limiter('photo', { message: WAIT });
 const siteLimiter = (req, res, next) => (req.user ? memberLimiter : visitorLimiter)(req, res, next);
 

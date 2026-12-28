@@ -1,14 +1,13 @@
-// Suggests a last name from a GJU email, as a hint only: never filled in by itself, never compared by the server.
-// "a.abuzaid4@gju.edu.jo" gives "Abuzaid". The register page and the tests load this same file.
+// Only a hint, so a different last name is never filled in or refused. The tests load this file too.
 function suggestLastName(email) {
   const local = String(email || '').trim().split('@')[0];
   const parts = local.split('.');
-  // no dot ("ahmad20051962"): nothing tells first from last name
+  // without a dot there's no telling first name from last
   if (parts.length < 2) return '';
 
-  // digits make an address unique ("abuzaid4")
+  // trailing digits only make the address unique
   const last = parts[parts.length - 1].replace(/\d+$/, '');
-  // letters only, hyphens or apostrophes inside ("al-saleh"); one letter is an initial, not a name
+  // a single letter is an initial, not a name
   if (!/^[a-z]+(?:[-'][a-z]+)*$/i.test(last) || last.replace(/[-']/g, '').length < 2) return '';
 
   return last.toLowerCase().replace(/(^|[-'])([a-z])/g, (match, mark, letter) => mark + letter.toUpperCase());
@@ -25,7 +24,6 @@ if (typeof document !== 'undefined') {
     const update = () => {
       const suggestion = suggestLastName(email.value);
       hint.textContent = '';
-      // nothing to suggest, or already typed
       if (!suggestion || lastName.value === suggestion) return;
 
       hint.append('From your email: ');

@@ -1,9 +1,3 @@
-/*
-  FindIt design system. Plain CSS, in this order:
-  fonts, tokens, base, layout, navbar, buttons, forms, badges, cards,
-  item page, home, messages, small screens.
-*/
-
 /* Atkinson Hyperlegible Next, self-hosted (license: ../fonts/LICENSE.txt). */
 @font-face {
   font-family: 'Atkinson Next';
@@ -31,20 +25,17 @@
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
 }
 
-/* ---------- Tokens ---------- */
 :root {
-  /* The greys are one blue-grey family, from the navy ink to the page colour. */
   --ink: #17233b;
   --ink-soft: #4d5a70;
   --line-strong: #7b879b;
-  --quiet: #a9b4c6;        /* the stand-in icon where there is no photo */
-  --on-ink-soft: #c6cede;  /* soft text on the navy navbar */
+  --quiet: #a9b4c6;
+  --on-ink-soft: #c6cede;
   --line: #d3d9e3;
   --ground-deep: #e9edf3;
   --ground: #f2f4f7;
   --surface: #ffffff;
 
-  /* Brand: royal blue, tag yellow, and the lost red and found green of the tags. */
   --primary: #2440a8;
   --primary-dark: #1a2f7d;
   --primary-soft: #e3e8fa;
@@ -54,7 +45,7 @@
   --tag-ink: #7a5200;
   --lost: #a33422;
   --lost-dark: #7f2719;
-  --lost-bright: #e0634e;  /* dots on navy, where the darker red disappears */
+  --lost-bright: #e0634e;  /* the darker red disappears on navy */
   --found: #11684a;
   --found-dark: #0b4c36;
   --found-bright: #3fb98a;
@@ -62,10 +53,9 @@
   --success-bg: #e2f2ea;
   --danger-bg: #fbe9e6;
   --on-ink-tint: rgb(255 255 255 / 0.12);
-  /* The one outside colour: WhatsApp's green, so its button is recognised. */
+  /* WhatsApp's own green, so its button is recognised */
   --whatsapp: #128c7e;
   --whatsapp-dark: #075e54;
-  /* Shadows are navy, not black. */
   --shadow: 0 0.25rem 1rem rgb(23 35 59 / 0.18), 0 0 0 1px var(--line);
 
   --text-sm: 0.875rem;
@@ -82,22 +72,18 @@
   --space-6: 2.5rem;
   --space-7: 4rem;
 
-  /* One column width per kind of page (set with data-width on <main>). */
   --page-wide: 72rem;
   --page-form: 42rem;
   --page-auth: 26rem;
 
-  /* Vertical rhythm: between fields, between blocks, between sections. */
   --gap-field: var(--space-4);
   --gap-block: var(--space-5);
   --gap-section: var(--space-6);
 
-  /* Controls are tighter than surfaces. */
   --radius-control: 0.375rem;
   --radius-surface: 0.75rem;
 }
 
-/* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
@@ -114,7 +100,6 @@ body {
 
 h1, h2, h3 { line-height: 1.15; margin: 0 0 var(--space-4); overflow-wrap: anywhere; text-wrap: balance; }
 h1 { font-size: var(--text-xl); font-weight: 800; }
-/* The page title, under the navbar or the flash message. */
 main > h1, .auth-card > h1 { margin-bottom: var(--gap-block); }
 h2 { font-size: var(--text-lg); font-weight: 750; }
 h3 { font-size: var(--text-base); font-weight: 700; }
@@ -125,7 +110,7 @@ img { max-width: 100%; display: block; }
 
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
-/* "display" rules below would otherwise override the hidden attribute. */
+/* "display" rules below would otherwise override the hidden attribute */
 [hidden] { display: none !important; }
 
 .visually-hidden {
@@ -148,10 +133,9 @@ img { max-width: 100%; display: block; }
 }
 .skip-link:focus { top: var(--space-2); }
 
-/* ---------- Layout ---------- */
 .wrap { width: 100%; max-width: calc(var(--page-wide) + 2 * var(--space-5)); margin: 0 auto; padding-inline: var(--space-5); }
 main.wrap { flex: 1; padding-block: var(--gap-section); }
-/* Narrow pages are centered, and their title, messages and content share one width. */
+/* centred so title, messages and content share one width */
 main.wrap[data-width='form'] { max-width: calc(var(--page-form) + 2 * var(--space-5)); }
 main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--space-5)); }
 
@@ -165,7 +149,6 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 }
 .page-head > * { margin: 0; }
 
-/* Long text such as the privacy policy. */
 .prose h2 { margin: var(--gap-block) 0 var(--space-2); }
 .prose ul { padding-left: 1.25rem; display: grid; gap: var(--space-2); }
 .prose > :last-child { margin-bottom: 0; }
@@ -177,7 +160,6 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   color: var(--ink-soft);
 }
 
-/* ---------- Navbar ---------- */
 .site-header { background: var(--ink); color: var(--surface); border-bottom: 4px solid var(--tag); }
 .site-header :focus-visible { outline-color: var(--tag); }
 
@@ -220,7 +202,6 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
   color: var(--surface);
   border-bottom-color: var(--line-strong);
 }
-/* The current page: a yellow bar and a lighter tint, on every link including the bell. */
 .site-header .nav-links a[aria-current='page'], .site-header .nav-account a[aria-current='page'] {
   border-bottom-color: var(--tag);
   background: var(--on-ink-tint);
@@ -228,12 +209,10 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 }
 .nav-account form { margin: 0; }
 .nav-user { color: var(--on-ink-soft); }
-/* A small red or green dot, the same colors as the lost and found tags. */
 .nav-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: var(--space-2); border-radius: 50%; border: 1.5px solid var(--surface); }
 .nav-dot-lost { background: var(--lost-bright); }
 .nav-dot-found { background: var(--found-bright); }
 
-/* ---------- Buttons ---------- */
 .button {
   display: inline-flex;
   align-items: center;
@@ -267,7 +246,6 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 
-/* ---------- Forms ---------- */
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -278,29 +256,24 @@ main.wrap[data-width='auth'] { max-width: calc(var(--page-auth) + 2 * var(--spac
 .form { display: grid; gap: var(--gap-field); }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: start; }
 .field-row { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
-/* Two fields side by side on a form, one above the other on a phone. */
 .field-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 
-/* A form in labelled sections, with a line between them. */
 .form-section { display: grid; gap: var(--gap-field); min-width: 0; margin: 0; padding: 0; border: 0; }
 .form-section + .form-section { padding-top: var(--gap-block); border-top: 1px solid var(--line); }
 .form-section > legend { float: left; width: 100%; padding: 0; margin: 0; font-size: var(--text-lg); font-weight: 750; line-height: 1.15; }
 .form-section > legend + * { clear: both; }
-/* Buttons keep their own size instead of stretching across the form. */
+/* stop buttons stretching across the form */
 .form > .button, .form .actions { justify-self: start; }
 .panel-intro { margin: var(--space-1) 0 0; color: var(--ink-soft); }
 .panel > div > h2, .panel > h2 { margin-bottom: 0; }
-/* a button or form directly under a panel's heading text */
 .panel > .panel-intro + *, .panel > div + .button { margin-top: var(--space-4); }
 .form > .panel-intro + * { margin-top: 0; }
 input[type='file'] { padding: var(--space-2); }
 input[type='file']::file-selector-button { margin-right: var(--space-3); padding: var(--space-1) var(--space-3); font: inherit; font-weight: 700; color: var(--primary); background: var(--surface); border: 2px solid var(--primary); border-radius: var(--radius-control); cursor: pointer; }
 input[type='file']::file-selector-button:hover { color: var(--surface); background: var(--primary); }
 
-/* Pages made of several panels keep one gap between them. */
 .stack { display: grid; gap: var(--gap-block); }
 
-/* Who is logged in, at the top of the profile. */
 .profile-card { display: flex; align-items: center; gap: var(--space-4); }
 .profile-card p { margin: 0; }
 .profile-name { font-size: var(--text-lg); font-weight: 750; }
@@ -322,13 +295,12 @@ input, select, textarea {
   border-radius: var(--radius-control);
 }
 textarea { min-height: 8rem; resize: vertical; }
-/* The form-control size above must not reach inside the date calendar (month list, year box). */
+/* keep the form-control size out of the date calendar */
 .flatpickr-calendar input, .flatpickr-calendar select { min-height: 0; }
 input[type='checkbox'] { width: 1.15rem; min-height: 0; height: 1.15rem; }
 .check { display: flex; gap: var(--space-2); align-items: center; font-weight: 400; }
 
-/* ---------- Date picker ---------- */
-/* flatpickr's own file loads after this one and ships blue, grey and red of its own; "body" outranks it. */
+/* flatpickr's CSS loads later with its own colours, so "body" is used to outrank it */
 :root { accent-color: var(--primary); }
 body .flatpickr-calendar { box-shadow: var(--shadow); color: var(--ink); background: var(--surface); }
 body .flatpickr-months .flatpickr-month,
@@ -359,10 +331,8 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .chips-filters li { display: inline-flex; align-items: center; gap: var(--space-2); }
 .chips-filters a { font-weight: 800; text-decoration: none; color: var(--ink-soft); }
 
-/* ---------- Badges ---------- */
 .badges { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 
-/* Lost / found: a luggage tag with a punched hole. */
 .tag {
   display: inline-block;
   padding: 0.15rem 0.75rem 0.15rem 1.6rem;
@@ -374,7 +344,7 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .tag-lost { background: radial-gradient(circle at 0.85rem 50%, var(--surface) 0.22rem, var(--lost) 0.26rem); }
 .tag-found { background: radial-gradient(circle at 0.85rem 50%, var(--surface) 0.22rem, var(--found) 0.26rem); }
 
-/* Status: the word carries the meaning, color only supports it. */
+/* the word carries the meaning, so colour is never the only signal */
 .status {
   display: inline-block;
   padding: 0.1rem 0.6rem;
@@ -387,7 +357,6 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .status-returned { color: var(--ink-soft); background: var(--ground); }
 .status-hidden { color: var(--danger); background: var(--danger-bg); }
 
-/* ---------- Item cards ---------- */
 .card-grid {
   display: grid;
   gap: var(--space-5);
@@ -397,7 +366,7 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
   list-style: none;
 }
 
-/* The whole card is clickable: the title link is stretched over it. */
+/* the title link is stretched so the whole card is clickable */
 .card {
   position: relative;
   display: flex;
@@ -410,7 +379,7 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .card:hover { border-color: var(--primary); }
 .card:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
 
-/* The whole picture is shown, with a neutral background where it does not fill the frame. */
+/* the whole picture, never cropped, on a neutral background */
 .photo { aspect-ratio: 4 / 3; width: 100%; object-fit: contain; background: var(--ground-deep); }
 .photo-none {
   display: grid;
@@ -420,7 +389,7 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
   padding: var(--space-4);
   text-align: center;
   background: var(--ground-deep);
-  /* A light icon: this is a stand-in, not a picture of the item. */
+  /* faint, so the stand-in isn't mistaken for the item */
   color: var(--quiet);
 }
 .photo-none .icon { width: 3.5rem; height: 3.5rem; stroke-width: 1.5; }
@@ -434,7 +403,6 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .card h2 a::after, .card h3 a::after { content: ''; position: absolute; inset: 0; }
 .card a:focus-visible { outline: none; }
 .card p { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
-/* A line with a small icon in front: the place, the date. */
 .meta { display: flex; align-items: flex-start; gap: var(--space-2); }
 .meta .icon { flex: none; width: 1rem; height: 1rem; margin-top: 0.2rem; }
 .meta span { min-width: 0; overflow-wrap: anywhere; }
@@ -442,18 +410,15 @@ body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpick
 .pagination { display: flex; gap: var(--space-4); justify-content: center; align-items: center; margin-top: var(--space-6); }
 .pagination p { margin: 0; }
 
-/* ---------- Item page ---------- */
-/* Photo on the left, and it stays in view while the details scroll; one column on a phone. */
 .item { display: grid; gap: var(--gap-section); grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: start; }
 .item-media { position: sticky; top: var(--space-5); }
 .item .photo { border-radius: var(--radius-surface); }
-/* keeps the 4:3 frame of .photo, so nothing moves when the picture arrives */
+/* reserves 4:3 so nothing jumps when the picture loads */
 .item-main { display: grid; gap: var(--gap-block); min-width: 0; }
 .item-main > * { margin: 0; }
 
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-5); margin: var(--space-5) 0; }
 
-/* The details of an item: what it is, then where and when, in one panel. */
 .facts-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); padding: var(--space-4) var(--space-5); }
 .facts-panel dl { margin: 0; }
 .facts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
@@ -476,10 +441,8 @@ details { margin: 0; }
 summary { cursor: pointer; color: var(--danger); }
 details form { margin-top: var(--space-3); }
 
-/* ---------- Home ---------- */
 .home-section + .home-section { margin-top: var(--gap-section); }
 .choices { display: grid; gap: var(--gap-block); grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); margin-bottom: var(--gap-section); }
-/* The signature: a luggage tag with a notch on the left and a punched hole, like the lost and found badges. */
 .tag-cta {
   display: grid; gap: var(--space-1); padding: var(--space-5) var(--space-5) var(--space-5) 4.25rem;
   color: var(--surface); text-decoration: none; min-height: 7rem; align-content: center;
@@ -495,7 +458,6 @@ details form { margin-top: var(--space-3); }
 .tag-cta-title { font-size: var(--text-lg); font-weight: 800; }
 .tag-cta-text { font-size: var(--text-sm); }
 
-/* The pitch on the left, an example match on the right; one column on a phone. */
 .landing { display: grid; gap: var(--gap-section); grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: center; padding-block: var(--space-6); }
 .landing h1 { font-size: var(--text-hero); letter-spacing: -0.02em; }
 .landing-text > p { font-size: var(--text-lg); color: var(--ink-soft); margin-bottom: var(--gap-block); }
@@ -507,12 +469,10 @@ details form { margin-top: var(--space-3); }
 .example-link { display: flex; align-items: center; justify-content: center; gap: var(--space-3); color: var(--primary); }
 .example-link .icon { width: 1.4rem; height: 1.4rem; }
 
-/* ---------- Log in and register ---------- */
 .auth-card h1 { margin-bottom: var(--gap-block); }
 .form-auth > .button { justify-self: stretch; }
 .auth-switch { margin: var(--gap-block) 0 0; padding-top: var(--gap-field); border-top: 1px solid var(--line); text-align: center; }
 
-/* ---------- Messages ---------- */
 .flash { max-width: none; margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); border: 1px solid; }
 ul.flash { list-style: none; }
 .flash-success { background: var(--success-bg); border-color: var(--found); }
@@ -529,7 +489,6 @@ ul.flash { list-style: none; }
 .empty p { margin-inline: auto; }
 .empty .actions { justify-content: center; }
 
-/* ---------- Small screens ---------- */
 @media (max-width: 40rem) {
   main.wrap { padding-block: var(--space-5); }
   .panel, .claim-box { padding: var(--space-4); }
@@ -540,7 +499,7 @@ ul.flash { list-style: none; }
   .nav-dot { margin-right: var(--space-1); }
   .filters .field-wide { grid-column: 1 / -1; }
   .field-row-2 { grid-template-columns: minmax(0, 1fr); }
-  /* brand, bell, name and "Log out" stay on one row: a long name is cut short (it still opens the profile) */
+  /* keep the header on one row: a long name is cut short */
   .nav-account { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; gap: var(--space-2); }
   .nav-account a.nav-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .subnav, .tabs { column-gap: var(--space-2); font-size: var(--text-sm); }
@@ -551,15 +510,12 @@ ul.flash { list-style: none; }
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
-/* ---------- Matches and claims ---------- */
 .matches, .claim-list { margin-top: var(--gap-section); }
-/* Claims and hand-over steps: one framed block each. */
 .claim-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); padding: var(--space-5); display: grid; gap: var(--space-3); }
 .claim-box > * { margin: 0; }
 .claim-box .claims .panel { background: var(--ground); padding: var(--space-4); }
 .claim-box .claims p { margin: 0 0 var(--space-2); }
 .count { display: inline-block; min-width: 1.6rem; padding: 0 0.5rem; margin-left: var(--space-2); font-size: var(--text-sm); font-weight: 700; line-height: 1.6rem; text-align: center; vertical-align: middle; color: var(--primary); background: var(--primary-soft); border-radius: 999px; }
-/* How well a match fits, and why. */
 .match-pill { display: inline-block; padding: 0.1rem 0.7rem; font-size: var(--text-sm); font-weight: 700; color: var(--surface); background: var(--primary); border-radius: 999px; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
 .chips li { padding: 0 0.6rem; font-size: var(--text-sm); color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 999px; }
@@ -567,19 +523,14 @@ ul.flash { list-style: none; }
 .proof { white-space: pre-wrap; overflow-wrap: anywhere; }
 .inline-form { margin-top: var(--space-5); }
 
-/* ---------- Proof photo and contact ---------- */
 .proof-photo { display: block; width: min(100%, 24rem); aspect-ratio: 4 / 3; object-fit: contain; background: var(--ground-deep); border-radius: var(--radius-surface); border: 1px solid var(--line); margin-block: var(--space-3); }
 .contact { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
 
-/* ---------- Name hint ---------- */
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
 .link-button:hover { color: var(--ink); }
 
-/* ---------- WhatsApp language toggle ---------- */
-/* The chat button, and under it the language of the first message. */
 .chat { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
-/* WhatsApp's green with white text. White on #128C7E is 4.1:1, under the 4.5:1 for normal text,
-   so the label is set large (over 18.5px and bold), where 3:1 is the rule. */
+/* white on #128C7E is only 4.1:1, so the label is large and bold, where 3:1 is enough */
 .button-whatsapp { gap: var(--space-2); font-size: 1.175rem; background: var(--whatsapp); border-color: var(--whatsapp); }
 .button-whatsapp:hover { background: var(--whatsapp-dark); border-color: var(--whatsapp-dark); }
 .icon-whatsapp { width: 1.4rem; height: 1.4rem; fill: currentColor; stroke: none; }
@@ -590,7 +541,6 @@ ul.flash { list-style: none; }
 .lang-toggle a + a { border-inline-start: 1px solid var(--line); }
 .lang-toggle a[aria-current="true"] { background: var(--primary); color: var(--surface); font-weight: 700; }
 
-/* ---------- Notifications and reports ---------- */
 .nav-account a.bell { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; }
 .bell-count {
   position: absolute; top: 0.15rem; right: 0.1rem; min-width: 1.2rem; padding: 0 0.3rem;
@@ -600,7 +550,6 @@ ul.flash { list-style: none; }
 .notifications { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .notification { background: transparent; border: 1px solid var(--line); border-radius: var(--radius-surface); }
 .notification form { margin: 0; }
-/* Unread: white, with a dot and bold text. Read: quieter, on the page color. */
 .notification-unread { background: var(--surface); border-color: var(--line-strong); }
 .notification-unread .notification-message { font-weight: 700; }
 .notification-button {
@@ -614,7 +563,7 @@ ul.flash { list-style: none; }
 .notification:not(.notification-unread) .notification-message { color: var(--ink-soft); }
 .notification-dot { flex: none; width: 0.65rem; height: 0.65rem; margin-top: 0.55rem; border-radius: 50%; background: var(--primary); }
 
-/* One round tile per kind, so the list can be scanned by color and shape. */
+/* colour and shape make the list quick to scan */
 .notification-icon {
   flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%;
   color: var(--primary); background: var(--primary-soft);
@@ -627,13 +576,12 @@ ul.flash { list-style: none; }
 .page-sub { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
 .button-small { min-height: 2.25rem; padding: var(--space-1) var(--space-4); font-size: var(--text-sm); }
 
-/* Empty states: an icon, what is missing, what to do. */
 .empty-icon { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: var(--space-4); border-radius: 50%; color: var(--primary); background: var(--primary-soft); }
 .empty-icon .icon { width: 1.75rem; height: 1.75rem; }
 .owner-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
 .delete-box { flex: 1 1 14rem; }
 .delete-box summary { color: var(--ink-soft); }
-/* Reporting is possible but quiet: a small link under a divider at the end of the page. */
+/* quiet on purpose: possible, but not inviting */
 .report-box { padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: var(--text-sm); color: var(--ink-soft); }
 .report-box summary { color: var(--ink-soft); }
 .report-box summary span { color: var(--danger); text-decoration: underline; text-underline-offset: 0.15em; }
@@ -646,25 +594,21 @@ ul.flash { list-style: none; }
 .phone-section { display: grid; gap: var(--gap-field); }
 .phone-section > * { margin: 0; }
 
-/* ---------- Admin ---------- */
-/* The sections of the admin area, under the page title. */
 .subnav, .tabs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: calc(-1 * var(--space-2)) 0 var(--gap-block); border-bottom: 1px solid var(--line); }
 .subnav a, .tabs a { padding: var(--space-2) 0; margin-bottom: -1px; color: var(--ink-soft); text-decoration: none; border-bottom: 3px solid transparent; }
 .subnav a:hover, .tabs a:hover { color: var(--ink); }
 .subnav a[aria-current], .tabs a[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--primary); }
 .tabs { margin-top: 0; }
 
-/* Numbers on the dashboard. A tile with a link opens the list it counts. */
 .stats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
 .stat { display: grid; gap: var(--space-1); height: 100%; padding: var(--space-4) var(--space-5); color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
 a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .stat-value { font-size: var(--text-xl); font-weight: 800; line-height: 1.1; }
 .stat-label { font-size: var(--text-sm); color: var(--ink-soft); }
-/* Reports waiting is the one number that asks for action. */
+/* the one number that asks for action */
 .stat-alert { background: var(--danger-bg); border-color: var(--danger); }
 .stat-alert .stat-value { color: var(--danger); }
 
-/* Rows of users, items and reports: text on the left, actions on the right, stacked on a phone. */
 .admin-list { list-style: none; margin: 0 0 var(--gap-block); padding: 0; display: grid; gap: var(--space-3); }
 .admin-row { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); justify-content: space-between; align-items: flex-start; padding: var(--space-4) var(--space-5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-surface); }
 .admin-row-main { flex: 1 1 18rem; min-width: 0; display: grid; gap: var(--space-1); }
@@ -675,7 +619,7 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .admin-row-actions form { margin: 0; }
 .admin-row-actions .button { white-space: nowrap; }
 .admin-row-actions .delete-box { flex: none; }
-/* "Delete" is plain text, so give it the height of the buttons beside it */
+/* plain text, so give it the height of the buttons beside it */
 .admin-row-actions .delete-box summary { line-height: 2.25rem; }
 .admin-row-actions .delete-box form { display: grid; gap: var(--space-2); max-width: 16rem; margin-top: var(--space-2); }
 .admin-row-actions .delete-box .hint { margin: 0; }
@@ -683,7 +627,6 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .status-form select { min-height: 2.25rem; padding-block: var(--space-1); }
 .report-reason { padding-left: var(--space-3); border-left: 3px solid var(--line-strong); white-space: pre-line; overflow-wrap: anywhere; }
 
-/* What admins did, newest first. */
 .admin-log { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; }
 .admin-log li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); justify-content: space-between; padding-block: var(--space-3); border-top: 1px solid var(--line); }
 .admin-log li:first-child { border-top: 0; }
@@ -691,7 +634,6 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .admin-log-meta { font-size: var(--text-sm); color: var(--ink-soft); }
 .stack > section > h2 { margin-bottom: var(--space-3); }
 
-/* ---------- Two-factor login ---------- */
 .recovery-codes { list-style: none; padding: 0; margin: var(--gap-block) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; }
 .recovery-codes code, .qr + .hint code { font-size: 1rem; }
 .recovery-actions { margin-top: var(--gap-block); }
@@ -700,7 +642,6 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 .panel > .notice + .button { margin-top: var(--space-4); }
 .qr { display: block; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); padding: 0.5rem; }
 
-/* Security log */
 .table-wrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .table th, .table td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }

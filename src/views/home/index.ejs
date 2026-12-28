@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 <h1>What happened?</h1>
-<%# the one bold element: the report buttons are luggage tags, like the lost/found badges %>
+<%# the one bold element on the page, on purpose %>
 <div class="choices">
   <a class="tag-cta tag-cta-lost" href="/items/new?type=lost">
     <span class="tag-cta-title">Report lost</span>
@@ -12,7 +12,7 @@
   </a>
 </div>
 
-<%# what was found comes first: that is where someone looking for their thing checks %>
+<%# found first: that's where someone looking for their thing checks %>
 <% [['found', 'Recently found', found], ['lost', 'Recently lost', lost]].forEach(([type, heading, items]) => { %>
   <section class="home-section" aria-labelledby="recent-<%= type %>">
     <div class="page-head">

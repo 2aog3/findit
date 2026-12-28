@@ -1,5 +1,4 @@
 <% lists.CAMPUSES.forEach((campus) => { %>
-  <%# data-rooms: this campus has numbered rooms %>
   <option value="<%= campus.name %>" <%= value === campus.name ? 'selected' : '' %>
     <%= campus.buildings.some(roomPrefix) ? 'data-rooms=1' : '' %>><%= campus.label %></option>
 <% }) %>

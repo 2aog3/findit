@@ -1,15 +1,13 @@
-// Formats the number as it is typed, with the same library as the server (loaded first from /vendor).
-// The server parses it again anyway, so the form works without this file.
+// formatting only: the server parses the number again, so the form works without this
 (() => {
   const input = document.getElementById('phone');
   const select = document.getElementById('phone_country');
   if (!input || !select || !window.libphonenumber) return;
   const { AsYouType } = window.libphonenumber;
 
-  // digits only, and "+" at the very start
   const clean = (text) => text.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
 
-  // digits (and "+") before position `end`, to put the cursor back after spaces change
+  // used to keep the cursor in place when spaces change
   const significantBefore = (text, end) => clean(text.slice(0, end)).length;
 
   function positionAfter(text, count) {
@@ -25,7 +23,7 @@
   function format() {
     const typer = new AsYouType(select.value);
     const formatted = typer.input(clean(input.value));
-    // a pasted "+44..." names its country: follow it if the list has it
+    // a pasted "+44..." names its country, so follow it
     const detected = typer.getCountry();
     if (clean(input.value).startsWith('+') && detected && select.querySelector(`option[value="${detected}"]`)) {
       select.value = detected;
@@ -42,7 +40,6 @@
     input.setSelectionRange(position, position);
   });
 
-  // a new country keeps the digits and lays them out again
   select.addEventListener('change', () => {
     input.value = format();
   });

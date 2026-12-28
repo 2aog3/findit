@@ -1,4 +1,3 @@
-// Creates the dev and test databases, their tables and the admin. Safe to rerun; "-- --reset" drops both first.
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
 const env = require('../src/config/env');
@@ -11,7 +10,7 @@ const migrate = require('./migrate');
 const TEST_DATABASE = `${env.db.database}_test`;
 
 async function createDatabase(connection, name, reset) {
-  // database names cannot be ? placeholders, so check the name
+  // database names can't be ? placeholders, so check the name
   if (!/^\w+$/.test(name)) throw new Error(`Invalid database name: ${name}`);
   if (reset) await connection.query(`DROP DATABASE IF EXISTS \`${name}\``);
   await connection.query(`CREATE DATABASE IF NOT EXISTS \`${name}\` CHARACTER SET utf8mb4`);
@@ -21,8 +20,8 @@ async function createDatabase(connection, name, reset) {
   console.log(`Database ${name} is ready.`);
 }
 
-// The app connects as its own user: read and write rows, nothing else (no create/drop table, no grants, no other
-// databases), which limits the damage of a bug or attack. CREATE TEMPORARY TABLES is for the migration tests.
+// the app's own user can only touch rows, which limits the damage of a bug or attack.
+// CREATE TEMPORARY TABLES is for the migration tests.
 const APP_PRIVILEGES = 'SELECT, INSERT, UPDATE, DELETE, CREATE TEMPORARY TABLES';
 
 async function createAppUser(connection, databases) {
@@ -32,10 +31,9 @@ async function createAppUser(connection, databases) {
   }
   if (!password) throw new Error('Set DB_PASSWORD in .env: the limited database user needs one.');
 
-  // mysql2 escapes the values as quoted strings
   const account = [user, env.dbUserHost];
   await connection.query('CREATE USER IF NOT EXISTS ?@? IDENTIFIED BY ?', [...account, password]);
-  // also for an existing user: .env is the source of truth for the password
+  // .env is the source of truth, so reset an existing user's password too
   await connection.query('ALTER USER ?@? IDENTIFIED BY ?', [...account, password]);
   // revoke first, so a rerun also drops any right no longer listed
   await connection.query('REVOKE ALL PRIVILEGES, GRANT OPTION FROM ?@?', account);
@@ -65,7 +63,6 @@ async function createAdmin(connection) {
 async function main() {
   const reset = process.argv.includes('--reset');
   const { database, ...server } = env.db;
-  // the database server admin, not the limited app user
   const connection = await mysql.createConnection({
     ...server, ...env.dbAdmin, multipleStatements: true,
   });

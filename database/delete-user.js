@@ -1,6 +1,5 @@
-// Deletes one student account on request (see the Privacy page):
-//   npm run delete-user -- name@gju.edu.jo          shows what would be removed
-//   npm run delete-user -- name@gju.edu.jo --yes    removes it, for good
+// By hand on purpose: deletion requests arrive by email. Without --yes it only shows what would go.
+// npm run delete-user -- name@gju.edu.jo [--yes]
 const pool = require('../src/config/db');
 const { deleteAccount } = require('../src/services/account.service');
 

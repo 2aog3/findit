@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %><%= locals.pageNumber ? `, page ${pageNumber}` : '' %> · FindIt</title>
-  <%# the card a shared link shows. The same on every page: item pages need a login and nothing about an item belongs in a preview %>
+  <%# same preview everywhere: item pages need a login, so no item details belong in it %>
   <% const summary = 'Lost and found for students at the German Jordanian University. Report it, find it, get it back.'; %>
   <meta name="description" content="<%= summary %>">
   <meta property="og:type" content="website">
@@ -24,13 +24,12 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <meta name="theme-color" content="#17233b">
-  <%# the font arrives with the stylesheet, so text does not jump when it swaps in %>
+  <%# preloaded so text doesn't jump when the font swaps in %>
   <link rel="preload" href="/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
-  <%# aria-current marks the current page; report links also compare ?type= %>
   <% const current = (path, type) => (locals.currentPath === path && (!type || locals.currentType === type) ? 'aria-current=page' : ''); %>
   <header class="site-header">
     <div class="wrap navbar">
@@ -41,7 +40,6 @@
           <a href="/items/mine" <%= current('/items/mine') %>>My items</a>
           <a href="/items/new?type=lost" <%= current('/items/new', 'lost') %>><span class="nav-dot nav-dot-lost" aria-hidden="true"></span>Report lost</a>
           <a href="/items/new?type=found" <%= current('/items/new', 'found') %>><span class="nav-dot nav-dot-found" aria-hidden="true"></span>Report found</a>
-          <%# stays marked on admin sub-pages %>
           <% if (currentUser.role === 'admin') { %><a href="/admin" <%= (locals.currentPath === '/admin' || String(locals.currentPath).startsWith('/admin/')) ? 'aria-current=page' : '' %>>Admin</a><% } %>
         </nav>
         <div class="nav-account">

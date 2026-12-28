@@ -1,4 +1,4 @@
-// Photo files that no database row points to, for "npm run photos:orphans". It only reports: nothing is deleted.
+// report only, never deletes
 const fs = require('fs/promises');
 const { UPLOAD_DIR } = require('../config/multer');
 const itemModel = require('../models/item.model');
@@ -6,7 +6,7 @@ const claimModel = require('../models/claim.model');
 const { thumbName } = require('./photo.service');
 
 async function findOrphanPhotos() {
-  // the folder is read first: a photo uploaded meanwhile is then not listed by mistake
+  // read the folder first, so a photo uploaded meanwhile isn't listed by mistake
   const files = await fs.readdir(UPLOAD_DIR).catch((error) => {
     if (error.code === 'ENOENT') return [];
     throw error;

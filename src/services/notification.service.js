@@ -1,4 +1,3 @@
-// Creates notifications. The message builders are pure (easy to test); the notify functions use the models.
 const notificationModel = require('../models/notification.model');
 const itemModel = require('../models/item.model');
 const { rankMatches } = require('./match.service');
@@ -8,8 +7,7 @@ const MESSAGE_MAX = 255;
 const TITLE_MAX = 80;
 const NAME_MAX = 60;
 
-// Cuts to `max` characters (counted as code points, so an emoji is not split) with an ellipsis. Titles and
-// names are user text and get a share each, so the fixed words can never push a message past 255.
+// counts code points so an emoji isn't split; each user text gets a share so messages fit in 255
 function clip(text, max) {
   const characters = Array.from(String(text));
   if (characters.length <= max) return characters.join('');
@@ -28,14 +26,13 @@ const messages = {
   claimRejected: (itemTitle) => finish(
     `Your claim on "${clip(itemTitle, TITLE_MAX)}" was not accepted.`,
   ),
-  // `newItem` was just reported; `ownItem` belongs to the person being told
   match: (newItem, ownItem, score) => finish(
     `A new ${newItem.type} report, "${clip(newItem.title, TITLE_MAX)}", may match your ${ownItem.type} item `
     + `"${clip(ownItem.title, TITLE_MAX)}" (${score}% match).`,
   ),
 };
 
-// Best effort: created after the change is saved; a failure is logged, never turned into an error page.
+// best effort: the change is already saved, so a failure is only logged
 async function safely(work) {
   try {
     await work();
@@ -44,7 +41,6 @@ async function safely(work) {
   }
 }
 
-// a claim on a found item tells its finder
 function notifyNewClaim(item, claimantName) {
   return safely(() => notificationModel.createMany([{
     userId: item.user_id, itemId: item.id, type: 'new_claim', message: messages.newClaim(claimantName, item.title),
@@ -57,14 +53,12 @@ function notifyClaimApproved(item, claimantId) {
   }]));
 }
 
-// one or several claimants: the rejected one, or those rejected by an approval
 function notifyClaimRejected(item, claimantIds) {
   return safely(() => notificationModel.createMany(claimantIds.map((userId) => ({
     userId, itemId: item.id, type: 'claim_rejected', message: messages.claimRejected(item.title),
   }))));
 }
 
-// A new item tells the owner of every matching open item of the other type (60+, same rule as the page suggestions).
 function notifyMatches(newItem) {
   return safely(async () => {
     const candidates = await itemModel.findMatchCandidates(newItem);

@@ -1,8 +1,5 @@
-// Everything an admin can change. Each function makes the change and writes its admin_actions row in ONE
-// transaction, so there is never one without the other. No req or res here.
-//
-// Returns { ok, message }: the controller just flashes it. A refusal (disable yourself, already hidden)
-// is a normal result, not an exception.
+// Each change and its admin_actions row share one transaction, so neither happens without the other.
+// A refusal is a normal { ok, message } result, not an exception.
 const pool = require('../config/db');
 const userModel = require('../models/user.model');
 const itemModel = require('../models/item.model');
@@ -20,10 +17,9 @@ const { STATUSES } = require('../config/lists');
 const ok = (message) => ({ ok: true, message });
 const refuse = (message) => ({ ok: false, message });
 
-// titles and names are user text, cut to keep a summary under 255 characters
+// user text is cut so a summary stays under 255 characters
 const quote = (title) => `"${clip(title, 80)}"`;
 
-// commit if `work` returns, roll back if it throws
 async function inTransaction(work) {
   const connection = await pool.getConnection();
   try {
@@ -39,7 +35,6 @@ async function inTransaction(work) {
   }
 }
 
-// false disables, true enables; students only, never yourself
 async function setUserActive(admin, userId, active) {
   const user = await userModel.findById(userId);
   if (!user) return refuse('That account does not exist.');
@@ -62,8 +57,7 @@ async function setUserActive(admin, userId, active) {
   return ok(active ? 'Account enabled.' : 'Account disabled. They are logged out and cannot log in.');
 }
 
-// For a student who lost both the phone and the recovery codes: afterwards the password alone logs in.
-// `confirmed` is the tick box on the form. Students only, never an admin account.
+// for a lost phone and lost codes: the password alone logs in afterwards. Students only, never admins.
 async function resetTwoFactor(admin, userId, confirmed) {
   const user = await userModel.findById(userId);
   if (!user) return refuse('That account does not exist.');
@@ -105,7 +99,7 @@ async function setItemHidden(admin, itemId, hidden) {
   return ok(hidden ? 'Item hidden. Only its owner and admins can see it now.' : 'Item is visible again.');
 }
 
-// Any status to any other. Back to "open" also rejects the approved claim, or a second one could be approved.
+// back to "open" also rejects the approved claim, or a second one could be approved
 async function setItemStatus(admin, itemId, status) {
   if (!STATUSES.includes(status)) return refuse('Choose open, claimed or returned.');
   const item = await itemModel.findById(itemId);
@@ -131,8 +125,7 @@ async function setItemStatus(admin, itemId, status) {
     : `Status set to ${status}.`);
 }
 
-// Deletes the item (claims, reports and notifications go with it via foreign keys), then its files. The file
-// names are read first because those rows are gone after the delete. A file that fails to delete is logged only.
+// file names are read first, since the rows are gone after the delete; a failed file delete is only logged
 async function deleteItem(admin, itemId) {
   const item = await itemModel.findById(itemId);
   if (!item) return refuse('That item does not exist.');
@@ -178,7 +171,6 @@ async function dismissReport(admin, reportId) {
   return ok(report.kind === 'handover' ? 'Marked as handled. The item stays as it is.' : 'Report dismissed. The item stays as it is.');
 }
 
-// "take action" hides the item and closes every other pending report on it
 async function actionReport(admin, reportId) {
   const report = await reportModel.findForAdmin(reportId);
   if (!report) return refuse('That report does not exist.');

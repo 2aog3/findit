@@ -1,5 +1,4 @@
-// Removing a whole account (database/delete-user.js). Most rows go with the user through foreign keys; the
-// functions here handle what would be left behind. `db` is the transaction's connection.
+// only what foreign keys don't clean up; `db` is the transaction's connection
 const { fullNameSql } = require('./name-sql');
 
 async function findByEmail(email, db) {
@@ -10,7 +9,6 @@ async function findByEmail(email, db) {
   return rows[0] || null;
 }
 
-// every file that belongs to this account: item photos, their claim proofs, and this user's own proofs
 async function findFiles(userId, db) {
   const [rows] = await db.execute(
     `SELECT photo_path AS file FROM items WHERE user_id = ? AND photo_path IS NOT NULL
@@ -34,13 +32,12 @@ async function counts(userId, db) {
 }
 
 async function remove(user, db) {
-  // other people's items this account had an approved claim on are open again
   await db.execute(
     `UPDATE items SET status = 'open' WHERE status = 'claimed' AND user_id <> ? AND id IN
      (SELECT item_id FROM claims WHERE claimant_id = ? AND status = 'approved')`,
     [user.id, user.id],
   );
-  // other people's notifications that name this person or their items
+  // notifications keep names as plain text, so remove them by hand
   await db.execute(
     `UPDATE notifications SET message = 'A deleted account claimed your found item.'
      WHERE type = 'new_claim' AND LEFT(message, CHAR_LENGTH(?)) = ?
@@ -48,7 +45,7 @@ async function remove(user, db) {
     [`${user.name} claimed`, `${user.name} claimed`, user.id],
   );
   await db.execute('DELETE FROM notifications WHERE item_id IN (SELECT id FROM items WHERE user_id = ?)', [user.id]);
-  // the admin log keeps what was done, without the name or email
+  // keep what was done, drop the name and email
   await db.execute(
     `UPDATE admin_actions SET summary = CONCAT('Action on a deleted account (', action, ')')
      WHERE target_type = 'user' AND target_id = ?`,
@@ -60,7 +57,7 @@ async function remove(user, db) {
         OR (action = 'delete_item' AND LOCATE(?, summary) > 0)`,
     [user.id, ` by ${user.name}`],
   );
-  // holds IP addresses, so it goes rather than just losing its link to the account
+  // deleted, not just unlinked: the rows hold IP addresses
   await db.execute('DELETE FROM security_events WHERE user_id = ?', [user.id]);
   await db.execute('DELETE FROM users WHERE id = ?', [user.id]);
 }

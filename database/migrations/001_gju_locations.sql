@@ -1,5 +1,5 @@
--- Splits items.location into building, spot and room. Standard SQL (MySQL and MariaDB). migrate.js runs it only while
--- "location" exists, after adding the missing new columns itself (ADD COLUMN IF NOT EXISTS is MariaDB-only).
+-- Standard SQL, for MySQL and MariaDB. migrate.js adds the new columns first and runs this only while
+-- "location" exists.
 
 UPDATE items SET
   building = CASE location

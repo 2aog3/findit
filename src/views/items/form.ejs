@@ -89,7 +89,7 @@
     <textarea id="description" name="description" dir="auto" maxlength="2000" required><%= values.description %></textarea>
   </div>
 
-  <!-- Keep the file last: if it is too large, the fields before it have already been read. -->
+  <!-- file last: if it's too large, the fields before it are already read -->
   <div class="field">
     <label for="photo"><%= item && item.photo_path ? 'Replace photo' : 'Photo (optional)' %></label>
     <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">

@@ -9,7 +9,7 @@ const { userFiltersSchema, itemFiltersSchema, reportFiltersSchema } = require('.
 
 const router = express.Router();
 
-// all of /admin: visitor to log in, student 403
+// covers every /admin route, so none can be forgotten
 router.use(authorize('admin:access'));
 
 router.get('/', adminController.dashboard);

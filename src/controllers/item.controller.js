@@ -14,7 +14,6 @@ const { canSee, notFoundError } = require('../middleware/item');
 
 const PER_PAGE = 12;
 
-// form errors (photo ones too) and the photo ready to save
 async function checkForm(req) {
   const { values, errors } = validateItem(req.body);
   let photo = null;
@@ -36,7 +35,6 @@ async function showSearch(req, res) {
   const pageUrl = (page) => `/items?${new URLSearchParams({ ...filters, page })}`;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
-  // set filters as removable chips; status counts only when it is not "open"
   const labels = {
     q: 'Keyword', type: 'Type', category: 'Category', color: 'Color', campus: 'Campus', building: 'Building',
     spot: 'Spot', room: 'Room', from: 'From', to: 'To', status: 'Status',
@@ -48,11 +46,9 @@ async function showSearch(req, res) {
   const activeFilters = Object.keys(labels)
     .filter((name) => filters[name] && !(name === 'status' && filters.status === 'open'))
     .map((name) => {
-      // same search without this filter, back on page 1
       const rest = Object.fromEntries(Object.entries(filters).filter(([key, value]) => key !== name && key !== 'page' && value));
       return { label: labels[name], value: chipValue(name, filters[name]), removeUrl: `/items?${new URLSearchParams(rest)}` };
     });
-  // filters inside "More filters", which starts open when one is set
   const moreSet = ['color', 'campus', 'building', 'spot', 'room'].some((name) => filters[name]) || filters.status !== 'open';
 
   res.render('items/index', {
@@ -97,15 +93,13 @@ async function create(req, res) {
     throw error;
   }
 
-  // tell the owners of matching items
   await notifications.notifyMatches(await itemModel.findById(id));
 
   req.flash({ success: `Your ${type} item was reported.` });
   return res.redirect(`/items/${id}`);
 }
 
-// What the page shows depends on the viewer: proof goes to the finder and admins (a claimant sees their own),
-// an email only to the finder and approved claimant, after approval.
+// privacy: proof goes to finder and admins (claimant sees their own); email only after approval
 async function show(req, res) {
   const { item, user } = req;
   const isOwner = item.user_id === user.id;
@@ -116,7 +110,6 @@ async function show(req, res) {
   let myClaim = null;
   let finderContact = null;
 
-  // matches: only for the owner of an open item
   if (isOwner && item.status === 'open') {
     matches = rankMatches(item, await itemModel.findMatchCandidates(item));
   }
@@ -128,18 +121,16 @@ async function show(req, res) {
     }
   }
 
-  // open: anyone but the owner may report it. claimed: only the approved claimant. returned: nobody.
   let reportKind = null;
   if (!isOwner && item.status === 'open') reportKind = 'suspicious';
-  // an admin sees the claim list instead of "my claim", so look in both
+  // an admin gets the claim list instead of "my claim", so check both
   else if (item.status === 'claimed' && [myClaim, ...claims].some((c) => c?.claimant_id === user.id && c.status === 'approved')) {
     reportKind = 'handover';
   }
-  // an existing report is shown, not offered again
   const myReport = reportKind ? await reportModel.findByReporter(item.id, user.id, reportKind) : null;
 
   res.render('items/show', {
-    // the number keeps two items with the same name apart
+    // the id tells apart two items with the same name
     title: `${capitalize(item.type)}: ${item.title} (#${item.id})`,
     item,
     isOwner,
@@ -156,7 +147,7 @@ async function show(req, res) {
   });
 }
 
-// claimed -> returned; the model's WHERE is the transition rule
+// the model's WHERE enforces claimed -> returned
 async function markReturned(req, res) {
   const finderOnly = can(req.user, 'item:return-any') ? null : req.user.id;
   const returned = await itemModel.markReturned(req.item.id, finderOnly);
@@ -171,7 +162,7 @@ function showEdit(req, res) {
     title: `Edit ${req.item.title} (#${req.item.id})`,
     type: req.item.type,
     item: req.item,
-    // after a failed save show what was typed, not what is stored
+    // after a failed save, show what was typed
     values: res.locals.flash?.old || req.item,
     today: today(),
   });
@@ -194,7 +185,6 @@ async function update(req, res) {
   try {
     saved = await itemModel.update(item.id, req.user.id, { ...values, photoPath });
   } finally {
-    // delete whichever file the database no longer points to
     if (!saved) await removePhoto(newPhoto);
     else if (photoPath !== item.photo_path) await removePhoto(item.photo_path);
   }
@@ -206,7 +196,7 @@ async function update(req, res) {
 }
 
 async function remove(req, res) {
-  // claims go with the item, so list their proof photos before they are gone
+  // read before deleting: the claims go with the item
   const claimPhotos = await claimModel.findPhotoPathsByItem(req.item.id);
   const deleted = await itemModel.remove(req.item.id, req.user.id);
   if (!deleted) {
@@ -219,13 +209,13 @@ async function remove(req, res) {
   return res.redirect('/items/mine');
 }
 
-// photos go through here, not as static files, so they follow the item's visibility
+// not static files, so photos follow the item's visibility
 async function sendPhoto(req, res, next) {
   const item = req.user ? await itemModel.findById(req.valid.params.id) : null;
   if (!item || !item.photo_path || !canSee(item, req.user)) return next(notFoundError());
 
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
-  // ?size=thumb is the small picture for cards; same checks as above. A photo without one is sent whole.
+  // older photos have no thumbnail, so fall back to the full one
   let file = item.photo_path;
   if (req.query.size === 'thumb') {
     const thumb = thumbName(item.photo_path);

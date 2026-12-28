@@ -3,8 +3,7 @@ const { z, asText, formErrors } = require('./schema');
 const { validateName } = require('./name.validator');
 const { passwordSchema } = require('./password.validator');
 
-// Only letters, digits and . _ + - before the @: other characters such as ? and & would change what a
-// mailto: link does when someone clicks the address.
+// characters like ? and & would change what a mailto: link does
 const EMAIL_PATTERN = /^[a-z0-9._+-]+@[^\s@]+\.[^\s@]+$/i;
 const INVALID_EMAIL = 'Enter a valid email address.';
 
@@ -16,7 +15,7 @@ const emailSchema = z.object({
   email: z.string()
     .max(150, INVALID_EMAIL)
     .regex(EMAIL_PATTERN, INVALID_EMAIL)
-    // one @ only, so this is the whole domain and not name@gju.edu.jo.example.com
+    // only one @, so this can't match name@gju.edu.jo.example.com
     .endsWith(`@${ALLOWED_EMAIL_DOMAIN}`, `Use your GJU email address (ending in @${ALLOWED_EMAIL_DOMAIN}).`),
 });
 
@@ -30,7 +29,7 @@ function validateRegistration(body = {}) {
   const values = { ...names, email: normalizeEmail(body.email) };
   const password = asText(body.password);
 
-  // name, email and password each have their own schema (the profile page shares two); messages show in form order
+  // kept in form order, which is the order messages show
   const errors = [
     ...nameErrors,
     ...formErrors(emailSchema, { email: values.email }),

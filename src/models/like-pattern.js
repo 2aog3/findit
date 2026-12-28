@@ -1,4 +1,4 @@
-// % and _ are wildcards in LIKE, so escape the ones a user typed
+// escape % and _ so what the user typed isn't treated as a wildcard
 function likePattern(value) {
   return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 }

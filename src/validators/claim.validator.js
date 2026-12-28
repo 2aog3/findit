@@ -11,7 +11,7 @@ const claimSchema = z.object({
 });
 
 function validateClaim(body = {}) {
-  // browsers send a line break as two characters, count it as one
+  // browsers send a line break as two characters; count it as one
   const proof = asText(body.proof).trim().replace(/\r\n/g, '\n');
   return { values: { proof }, errors: formErrors(claimSchema, { proof }) };
 }

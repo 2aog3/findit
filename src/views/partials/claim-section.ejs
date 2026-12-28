@@ -1,4 +1,3 @@
-<%# claims on a found item; the controller decides who sees what %>
 <% if (canClaim) { %>
   <section class="claim-box">
     <h2>Is this yours?</h2>
@@ -9,7 +8,7 @@
         <label for="proof">Proof of ownership</label>
         <textarea id="proof" name="proof" minlength="10" maxlength="1000" required><%= values.proof || '' %></textarea>
       </div>
-      <!-- Keep the file last: if it is too large, the fields before it have already been read. -->
+      <!-- file last: if it's too large, the fields before it are already read -->
       <div class="field">
         <label for="photo">Photo of your proof (optional)</label>
         <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">

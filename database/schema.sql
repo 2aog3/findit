@@ -1,5 +1,3 @@
--- Source of truth for the tables (npm run db:setup)
-
 CREATE TABLE IF NOT EXISTS users (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   first_name    VARCHAR(50) NOT NULL,
@@ -8,14 +6,12 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   role          ENUM('student', 'admin') NOT NULL DEFAULT 'student',
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
-  -- optional WhatsApp number, E.164 (+962791234567)
   phone         VARCHAR(16) NULL,
-  -- sign-in protection: failed attempts in a row, and the end of a lockout
   failed_logins SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   locked_until  DATETIME NULL,
-  -- raised when the password changes, so every older session stops working
+  -- raised on a password change, so older sessions stop working
   session_version INT UNSIGNED NOT NULL DEFAULT 0,
-  -- two-factor login: the secret is stored encrypted; the last counter stops a code being reused
+  -- the secret is encrypted; the last counter stops a code being reused
   totp_secret   VARCHAR(255) NULL,
   totp_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
   totp_last_counter BIGINT UNSIGNED NULL,
@@ -38,7 +34,6 @@ CREATE TABLE IF NOT EXISTS items (
   photo_path  VARCHAR(255) NULL,
   status      ENUM('open', 'claimed', 'returned') NOT NULL DEFAULT 'open',
   is_hidden   BOOLEAN NOT NULL DEFAULT FALSE,
-  -- when the item became 'returned' (NULL otherwise); the dashboard counts these per month
   returned_at TIMESTAMP NULL DEFAULT NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_items_search (type, status, category),
@@ -51,7 +46,7 @@ CREATE TABLE IF NOT EXISTS claims (
   item_id     INT UNSIGNED NOT NULL,
   claimant_id INT UNSIGNED NOT NULL,
   proof       TEXT NOT NULL,
-  -- optional proof photo, private: see GET /claims/:id/photo
+  -- private: only served through GET /claims/:id/photo
   proof_photo_path VARCHAR(255) NULL,
   status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   decided_at  TIMESTAMP NULL DEFAULT NULL,
@@ -69,7 +64,6 @@ CREATE TABLE IF NOT EXISTS notifications (
   message    VARCHAR(255) NOT NULL,
   is_read    BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  -- unread count on every page, and one user's newest-first list
   INDEX idx_notifications_user_read (user_id, is_read, created_at),
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE SET NULL
@@ -79,7 +73,6 @@ CREATE TABLE IF NOT EXISTS reports (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   item_id     INT UNSIGNED NOT NULL,
   reporter_id INT UNSIGNED NOT NULL,
-  -- suspicious: flag on an open item; handover: problem from the approved claimant of a claimed one
   kind        ENUM('suspicious', 'handover') NOT NULL DEFAULT 'suspicious',
   reason      VARCHAR(255) NOT NULL,
   status      ENUM('pending', 'dismissed', 'actioned') NOT NULL DEFAULT 'pending',
@@ -89,7 +82,7 @@ CREATE TABLE IF NOT EXISTS reports (
   FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- What admins did. summary is a text snapshot; target_id has no foreign key, so an entry still reads right after its item is deleted.
+-- summary is a text copy and target_id has no foreign key, so entries still read right after a delete
 CREATE TABLE IF NOT EXISTS admin_actions (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   admin_id    INT UNSIGNED NOT NULL,
@@ -102,7 +95,7 @@ CREATE TABLE IF NOT EXISTS admin_actions (
   FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- one-time recovery codes for two-factor login, stored hashed
+-- recovery codes are stored hashed only
 CREATE TABLE IF NOT EXISTS recovery_codes (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id    INT UNSIGNED NOT NULL,
@@ -113,7 +106,7 @@ CREATE TABLE IF NOT EXISTS recovery_codes (
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- sign-in and account security events. detail is a fixed text, never a password or a code.
+-- detail is fixed text, never a password or a code
 CREATE TABLE IF NOT EXISTS security_events (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id    INT UNSIGNED NULL,
@@ -125,7 +118,7 @@ CREATE TABLE IF NOT EXISTS security_events (
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- for express-mysql-session; the package fixes this layout (no id or created_at)
+-- layout fixed by express-mysql-session, hence no id or created_at
 CREATE TABLE IF NOT EXISTS sessions (
   session_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
   expires    INT UNSIGNED NOT NULL,

@@ -32,7 +32,6 @@
     </div>
   </div>
 
-  <%# less used filters, folded away; open when one is set %>
   <details class="more-filters" <%= moreSet ? 'open' : '' %>>
     <summary>More filters</summary>
     <div class="field-row">
@@ -87,7 +86,6 @@
   </div>
 </form>
 
-<%# active filters, each removable on its own %>
 <% if (activeFilters.length > 0) { %>
   <ul class="chips chips-filters" aria-label="Active filters">
     <% activeFilters.forEach((filter) => { %>

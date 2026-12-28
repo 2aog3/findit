@@ -1,1 +1,1 @@
--- Data db:setup adds to the dev database: none. Demo items have photos (npm run db:demo), the admin comes from setup.js.
+-- Empty on purpose: the admin comes from setup.js and demo items (with photos) from npm run db:demo.

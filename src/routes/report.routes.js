@@ -7,7 +7,7 @@ const { reportLimiter } = require('../config/rate-limit');
 
 const router = express.Router();
 
-// loadItem 404s a hidden item, so it cannot be reported
+// loadItem 404s hidden items, so they can't be reported
 router.post('/items/:id/report', authorize('report:create'), reportLimiter, loadItem, verifyCsrf, reportController.create);
 
 module.exports = router;

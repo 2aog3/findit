@@ -1,28 +1,24 @@
-// The made-up demo story: five students, an admin and forty items over three months, with claims in every state, matching pairs
-// and reports. All invented: no real person, photo or number. Dates are "ago" (days before loading), so the site always looks
-// about three months old. Students are numbered 0 to 4; notifications are derived from this story.
+// Everything here is invented, so it is safe for public screenshots. Dates are "days ago" so the site never looks old.
 
 const MAIN = 'Main Campus';
 const JABAL = 'Jabal Amman Campus';
 
-// Layla, Omar, Rana, Yousef and Dana. Phone numbers are fake (+962 79 0000 01xx is unassigned).
+// phone numbers are fake (+962 79 0000 01xx is unassigned)
 const students = [
   { first_name: 'Layla', last_name: 'Haddad', email: 'demo1@findit.local', phone: '+962790000101' },
   { first_name: 'Omar', last_name: 'Nasser', email: 'demo2@findit.local', phone: '+962790000102' },
   { first_name: 'Rana', last_name: 'Khoury', email: 'demo3@findit.local', phone: '+962790000103' },
-  // no number: the contact box shows only the email
+  // no number on purpose, to show a contact box with only an email
   { first_name: 'Yousef', last_name: 'Mansour', email: 'demo4@findit.local', phone: null },
   { first_name: 'Dana', last_name: 'Tarawneh', email: 'demo5@findit.local', phone: '+962790000105' },
 ];
 const admin = { first_name: 'Demo', last_name: 'Admin', email: 'demo.admin@findit.local' };
 
-// item(key, owner, type, title, category, color, campus, building, spot, room, ago, description, status)
 const item = (key, owner, type, title, category, color, campus, building, spot, room, ago, description, status = 'open') => ({
   key, owner, type, title, category, color, campus, building, spot, room, ago, description, status,
 });
 
 const items = [
-  // --- Eight lost and found pairs that match (score 60 or more). Both are still open. ---
   item('lostPhone', 0, 'lost', 'Black Samsung phone', 'Electronics', 'Black', MAIN, 'Building H', 'Corridor', 'H204', 3,
     'Lost on my way to a lecture. Black case with a small crack in one corner.'),
   item('foundPhone', 1, 'found', 'Black phone with a cracked corner', 'Electronics', 'Black', MAIN, 'Building H', 'Corridor', 'H206', 2,
@@ -56,7 +52,6 @@ const items = [
   item('foundSketch', 1, 'found', 'Green hardcover sketchbook', 'Books & Stationery', 'Green', JABAL, 'Darat Othman Bdeir', 'Studio', null, 19,
     'Found on a drawing table. It is full of architecture sketches.'),
 
-  // --- Open items without a match. Some have claims waiting for the finder. ---
   item('watch', 3, 'found', 'Casio watch', 'Accessories', 'Silver', MAIN, 'Building B', 'Restroom', null, 12,
     'Found on the sink counter on the third floor.'),
   item('wallet', 2, 'found', 'Black wallet', 'Accessories', 'Black', MAIN, 'Building E', 'Corridor', null, 14,
@@ -74,7 +69,6 @@ const items = [
   item('beanie', 3, 'lost', 'Knitted beanie', 'Clothing', 'Black', JABAL, 'Beit Al Sabbagh', 'German Lounge', null, 25,
     'A black knitted hat, lost in the lounge after a German class.'),
 
-  // --- Found items with an approved claim, not handed over yet (status claimed). ---
   item('toyotaKey', 1, 'found', 'Toyota car key', 'Keys', 'Black', MAIN, 'Building D', 'Parking', null, 10,
     'A black car key with a leather strap, found on the ground.', 'claimed'),
   item('silverRing', 2, 'found', 'Silver ring', 'Accessories', 'Silver', MAIN, 'Building B', 'Restroom', null, 13,
@@ -90,7 +84,6 @@ const items = [
   item('redNotebook', 2, 'found', 'Red notebook', 'Books & Stationery', 'Red', MAIN, 'Building E', 'Classroom', null, 19,
     'Hardcover red notebook with lecture notes.', 'claimed'),
 
-  // --- Found items that were handed back (status returned). ---
   item('calculator', 0, 'found', 'Student calculator', 'Electronics', 'Gray', MAIN, 'Building D', 'Classroom', null, 85,
     'A gray scientific calculator, left on a desk.', 'returned'),
   item('gymBag', 1, 'found', 'Black gym bag', 'Bags', 'Black', MAIN, 'Sports Hall', 'Other', null, 80,
@@ -111,14 +104,11 @@ const items = [
     'A blue denim jacket, found on a courtyard bench.', 'returned'),
 ];
 
-// claim(item, by, status, after, proof, photo): `after` is how many days after the item was reported.
-// `photo` is the kind of proof picture drawn for it, if any.
 const claim = (itemKey, by, status, after, proof, photo = null) => ({
   item: itemKey, by, status, after, proof, photo,
 });
 
 const claims = [
-  // Waiting for the finder.
   claim('foundPhone', 0, 'pending', 1, 'It is my phone: black case, a crack in the top left corner and a football sticker inside the case.', 'box_photo'),
   claim('foundCharger', 4, 'pending', 1, 'I bought it last month. The cable has a small tear near the plug and I have the receipt.', 'receipt'),
   claim('foundGlasses', 1, 'pending', 1, 'Black thin frame, left lens scratched at the edge. The case is gray with a small zip.'),
@@ -126,10 +116,8 @@ const claims = [
   claim('watch', 2, 'pending', 4, 'The back of the watch has my initials engraved on it.'),
   claim('wallet', 4, 'pending', 3, 'Black leather, a worn corner and a bus pass in the back pocket.'),
   claim('yellowHoodie', 3, 'pending', 5, 'Size L, with a small paint stain on the right sleeve.'),
-  // Refused by the finder.
   claim('yellowHoodie', 2, 'rejected', 4, 'It looks like mine. I lost a yellow hoodie around that time.'),
   claim('bracelet', 1, 'rejected', 2, 'I lost a gold bracelet in the cafeteria last week.'),
-  // On items that are claimed: one approved, some of the others rejected.
   claim('toyotaKey', 0, 'approved', 1, 'Black Toyota key with a brown leather strap and a tiny silver tag with the letter L.'),
   claim('silverRing', 3, 'approved', 2, 'It is a plain band with a small scratch on the inside. I take it off to wash my hands.'),
   claim('silverRing', 4, 'rejected', 1, 'I think this is my ring.'),
@@ -139,7 +127,6 @@ const claims = [
   claim('earbudCase', 4, 'approved', 2, 'The left earbud is missing since last month. The case has a dent at the bottom.'),
   claim('cable', 2, 'approved', 1, 'Blue braided cable, about one meter long, with a velcro tie around it.', 'receipt'),
   claim('redNotebook', 0, 'approved', 2, 'Red hardcover, the first page has the course code CS342 written in pencil.'),
-  // Handed back.
   claim('calculator', 1, 'approved', 1, 'Gray calculator with my initials scratched under the battery cover.'),
   claim('gymBag', 2, 'approved', 2, 'Black bag with a white stripe, a pair of blue sports shoes inside.'),
   claim('necklace', 3, 'approved', 1, 'A thin gold chain with a tiny star charm. I lost it near the mirrors.'),
@@ -152,7 +139,6 @@ const claims = [
   claim('denimJacket', 0, 'approved', 1, 'Blue denim jacket, size S, with a small badge on the left pocket.'),
 ];
 
-// a pair = a lost and a found item that match; the older report's owner is told about the newer one
 const pairs = [
   ['lostPhone', 'foundPhone'], ['lostBackpack', 'foundBackpack'], ['lostCharger', 'foundCharger'],
   ['lostGlasses', 'foundGlasses'], ['lostHolder', 'foundHolder'], ['lostHoodie', 'foundHoodie'],
@@ -166,7 +152,7 @@ const reports = [
   { item: 'beanie', by: 2, status: 'actioned', after: 21, reason: 'This post has nothing to do with a lost item, it is advertising something.' },
 ];
 
-// items without a picture, like many real reports
+// some without a picture, like many real reports
 const withoutPhoto = ['wallet', 'chem', 'earbuds', 'pencil', 'beanie', 'redNotebook', 'leatherWallet', 'prayerBeads', 'clearCase'];
 
 module.exports = { students, admin, items, claims, pairs, reports, withoutPhoto, MAIN, JABAL };

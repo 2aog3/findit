@@ -18,7 +18,7 @@ async function create(item) {
   return result.insertId;
 }
 
-// includes the reporter's name, never their email
+// the reporter's name only, never their email
 async function findById(id) {
   const [rows] = await pool.execute(
     `SELECT items.*, ${fullNameSql('users')} AS reporter_name
@@ -29,7 +29,7 @@ async function findById(id) {
   return rows[0] || null;
 }
 
-// the WHERE repeats the rules (own item, still open), so a status change between check and write cannot slip through
+// the WHERE repeats the rules, so a status change between check and write can't slip through
 async function update(id, ownerId, item) {
   const [result] = await pool.execute(
     `UPDATE items
@@ -51,7 +51,7 @@ async function remove(id, ownerId) {
   return result.affectedRows === 1;
 }
 
-// column names are ours, only values come from the user
+// safe to build into SQL: column names are ours, only values come from the user
 function buildWhere(filters) {
   const conditions = ['is_hidden = FALSE'];
   const params = [];
@@ -75,7 +75,6 @@ function buildWhere(filters) {
   return { where: conditions.join(' AND '), params };
 }
 
-// one page of visible items, newest first, plus the total
 async function search(filters, { limit, offset = 0 }) {
   const { where, params } = buildWhere(filters);
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM items WHERE ${where}`, params);
@@ -88,7 +87,6 @@ async function search(filters, { limit, offset = 0 }) {
   return { items, total };
 }
 
-// the home page: the newest visible open items of one type. `photosFirst` puts those with a picture ahead.
 async function findRecentOpen(type, limit, { photosFirst = false } = {}) {
   const [rows] = await pool.query(
     `SELECT ${COLUMNS} FROM items WHERE type = ? AND status = 'open' AND is_hidden = FALSE
@@ -98,7 +96,6 @@ async function findRecentOpen(type, limit, { photosFirst = false } = {}) {
   return rows;
 }
 
-// everything the user reported, hidden items too
 async function findByOwner(userId) {
   const [rows] = await pool.execute(
     `SELECT ${COLUMNS} FROM items WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
@@ -107,7 +104,7 @@ async function findByOwner(userId) {
   return rows;
 }
 
-// the status guard in the WHERE is the transition rule: only a claimed item can be returned; null ownerId = admin
+// the WHERE is the transition rule; null ownerId means admin
 async function markReturned(id, ownerId) {
   const [result] = await pool.execute(
     `UPDATE items SET status = 'returned', returned_at = NOW()
@@ -117,11 +114,9 @@ async function markReturned(id, ownerId) {
   return result.affectedRows === 1;
 }
 
-// open, visible items of the other type from another student, close enough in date to pair; only a prefilter,
-// the match service scores them. Category is not filtered: 60 points are possible without it.
+// only a prefilter. Category isn't filtered because 60 points are reachable without it.
 async function findMatchCandidates(item) {
   const oppositeType = item.type === 'lost' ? 'found' : 'lost';
-  // a found item may be a day older than the lost report
   const dateCondition = item.type === 'lost'
     ? 'event_date >= DATE_SUB(?, INTERVAL ? DAY)'
     : 'event_date <= DATE_ADD(?, INTERVAL ? DAY)';
@@ -137,8 +132,7 @@ async function findMatchCandidates(item) {
   return rows;
 }
 
-// admin list: includes hidden items, filters optional, column names ours and values the user's
-//   visibility: 'visible', 'hidden' or 'flagged' (pending report); '' = all
+// column names are ours; only the values come from the user
 async function searchForAdmin(filters, { limit, offset = 0 }) {
   const conditions = ['1 = 1'];
   const params = [];
@@ -172,8 +166,7 @@ async function searchForAdmin(filters, { limit, offset = 0 }) {
   return { items, total };
 }
 
-// The admin writes below take `db` (pool or transaction connection). The WHERE names the state the row must
-// be in, so a double click or two admins change it once; the second gets false and no log entry.
+// the WHERE names the expected state, so a double click or second admin changes and logs nothing
 async function setHidden(id, hidden, db = pool) {
   const [result] = await db.execute(
     'UPDATE items SET is_hidden = ? WHERE id = ? AND is_hidden = ?',
@@ -182,7 +175,7 @@ async function setHidden(id, hidden, db = pool) {
   return result.affectedRows === 1;
 }
 
-// any status to any other (admin override); returned_at follows. Returns the old status, or null if missing or unchanged
+// returns the old status, or null if missing or unchanged
 async function setStatus(id, status, db = pool) {
   const [rows] = await db.execute('SELECT status FROM items WHERE id = ? FOR UPDATE', [id]);
   if (rows.length === 0 || rows[0].status === status) return null;
@@ -193,13 +186,12 @@ async function setStatus(id, status, db = pool) {
   return rows[0].status;
 }
 
-// no owner or status check: the admin's delete. Claims, reports and notifications go via foreign keys; files are the caller's job
+// no owner or status check (admin only). The caller must delete the files.
 async function removeAny(id, db = pool) {
   const [result] = await db.execute('DELETE FROM items WHERE id = ?', [id]);
   return result.affectedRows === 1;
 }
 
-// every item photo in use, for the orphan file list
 async function findAllPhotoPaths() {
   const [rows] = await pool.query('SELECT photo_path FROM items WHERE photo_path IS NOT NULL');
   return rows.map((row) => row.photo_path);

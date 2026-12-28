@@ -1,5 +1,4 @@
 
-// Values for admin_actions.action; the log page turns them into words.
 const ACTIONS = {
   disableUser: 'disable_user',
   enableUser: 'enable_user',
@@ -12,7 +11,6 @@ const ACTIONS = {
   actionReport: 'action_report',
 };
 
-// Page size of the admin lists, and how many log entries the dashboard shows.
 const PER_PAGE = 20;
 const RECENT_ACTIONS = 15;
 

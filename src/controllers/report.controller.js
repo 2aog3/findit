@@ -1,10 +1,9 @@
 const reportModel = require('../models/report.model');
 const { validateReport } = require('../validators/report.validator');
 
-// the item's status decides the kind, so the browser cannot choose it
+// the server picks the kind, so the browser can't
 const KIND_FOR_STATUS = { open: 'suspicious', claimed: 'handover' };
 
-// flags an item for admin review; a report changes nothing else
 async function create(req, res) {
   const { item } = req;
   const back = `/items/${item.id}`;
@@ -32,7 +31,6 @@ async function create(req, res) {
       ? { success: kind === 'handover' ? 'Thank you. An admin will look into the handover.' : 'Thank you. An admin will review this item.' }
       : { errors: ['You cannot report this item.'] });
   } catch (error) {
-    // unique (item, reporter) stops a second report
     if (error.code !== 'ER_DUP_ENTRY') throw error;
     req.flash({ errors: ['You have already reported this item.'] });
   }

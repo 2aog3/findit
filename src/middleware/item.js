@@ -9,7 +9,7 @@ function canSee(item, user) {
   return !item.is_hidden || item.user_id === user.id || can(user, 'item:see-hidden');
 }
 
-// puts the item on req.item; a hidden item looks missing
+// a hidden item looks missing, so its existence doesn't leak
 async function findVisibleItem(req, res, next) {
   const item = await itemModel.findById(req.valid.params.id);
   if (!item || !canSee(item, req.user)) return next(notFoundError());
@@ -17,7 +17,6 @@ async function findVisibleItem(req, res, next) {
   return next();
 }
 
-// bad id is a 404, then the item is loaded
 const loadItem = [validate({ params: idParams }), findVisibleItem];
 
 function requireOwner(req, res, next) {
@@ -27,7 +26,6 @@ function requireOwner(req, res, next) {
   return next();
 }
 
-// the finder or an admin may mark a claimed item returned
 function requireOwnerOrAdmin(req, res, next) {
   if (req.item.user_id !== req.user.id && !can(req.user, 'item:return-any')) {
     return next(Object.assign(new Error('Not your item'), { status: 403 }));

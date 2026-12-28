@@ -9,7 +9,7 @@ const { whatsappUrl, whatsappMessage } = require('../validators/phone.validator'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// '2026-12-05' → '5 Dec 2026' (string work, no time zone)
+// plain string work, so a time zone can't shift the day
 function formatDate(value) {
   const [year, month, day] = value.split('-').map(Number);
   return `${day} ${MONTHS[month - 1]} ${year}`;
@@ -19,13 +19,12 @@ const { toDisplayDate } = require('../validators/date.validator');
 
 const capitalize = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
-// stored E.164 number in international form: "+962 7 9123 4567"
 function phoneDisplay(e164) {
   const { parsePhoneNumberFromString } = require('libphonenumber-js/max');
   return parsePhoneNumberFromString(e164)?.formatInternational() || e164;
 }
 
-// "Just now", "3 min ago", "Yesterday", then the date after a week. `now` is a parameter for tests.
+// `now` is a parameter for tests
 function timeAgo(then, now = new Date()) {
   const seconds = Math.floor((now - new Date(then)) / 1000);
   // a clock slightly ahead of the database counts as just now
@@ -42,13 +41,11 @@ function timeAgo(then, now = new Date()) {
   return formatDate(`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`);
 }
 
-// avatar letters: "SH" for Sara Haddad, "A" for a one-word name
 function initials(user) {
   const letter = (word) => Array.from(String(word || '').trim())[0] || '';
   return (letter(user.first_name) + letter(user.last_name)).toUpperCase();
 }
 
-// bell badge: nothing at 0, "9+" above 9
 function badgeText(count) {
   if (!count) return '';
   return count > 9 ? '9+' : String(count);

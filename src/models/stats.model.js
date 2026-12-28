@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 
-// Dashboard numbers. SUM() of no rows is NULL (a string in mysql2), so every figure goes through count().
+// SUM() of no rows is NULL, so every figure goes through count()
 const count = (value) => Number(value || 0);
 
 async function dashboardCounts() {

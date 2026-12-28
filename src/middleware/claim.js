@@ -2,7 +2,6 @@ const claimModel = require('../models/claim.model');
 const { validate } = require('./validate');
 const { idParams } = require('../validators/schema');
 
-// puts the claim on req.claim; a bad id is a 404
 async function findClaim(req, res, next) {
   const claim = await claimModel.findById(req.valid.params.id);
   if (!claim) return next(Object.assign(new Error('Claim not found'), { status: 404 }));

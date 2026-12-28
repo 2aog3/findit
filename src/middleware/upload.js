@@ -3,7 +3,7 @@ const { upload } = require('../config/multer');
 
 const single = upload.single('photo');
 
-// A broken limit is noted on the request, not thrown, so the CSRF check still runs and the form shows a message.
+// note the error instead of throwing, so CSRF still runs and the form shows a message
 function uploadPhoto(req, res, next) {
   single(req, res, (error) => {
     if (!error) return next();

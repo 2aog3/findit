@@ -1,7 +1,6 @@
 const securityEvents = require('../models/security-event.model');
 
-// The event names. Only these and fixed `detail` texts are ever written: never a password, a code,
-// a token or text typed by a user.
+// only these names and fixed details are logged: never passwords, codes, tokens or user text
 const EVENTS = {
   login: 'login',
   loginFailed: 'login_failed',
@@ -36,7 +35,7 @@ const LABELS = {
   admin_deleted_item: 'Admin deleted an item',
 };
 
-// Best effort, like notifications: a logging failure never breaks the request.
+// best effort: a logging failure must not break the request
 async function record(event, { userId = null, ip = null, detail = '' } = {}) {
   try {
     await securityEvents.create({ userId, event, ip, detail: detail.slice(0, 255) });

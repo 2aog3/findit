@@ -8,9 +8,8 @@ const ISSUER = 'FindIt';
 const RECOVERY_CODE_COUNT = 10;
 const RECOVERY_COST = 10;
 
-// The secret is stored encrypted (AES-256-GCM) so a copy of the database alone cannot make codes.
-// The key comes from SESSION_SECRET, so changing that secret turns the stored secrets unreadable
-// (everyone with two-factor on would need to set it up again).
+// encrypted so a database copy can't make codes. The key comes from SESSION_SECRET,
+// so changing it means everyone sets up 2FA again.
 const key = () => crypto.createHash('sha256').update(`totp-secret-key:${env.sessionSecret}`).digest();
 
 function encryptSecret(base32) {
@@ -31,21 +30,17 @@ const totpFor = (base32, email) => new OTPAuth.TOTP({
   issuer: ISSUER, label: email, algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(base32),
 });
 
-// A new secret and what the setup page shows: the QR code (as a data: image) and the text secret.
 async function newSetup(email) {
   const base32 = new OTPAuth.Secret({ size: 20 }).base32;
   const uri = totpFor(base32, email).toString();
   return { secret: base32, qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }) };
 }
 
-// The same QR code and secret again, from the secret kept in the session during setup.
 async function newSetupFrom(base32, email) {
   return QRCode.toDataURL(totpFor(base32, email).toString(), { margin: 1, width: 220 });
 }
 
-// Checks a 6-digit code against a plain base32 secret. `lastCounter` is the counter of the last
-// accepted code: a code can be used once, so an eavesdropper cannot replay it. Returns the counter
-// of this code, or null if it is wrong or already used.
+// each code works once, so an overheard one can't be replayed
 function checkCode(base32, code, lastCounter = null, now = Date.now()) {
   if (!/^\d{6}$/.test(code)) return null;
   const totp = totpFor(base32, 'check');
@@ -55,7 +50,7 @@ function checkCode(base32, code, lastCounter = null, now = Date.now()) {
 
 const normalizeCode = (value) => String(value || '').replace(/[\s-]/g, '');
 
-// 10 one-time codes like "k3f9-x2mq-8d" (about 50 bits each). Shown once; only the hashes are stored.
+// about 50 bits each; only the hashes are stored
 function newRecoveryCodes() {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
   return Array.from({ length: RECOVERY_CODE_COUNT }, () => {

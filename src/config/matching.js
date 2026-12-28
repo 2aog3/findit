@@ -1,13 +1,12 @@
-// Matching weights (a perfect match is 100). Proposed defaults, change them here only.
+// proposed defaults; change weights here only
 module.exports = {
   weights: {
     category: 40,
     color: 20,
-    // same building name; two different SI sections do not count
+    // by name, so two different SI sections don't count
     building: 15,
-    // on top when the room matches; every Jabal Amman room starts with SI, so two SI sections can still earn it
+    // by room code, so two SI sections can still earn it
     room: 5,
-    // found and lost within `near` days, or within `far`
     dateNear: 20,
     dateFar: 10,
   },
@@ -16,6 +15,6 @@ module.exports = {
   maxFoundBeforeLostDays: 1,
   minScore: 60,
   maxResults: 5,
-  // most candidates fetched before scoring
+  // cap on candidates scored per request
   maxCandidates: 200,
 };

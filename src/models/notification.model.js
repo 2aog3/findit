@@ -1,8 +1,7 @@
 const pool = require('../config/db');
 
-// every query also checks user_id, so no id reaches another student's notification
+// every query checks user_id, so an id can't reach another student's notification
 
-// rows: [{ userId, itemId, type, message }]
 async function createMany(rows) {
   if (rows.length === 0) return;
   await pool.query(
@@ -19,7 +18,6 @@ async function countUnread(userId) {
   return total;
 }
 
-// one page, newest first, plus the total
 async function listForUser(userId, { limit, offset = 0 }) {
   const [[{ total }]] = await pool.execute(
     'SELECT COUNT(*) AS total FROM notifications WHERE user_id = ?',
@@ -35,7 +33,6 @@ async function listForUser(userId, { limit, offset = 0 }) {
   return { notifications, total };
 }
 
-// marks one read and returns it, or null if it is not this user's
 async function markRead(id, userId) {
   const [rows] = await pool.execute(
     'SELECT id, item_id FROM notifications WHERE id = ? AND user_id = ?',

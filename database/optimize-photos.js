@@ -1,13 +1,11 @@
-// Converts photos saved before WebP and thumbnails (npm run photos:optimize). The originals are copied to
-// uploads-backup/<date and time>/ first and each copy is checked, then the database points at the new file and
-// the old one is removed. Safe to run again: converted photos are skipped.
+// npm run photos:optimize. Backs up and checks every original before touching anything; safe to rerun.
 const fs = require('fs/promises');
 const path = require('path');
 const pool = require('../src/config/db');
 const { UPLOAD_DIR } = require('../src/config/multer');
 const { cleanPhoto, savePhoto, removePhoto, thumbName } = require('../src/services/photo.service');
 
-// table and column names are ours, never user input
+// safe to build into SQL: table and column names are ours, never user input
 const SOURCES = [
   { table: 'items', column: 'photo_path', thumbnail: true },
   { table: 'claims', column: 'proof_photo_path', thumbnail: false },
@@ -28,7 +26,7 @@ async function main() {
   }
   if (todo.length === 0) return console.log('Nothing to convert.');
 
-  // every original is copied before the first one is touched
+  // back up everything before the first change
   await fs.mkdir(backup, { recursive: true });
   const originals = new Map();
   for (const { file } of todo) {

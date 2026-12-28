@@ -13,8 +13,6 @@ const { can } = require('../config/permissions');
 const { EVENTS } = securityLog;
 const WRONG_CODE = 'That code is not correct.';
 
-// Checks what the person typed: a 6-digit authenticator code, or a recovery code. A code works
-// once. Returns 'code', 'recovery' or null.
 async function checkSecondFactor(userId, input) {
   const stored = await userModel.findTotp(userId);
   if (!stored || !stored.totp_enabled) return null;
@@ -22,7 +20,7 @@ async function checkSecondFactor(userId, input) {
 
   if (/^\d{6}$/.test(typed)) {
     const counter = totp.checkCode(totp.decryptSecret(stored.totp_secret), typed, stored.totp_last_counter);
-    // saveTotpCounter only moves forward, so two requests with one code cannot both pass
+    // the counter only moves forward, so two requests with one code can't both pass
     return counter !== null && (await userModel.saveTotpCounter(userId, counter)) ? 'code' : null;
   }
   for (const row of await userModel.findUnusedRecoveryCodes(userId)) {
@@ -32,8 +30,6 @@ async function checkSecondFactor(userId, input) {
   }
   return null;
 }
-
-// ---------------------------------------------------------------- login, second step
 
 const pendingUserId = (req) => {
   const pending = req.session.pendingLogin;
@@ -77,10 +73,8 @@ async function verifyLoginCode(req, res) {
   return finishLogin(req, res, row);
 }
 
-// ---------------------------------------------------------------- setup and removal
-
-// `recoveryCodes` are new ones to show. They go straight into this response and are never stored in plain
-// text, not even in the session, so there is no redirect after making them.
+// new recovery codes go straight into this response, never into the session or database in plain text,
+// hence no redirect
 async function renderSettings(req, res, { enabled = req.user.totp_enabled, recoveryCodes = null } = {}) {
   const setup = enabled ? null : req.session.totpSetup;
   const remaining = enabled ? await userModel.countRecoveryCodes(req.user.id) : 0;
@@ -100,8 +94,7 @@ async function renderSettings(req, res, { enabled = req.user.totp_enabled, recov
 
 const show = (req, res) => renderSettings(req, res);
 
-// Needs the password: otherwise someone at an unlocked computer could add their own authenticator
-// and lock the owner out. enable() works only with the secret made here.
+// needs the password, or anyone at an unlocked computer could add their own authenticator and lock the owner out
 async function start(req, res) {
   if (req.user.totp_enabled) return res.redirect('/profile/2fa');
   if (!(await bcrypt.compare(String(req.body.current_password || ''), await userModel.findPasswordHash(req.user.id) || ''))) {
@@ -126,15 +119,14 @@ async function enable(req, res) {
   await userModel.enableTotp(req.user.id, totp.encryptSecret(setup.secret), counter, hashes);
   await securityLog.record(EVENTS.twoFactorEnabled, { userId: req.user.id, ip: req.ip });
 
-  // the account just became safer to log in to; end every other session and start this one fresh
+  // end other sessions and start this one fresh
   const version = await userModel.bumpSessionVersion(req.user.id);
   await startSession(req, req.user, version);
   res.locals.flash = { success: 'Two-factor login is on. Save your recovery codes now: they are shown only once.' };
   return renderSettings(req, res, { enabled: true, recoveryCodes: codes });
 }
 
-// New recovery codes, after a code from the app (or a recovery code). The password alone is not enough:
-// with new codes one could turn two-factor off. The old codes stop working.
+// the password alone isn't enough, since new codes could be used to turn two-factor off
 async function regenerate(req, res) {
   const back = (message) => {
     req.flash({ errors: [message] });

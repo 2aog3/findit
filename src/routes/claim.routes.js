@@ -9,10 +9,10 @@ const { loadClaim, requireFinder } = require('../middleware/claim');
 
 const router = express.Router();
 
-// multipart: multer before CSRF (needs req.body); the item loads first, so a hidden one reads nothing
+// multer before CSRF (needs req.body); item loads first, so a hidden one reads no upload
 router.post('/items/:id/claims', authorize('claim:create'), claimLimiter, uploadLimiter, loadItem, uploadPhoto, verifyCsrf, claimController.create);
 
-// the model repeats the finder check in its WHERE
+// the model's WHERE checks the finder again
 const decide = [authorize('claim:decide'), loadClaim, requireFinder, verifyCsrf];
 router.post('/claims/:id/approve', ...decide, claimController.approve);
 router.post('/claims/:id/reject', ...decide, claimController.reject);

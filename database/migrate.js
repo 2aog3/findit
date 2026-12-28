@@ -1,13 +1,13 @@
 const readSql = require('./read-sql');
 
 async function column(connection, name, table = 'items') {
-  // names are our own constants, never user input
+  // safe to build into SQL: names are our own constants, never user input
   const [rows] = await connection.query(`SHOW COLUMNS FROM ${table} LIKE '${name}'`);
   return rows[0];
 }
 
-// ALTER TABLE cannot roll back, so a half-finished run must be able to finish. ADD COLUMN IF NOT EXISTS is MariaDB-only,
-// so missing columns are found first and added here (works on MySQL too).
+// ALTER TABLE can't roll back, so a half-done run must be able to finish.
+// ADD COLUMN IF NOT EXISTS is MariaDB-only, so we check for each column first.
 async function addMissingColumns(connection, columns, table = 'items') {
   for (const [name, definition] of columns) {
     if (!(await column(connection, name, table))) {
@@ -16,7 +16,7 @@ async function addMissingColumns(connection, columns, table = 'items') {
   }
 }
 
-// Brings an older database up to date (schema.sql only creates missing tables). Needs multipleStatements.
+// needed because schema.sql only creates missing tables
 async function migrate(connection) {
   let changed = false;
 
@@ -30,7 +30,6 @@ async function migrate(connection) {
     changed = true;
   }
 
-  // the campus column keeps its default only while 002 is unfinished
   const campus = await column(connection, 'campus');
   if (!campus || campus.Default !== null) {
     await addMissingColumns(connection, [['campus', "VARCHAR(30) NOT NULL DEFAULT 'Main Campus' AFTER color"]]);
@@ -38,7 +37,6 @@ async function migrate(connection) {
     changed = true;
   }
 
-  // SI202 is one character longer than H202
   if ((await column(connection, 'room')).Type === 'char(4)') {
     await connection.query(readSql('migrations/003_longer_room.sql'));
     changed = true;
@@ -56,26 +54,22 @@ async function migrate(connection) {
     changed = true;
   }
 
-  // serves the unread count in the navbar
   const [indexes] = await connection.query("SHOW INDEX FROM notifications WHERE Key_name = 'idx_notifications_user_read'");
   if (indexes.length === 0) {
     await connection.query(readSql('migrations/006_notification_index.sql'));
     changed = true;
   }
 
-  // when an item was returned (the dashboard counts them per month)
   if (!(await column(connection, 'returned_at'))) {
     await connection.query(readSql('migrations/007_returned_at.sql'));
     changed = true;
   }
 
-  // handover problems share the reports queue with suspicious reports
   if (!(await column(connection, 'kind', 'reports'))) {
     await connection.query(readSql('migrations/008_report_kind.sql'));
     changed = true;
   }
 
-  // lockout, session version and two-factor login
   if (!(await column(connection, 'totp_last_counter', 'users'))) {
     await addMissingColumns(connection, [
       ['failed_logins', 'SMALLINT UNSIGNED NOT NULL DEFAULT 0'],

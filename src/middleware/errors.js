@@ -5,7 +5,6 @@ const MESSAGES = {
   500: 'Something went wrong on our side.',
 };
 
-// the heading and tab title, in words
 const TITLES = {
   403: 'Not allowed',
   404: 'Page not found',
@@ -26,7 +25,7 @@ function errorHandler(error, req, res, next) {
   res.status(status).render('error', {
     title: TITLES[status] || 'That did not work',
     status,
-    // never show internals; publicMessage is written by us for people, so it is safe
+    // never show internals; publicMessage is ours, so it's safe
     message: error.publicMessage || MESSAGES[status] || 'The request could not be processed.',
   });
 }

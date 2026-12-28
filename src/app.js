@@ -24,15 +24,15 @@ const securityHeaders = require('./middleware/security-headers');
 const app = express();
 
 app.disable('x-powered-by');
-// behind a host's proxy the app sees the proxy's address and plain http; trusting it gives the real client address (rate limits) and secure cookies
+// behind a host's proxy, trust it to get the real client IP (rate limits) and secure cookies
 if (env.isProduction) app.set('trust proxy', env.trustProxy);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 Object.assign(app.locals, viewHelpers);
 
-// first, so every response has the headers (pages, static files, errors)
+// first, so every response gets the headers, errors included
 app.use(securityHeaders);
-// for the Docker health check and uptime monitors: no session, no login, nothing private
+// health check: no session, no login, nothing private
 app.get('/healthz', async (req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -42,9 +42,9 @@ app.get('/healthz', async (req, res) => {
   }
 });
 app.use(express.static(path.join(__dirname, 'public')));
-// the phone library's browser build, for formatting while typing; only this file is served, not node_modules
+// serve just this file, not all of node_modules
 const PHONE_BUNDLE = path.join(__dirname, '../node_modules/libphonenumber-js/bundle/libphonenumber-max.js');
-// date picker, served locally (no CDN)
+// served locally, no CDN
 const FLATPICKR_DIR = path.join(__dirname, '../node_modules/flatpickr/dist');
 app.get('/vendor/flatpickr.min.js', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.js'), { maxAge: '1d' }));
 app.get('/vendor/flatpickr.min.css', (req, res) => res.sendFile(path.join(FLATPICKR_DIR, 'flatpickr.min.css'), { maxAge: '1d' }));
@@ -54,24 +54,21 @@ app.use(express.urlencoded({ extended: false }));
 // order matters: everything below needs the session
 app.use(sessionMiddleware);
 app.use(loadUser);
-// before the photo routes: their error page shows the navbar, whose log out form needs a token
+// before photo routes: their error page has a log out form, which needs a token
 app.use(csrfLocals);
 app.use(photoRoutes);
-// after the session, so a student is counted alone; below the photo routes so a page of pictures does not use it up
+// after the session (to count each student) and after photos (so pictures don't use up the limit)
 app.use(siteLimiter);
 app.use(flash);
 app.use(loadUnreadCount);
 app.use(requireAdminTwoFactor);
-// read on each request, so tests can change them
 app.use((req, res, next) => {
   res.locals.appUrl = env.appUrl;
   res.locals.contactEmail = env.contactEmail;
   next();
 });
-// lets the navbar mark the current page
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
-  // for the page title of page 2 and on
   res.locals.pageNumber = Number(req.query.page) > 1 ? Math.floor(Number(req.query.page)) : 0;
   res.locals.currentType = typeof req.query.type === 'string' ? req.query.type : '';
   next();
@@ -86,7 +83,6 @@ app.use('/', notificationRoutes);
 app.use('/', profileRoutes);
 app.use('/admin', adminRoutes);
 
-// keep these last
 app.use(notFound);
 app.use(errorHandler);
 

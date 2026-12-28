@@ -15,7 +15,6 @@ router.post('/profile', authorize('profile:edit'), profileLimiter, verifyCsrf, p
 router.post('/profile/phone/remove', authorize('profile:edit'), profileLimiter, verifyCsrf, profileController.removePhone);
 router.post('/profile/password', authorize('profile:edit'), passwordLimiter, verifyCsrf, profileController.changePassword);
 
-// two-factor login (required for admins, optional for students)
 router.get('/profile/2fa', authorize('profile:edit'), twoFactorController.show);
 router.post('/profile/2fa/start', authorize('profile:edit'), passwordLimiter, verifyCsrf, twoFactorController.start);
 router.post('/profile/2fa/enable', authorize('profile:edit'), twoFactorLimiter, verifyCsrf, twoFactorController.enable);

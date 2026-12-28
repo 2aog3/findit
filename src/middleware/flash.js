@@ -1,4 +1,3 @@
-// A message that survives one redirect: req.flash({ success, errors, old }), read in views as "flash".
 function flash(req, res, next) {
   req.flash = (data) => {
     req.session.flash = data;

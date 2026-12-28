@@ -1,10 +1,9 @@
 const { z, asText, formErrors } = require('./schema');
 
 const NAME_MAX = 50;
-// only control characters are refused: names come in many scripts, with hyphens, apostrophes, spaces
+// only control characters are refused: names come in many scripts
 const NO_CONTROL_CHARACTERS = /^[^\u0000-\u001f\u007f]*$/;
 
-// trims, and turns any run of whitespace into one space
 function cleanName(value) {
   return asText(value).replace(/\s+/g, ' ').trim();
 }

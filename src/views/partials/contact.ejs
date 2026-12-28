@@ -1,6 +1,4 @@
-<%# how to reach the other person once a claim is approved (the models also hide these until then). %>
-<%# Locals: name, email, phone, firstName (the viewer), itemTitle. The chat link has two languages: both are real %>
-<%# links, so each works without JavaScript; chat-language.js makes them a toggle. %>
+<%# both language links are real, so each works without JavaScript (the models also hide contact until approval) %>
 <% const chat = {
   en: whatsappUrl(locals.phone, whatsappMessage(firstName, itemTitle, 'en')),
   ar: whatsappUrl(locals.phone, whatsappMessage(firstName, itemTitle, 'ar')),

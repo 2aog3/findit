@@ -9,9 +9,7 @@ const { validatePhone, splitPhone } = require('../validators/phone.validator');
 const { validateName } = require('../validators/name.validator');
 const { COUNTRIES } = require('../config/phone-countries');
 
-// A saved number is read-only; the phone form shows when there is none, after "Change" (?edit=1),
-// or after a failed save. The name form is always there. After a failed save `old` holds what
-// was typed, so each form checks for its own fields.
+// each form checks `old` for its own fields, since both forms share the page
 async function show(req, res) {
   const phone = await userModel.findPhone(req.user.id);
   const typed = res.locals.flash?.old || {};
@@ -62,8 +60,7 @@ async function removePhone(req, res) {
   return res.redirect('/profile');
 }
 
-// Needs the current password, so someone at an unlocked computer cannot take the account over.
-// The new password ends every other session (session_version), and this one gets a fresh id.
+// needs the current password so an unlocked computer isn't enough; also ends every other session
 async function changePassword(req, res) {
   const back = (messages) => {
     req.flash({ errors: messages });

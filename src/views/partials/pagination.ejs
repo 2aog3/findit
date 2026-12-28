@@ -1,4 +1,3 @@
-<%# previous / next. Locals: page, pages, pageUrl (page number to address) %>
 <% if (pages > 1) { %>
   <nav class="pagination" aria-label="Pages">
     <% if (page > 1) { %><a class="button button-secondary" href="<%= pageUrl(page - 1) %>">Previous</a><% } %>

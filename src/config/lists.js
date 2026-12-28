@@ -1,12 +1,8 @@
-// Fixed lists for the forms, validators and search filters.
-
-// Cafeteria names live here only. Items store the spot as "Cafeteria", so renaming needs no data change.
+// items store "Cafeteria", so renaming needs no data change
 const CAFETERIA_NAME = 'Mensa by Alee';
 const JABAL_CAFETERIA_NAME = "Dar Ni'meh";
 
-// Main Campus buildings. "name" is stored, "detail" is only shown. "letter" starts the room numbers
-// (H202 = Building H, floor 2, room 02; ground floor is 0, as in D013). "cafeteria" replaces
-// the word "Cafeteria" for that building.
+// "name" is stored, "detail" only shown. "letter" starts room numbers: H202 is floor 2 of Building H.
 const MAIN_BUILDINGS = [
   { name: 'Building A', detail: 'Presidency, IT Center', letter: 'A' },
   { name: 'Building B', letter: 'B' },
@@ -33,11 +29,9 @@ const MAIN_BUILDINGS = [
   { name: 'Other' },
 ];
 
-// Jabal Amman: the main building "SI" is split into named sections, and Beit Al Sabbagh faces it.
-// "code" goes before an SI section name and starts its rooms (SI202). Either section can have any SI room.
+// SI is one building split into named sections, so either section accepts any SI room
 const inSI = (name, extra) => ({ name, code: 'SI', ...extra });
 
-// "shortName" goes in front of the place on item cards; Main Campus needs none.
 const CAMPUSES = [
   {
     name: 'Main Campus',
@@ -62,7 +56,6 @@ const CAMPUSES = [
   },
 ];
 
-// each value once, for the search filters
 const unique = (values) => [...new Set(values)];
 
 module.exports = {

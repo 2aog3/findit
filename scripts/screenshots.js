@@ -1,7 +1,6 @@
-// Walks through the whole site as the demo accounts, checks every flow and takes the README screenshots into docs/screenshots/
-// (npm run screenshots). Never touches the dev database: it loads only the made-up demo story into the test database, starts
-// its own server on port 3100 and removes the demo accounts at the end. Passwords are random per run. Needs: npx playwright install chromium
-process.env.NODE_ENV = 'test'; // before the config loads: .env.test, findit_test, temp uploads
+// npm run screenshots. Uses only made-up data in the test database, never dev, so the images are safe to publish.
+// Needs: npx playwright install chromium
+process.env.NODE_ENV = 'test'; // must be set before the config loads, to pick .env.test and temp uploads
 
 const crypto = require('crypto');
 const fs = require('fs/promises');
@@ -30,13 +29,11 @@ const EMAILS = { layla: 'demo1', omar: 'demo2', rana: 'demo3', yousef: 'demo4', 
 const problems = [];
 const passed = [];
 
-// ---------------------------------------------------------------- small helpers
-
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-// one step; a failure is recorded and the run goes on, so one run lists everything that is broken
+// record failures and carry on, so one run lists everything broken
 async function step(name, work) {
   try {
     await work();
@@ -53,13 +50,13 @@ async function waitForServer() {
     try {
       const response = await fetch(BASE);
       if (response.ok) return;
-    } catch { /* not up yet */ }
+    } catch { }
     await new Promise((resolve) => { setTimeout(resolve, 500); });
   }
   throw new Error('The server did not start');
 }
 
-// small picture to upload (never a real photo)
+// generated, never a real photo
 async function makePicture(name, color) {
   const file = path.join(os.tmpdir(), `findit-shot-${name}.png`);
   await sharp({ create: { width: 640, height: 480, channels: 3, background: color } }).png().toFile(file);
@@ -78,7 +75,7 @@ async function login(browser, who) {
   return { context, page, who };
 }
 
-// records browser errors and broken requests: a page can look fine with a failing image
+// a page can look fine while an image fails to load, so watch requests too
 function watch(page, who) {
   page.on('pageerror', (error) => problems.push(`[${who}] page error: ${error.message}`));
   page.on('console', (message) => {
@@ -95,7 +92,6 @@ function watch(page, who) {
   });
 }
 
-// follows every link and picture reachable from `start` and returns those that fail
 async function crawl(page, start) {
   const seen = new Set();
   const queue = [...start];
@@ -112,7 +108,6 @@ async function crawl(page, start) {
   return { count: seen.size, broken };
 }
 
-// pages that scroll sideways on the narrowest phone, or wrap a button label
 async function narrowProblems(page, urls) {
   const found = [];
   await page.setViewportSize({ width: 320, height: 700 });
@@ -125,7 +120,7 @@ async function narrowProblems(page, urls) {
         const tops = [...range.getClientRects()].filter((box) => box.width > 1 && box.height > 8).map((box) => box.top + box.height / 2);
         return tops.length > 0 && Math.max(...tops) - Math.min(...tops) > 14;
       }).map((el) => el.textContent.trim());
-      // WCAG AA contrast and a 12px floor for every piece of text; tags are skipped (their colour is a gradient)
+      // WCAG AA contrast and at least 12px; tags are skipped because their colour is a gradient
       const rgb = (value) => (value.match(/[\d.]+/g) || []).map(Number);
       const light = (colour) => colour.slice(0, 3).map((part) => part / 255)
         .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
@@ -156,7 +151,6 @@ async function narrowProblems(page, urls) {
   return found;
 }
 
-// desktop and phone screenshots of the page as it is
 async function shoot(page, name, { full = true } = {}) {
   for (const [label, size] of [['desktop', DESKTOP], ['phone', PHONE]]) {
     await page.setViewportSize(size);
@@ -166,7 +160,6 @@ async function shoot(page, name, { full = true } = {}) {
   await page.setViewportSize(DESKTOP);
 }
 
-// the 6-digit code an authenticator app would show for this setup key right now
 const totpNow = (secret) => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
 
 const text = (page) => page.locator('main').innerText();
@@ -177,13 +170,12 @@ async function unreadCount(page) {
   return match ? Number(match[1]) : 0;
 }
 
-// the bell after a reload, so it is never an old number
+// reload first, so the number isn't stale
 async function freshUnread(page) {
   await page.goto(`${BASE}/notifications`);
   return unreadCount(page);
 }
 
-// opens an item by title through the search, like a student
 async function openItem(page, title, type) {
   await page.goto(`${BASE}/items?q=${encodeURIComponent(title)}&status=any`);
   const card = page.locator('.card').filter({ hasText: title }).first();
@@ -210,8 +202,6 @@ async function fillItemForm(page, fields, picture) {
   if (picture) await page.setInputFiles('#photo', picture);
 }
 
-// ---------------------------------------------------------------- the run
-
 async function main() {
   assert(env.db.database.endsWith('_test'), `Refusing to run against ${env.db.database}: only a *_test database is used`);
   await fs.mkdir(OUT, { recursive: true });
@@ -221,9 +211,9 @@ async function main() {
   const sql = async (query, params = []) => (await connection.query(query, params))[0];
   const idOf = async (title) => (await sql('SELECT id FROM items WHERE title = ?', [title]))[0].id;
 
-  // clean start: no earlier demo accounts (their data goes with them)
+  // clean start: drop earlier demo accounts and their data
   await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
-  await connection.query('DELETE FROM security_events'); // the log in the screenshot starts empty (test database only)
+  await connection.query('DELETE FROM security_events'); // empty log for the screenshot (test database only)
   await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
   const added = await loadDemo(connection, { items: [], passwords });
   console.log(`Loaded ${added} made-up items into ${env.db.database}.`);
@@ -243,7 +233,6 @@ async function main() {
       bottle: await makePicture('bottle', '#2f7fd0'), wallet: await makePicture('wallet', '#8a5a3c'), proof: await makePicture('proof', '#e8e1d0'),
     };
 
-    // ------------------------------------------------------------ visitors
     console.log('Visitor');
     const visitor = await browser.newContext({ viewport: DESKTOP });
     const guest = await visitor.newPage();
@@ -286,7 +275,6 @@ async function main() {
     });
     await visitor.close();
 
-    // ------------------------------------------------------------ Layla: browsing and screenshots
     console.log('Layla (student)');
     const layla = await login(browser, 'layla');
     const L = layla.page;
@@ -356,7 +344,6 @@ async function main() {
       const english = await button.getAttribute('href');
       assert(english.startsWith('https://wa.me/962790000102?text='), `unexpected link ${english}`);
       await shoot(L, 'contact-whatsapp');
-      // The toggle changes the message language of the same button, and back again.
       await L.locator('[data-chat-lang="ar"]').click();
       const arabic = await button.getAttribute('href');
       assert(arabic !== english && /text=%D/.test(arabic), `the Arabic link is ${arabic}`);
@@ -387,7 +374,7 @@ async function main() {
     });
     await step('report form: sections, calendar opens, pick a date, campus changes the buildings', async () => {
       await L.goto(`${BASE}/items/new?type=lost`);
-      // Scrolled so that the calendar opens below the box and hides nothing.
+      // scroll so the calendar opens below the box without hiding anything
       await L.locator('#event_date').evaluate((box) => window.scrollTo(0, box.getBoundingClientRect().top + window.scrollY - 220));
       await L.click('#event_date');
       assert(await L.locator('.flatpickr-calendar.open').count() === 1, 'the calendar did not open');
@@ -410,7 +397,6 @@ async function main() {
       await shoot(L, 'profile');
     });
 
-    // ------------------------------------------------------------ Dana: the claim form
     console.log('Dana (student)');
     const dana = await login(browser, 'dana');
     const D = dana.page;
@@ -421,7 +407,6 @@ async function main() {
       await shoot(D, 'claim-form');
     });
 
-    // ------------------------------------------------------------ the flows that change data
     console.log('Flows that change data');
     const omar = await login(browser, 'omar');
     const rana = await login(browser, 'rana');
@@ -449,12 +434,10 @@ async function main() {
         title: 'Test item', category: 'Keys', color: 'Black', campus: 'Main Campus', building: 'Building M',
         spot: 'Lab', room: 'H105', date: '31/02/2026', description: 'x',
       });
-      // The calendar must not quietly turn 31 February into 3 March.
       assert((await O.locator('#event_date').inputValue()) === '31/02/2026', `the typed date became ${await O.locator('#event_date').inputValue()}`);
       assert(/real date/.test(await O.locator('#event_date').evaluate((box) => box.validationMessage)), 'no message about the date');
       await O.click('main form.form button[type=submit]');
       assert(O.url().includes('/items/new'), 'the form was sent with an impossible date');
-      // Fixing the date and sending it shows the server's own checks: H105 is not a Building M room.
       await O.fill('#event_date', '28/02/2026');
       await O.keyboard.press('Tab');
       await O.click('main form.form button[type=submit]');
@@ -472,7 +455,7 @@ async function main() {
       await Promise.all([L.waitForURL(/\/items\/\d+$/), L.click('main form.form button[type=submit]')]);
       assert(/Black wallet/.test(await text(L)), 'the wallet that was found is not suggested');
       const now = await freshUnread(R);
-      // Rana also has found glasses: black accessories match a black wallet (60 points) on another campus.
+      // scores 60: black accessories match the black wallet, even across campuses
       assert(now >= before + 1, `Rana had ${before} unread and now has ${now}`);
       assert(/My black wallet/.test(await text(R)), 'the notification does not name the new item');
     });
@@ -616,14 +599,13 @@ async function main() {
       assert(Y.url().endsWith('/login'), 'still logged in after logging out');
     });
 
-    // ------------------------------------------------------------ the admin: every action
     console.log('Admin');
     const adminSession = await login(browser, 'admin');
     const A = adminSession.page;
     const stat = async (label) => Number(await A.locator('.stat').filter({ hasText: label }).first().locator('.stat-value').innerText());
-    // a string in hasText ignores case ("Black wallet" would match "My black wallet"), so use a case-sensitive pattern
+    // hasText ignores case ("Black wallet" matches "My black wallet"), so use a regex
     const rowOf = (page, title) => page.locator('.admin-row').filter({ hasText: new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first();
-    // a form post redirects: wait for that navigation (the old load event already happened)
+    // wait for the redirect; the old load event has already fired
     const submit = (page, button) => Promise.all([page.waitForNavigation(), button.click()]);
 
     await step('a student gets 403 on every admin page; a visitor is sent to log in', async () => {
@@ -658,7 +640,7 @@ async function main() {
       await submit(A, A.locator('main form.filters button[type=submit]'));
       assert(await A.locator('.admin-row').count() === 1, 'the search did not narrow the list to Dana');
       await submit(A, rowOf(A, 'demo5@findit.local').getByRole('button', { name: /Disable/ }));
-      // The account itself is checked rather than the message: the integration tests cover the message.
+      // check the database, not the message: integration tests cover the message
       assert((await sql("SELECT is_active FROM users WHERE email = 'demo5@findit.local'"))[0].is_active === 0, 'the account is still active');
       assert(await rowOf(A, 'demo5@findit.local').locator('.status-hidden').count() === 1, 'no Disabled badge');
       await D.goto(`${BASE}/items`);
@@ -679,12 +661,10 @@ async function main() {
       const again = await login(browser, 'dana');
       assert(!again.page.url().includes('/login'), 'Dana cannot log in after being enabled');
       await again.context.close();
-      // Admin accounts have no button, so nobody can disable themselves or another admin.
       await A.goto(`${BASE}/admin/users?q=demo.admin`);
       assert(await rowOf(A, 'demo.admin@findit.local').locator('button').count() === 0, 'an admin account has a Disable button');
     });
     await step('users: reset a student\'s two-factor login after ticking the box', async () => {
-      // a student with two-factor on; the secret is never read here
       await sql("UPDATE users SET totp_enabled = TRUE, totp_secret = 'x' WHERE email = 'demo4@findit.local'");
       await A.goto(`${BASE}/admin/users?q=demo4`);
       const row = rowOf(A, 'demo4@findit.local');
@@ -745,7 +725,7 @@ async function main() {
       const umbrella = rowOf(A, 'Folding umbrella');
       await umbrella.locator('summary').click();
       await submit(A, umbrella.getByRole('button', { name: 'Delete item' }));
-      // the rows and files matter; the message is the one thing a stray request could use up
+      // check rows and files; a stray request could use up the flash message
       assert((await sql('SELECT id FROM items WHERE id = ?', [umbrellaId])).length === 0, 'the item is still in the database');
       assert((await sql('SELECT id FROM claims WHERE item_id = ?', [umbrellaId])).length === 0, 'its claims are still there');
       for (const file of files) {
@@ -781,7 +761,7 @@ async function main() {
       assert(await A.locator('.admin-row').filter({ hasText: 'Chemistry textbook' }).count() === 0, 'a dismissed report is still waiting');
       assert((await L.goto(`${BASE}/items/${await idOf('Chemistry textbook')}`)).status() === 200, 'dismissing hid the item');
 
-      // Layla reported the hoodie, and an owner always sees their own item, so Omar checks.
+      // Omar checks, because Layla would still see her own hidden item
       const hoodieId = await idOf('Yellow hoodie');
       assert((await O.goto(`${BASE}/items/${hoodieId}`)).status() === 200, 'the hoodie is hidden before it was reviewed');
       await A.goto(`${BASE}/admin/reports`);
@@ -806,9 +786,8 @@ async function main() {
       await shoot(A, 'admin-dashboard');
     });
 
-    // ------------------------------------------------------------ account security
     console.log('Account security');
-    const yousefAgain = await login(browser, 'yousef'); // the first session was logged out above
+    const yousefAgain = await login(browser, 'yousef');
     const YS = yousefAgain.page;
     await step('change password: needs the current one, refuses a weak one, then works', async () => {
       await YS.goto(`${BASE}/profile`);
@@ -825,9 +804,9 @@ async function main() {
       await shoot(YS, 'profile-security');
       await fill(passwords.student, 'brand-new-passphrase-1');
       assert(/password was changed/.test(await flash(YS)), 'the change was not confirmed');
-      passwords.student = 'brand-new-passphrase-1'; // the other demo students share the old one: they are not affected
+      passwords.student = 'brand-new-passphrase-1'; // only this account's password changed
     });
-    let spareCode; // a recovery code from the first set that stays unused
+    let spareCode;
     await step('two-factor: scan, confirm with a code, save the recovery codes, log in with a code', async () => {
       await YS.goto(`${BASE}/profile/2fa`);
       await YS.fill('#setup_password', passwords.student);
@@ -850,7 +829,6 @@ async function main() {
       assert(saved.includes(`${EMAILS.yousef}@findit.local`) && codes.every((code) => saved.includes(code)), 'the file lacks the email or a code');
 
       spareCode = codes[1];
-      // a fresh browser must now be asked for the code
       const other = await browser.newContext({ viewport: DESKTOP });
       const page = await other.newPage();
       watch(page, 'yousef-2fa');
@@ -885,7 +863,6 @@ async function main() {
       assert(!page.includes(passwords.student) && !page.includes(passwords.admin), 'a password is in the log');
       await shoot(A, 'admin-security-log');
     });
-    // ------------------------------------------------------------ every link, the phone menu, 320px
     console.log('Links and phones');
     const roles = [
       ['visitor', null, ['/', '/login', '/register', '/privacy']],

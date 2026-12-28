@@ -1,7 +1,7 @@
 const pool = require('../config/db');
 const { fullNameSql } = require('./name-sql');
 
-// `db` is the pool or a transaction connection: the admin service logs in the same transaction as the change
+// `db` lets the log share the change's transaction
 async function record({
   adminId, action, targetType, targetId, summary,
 }, db = pool) {
@@ -12,7 +12,7 @@ async function record({
   );
 }
 
-// newest first; the id breaks ties within a second
+// id breaks ties within a second
 async function findRecent(limit) {
   // query(), not execute(): prepared LIMIT ? misbehaves on some servers
   const [rows] = await pool.query(
