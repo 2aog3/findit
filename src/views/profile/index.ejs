@@ -56,6 +56,9 @@
       <% if (currentUser.totp_enabled) { %>On. A code from your authenticator app is needed to log in.<% } else { %>Off. Add a code from an authenticator app to make a stolen password useless.<% } %>
     </p>
   </div>
+  <% if (codesLeft !== null && codesLeft <= lowCodes) { %>
+    <p class="notice">Only <%= codesLeft %> recovery <%= codesLeft === 1 ? 'code is' : 'codes are' %> left. Make new ones under Manage.</p>
+  <% } %>
   <a class="button button-secondary" href="/profile/2fa"><%= currentUser.totp_enabled ? 'Manage' : 'Set up' %></a>
 </section>
 

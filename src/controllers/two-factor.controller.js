@@ -1,10 +1,13 @@
 const bcrypt = require('bcrypt');
 const userModel = require('../models/user.model');
+const { today } = require('../validators/item.validator');
 const totp = require('../services/totp.service');
 const securityLog = require('../services/security-log.service');
 const { startSession, saveSession } = require('../middleware/session-login');
 const { finishLogin, LOGIN_FAILED } = require('./auth.controller');
-const { LOCKOUT_FAILURES, LOCKOUT_MINUTES, PENDING_LOGIN_MINUTES } = require('../config/security');
+const {
+  LOCKOUT_FAILURES, LOCKOUT_MINUTES, PENDING_LOGIN_MINUTES, RECOVERY_CODES_LOW,
+} = require('../config/security');
 const { can } = require('../config/permissions');
 
 const { EVENTS } = securityLog;
@@ -76,18 +79,26 @@ async function verifyLoginCode(req, res) {
 
 // ---------------------------------------------------------------- setup and removal
 
-async function show(req, res) {
-  const setup = req.session.totpSetup;
-  const remaining = req.user.totp_enabled ? await userModel.countRecoveryCodes(req.user.id) : 0;
-  res.set('Cache-Control', 'no-store'); // may show recovery codes, once
+// `recoveryCodes` are new ones to show. They go straight into this response and are never stored in plain
+// text, not even in the session, so there is no redirect after making them.
+async function renderSettings(req, res, { enabled = req.user.totp_enabled, recoveryCodes = null } = {}) {
+  const setup = enabled ? null : req.session.totpSetup;
+  const remaining = enabled ? await userModel.countRecoveryCodes(req.user.id) : 0;
+  res.set('Cache-Control', 'no-store');
   res.render('security/two-factor', {
     title: 'Two-factor settings',
+    enabled,
+    recoveryCodes,
+    today: today(),
+    lowCodes: RECOVERY_CODES_LOW,
     qr: setup ? (await totp.newSetupFrom(setup.secret, req.user.email)) : null,
     secret: setup ? setup.secret : null,
     remaining,
     required: can(req.user, 'admin:access'),
   });
 }
+
+const show = (req, res) => renderSettings(req, res);
 
 async function start(req, res) {
   if (req.user.totp_enabled) return res.redirect('/profile/2fa');
@@ -112,9 +123,31 @@ async function enable(req, res) {
   // the account just became safer to log in to; end every other session and start this one fresh
   const version = await userModel.bumpSessionVersion(req.user.id);
   await startSession(req, req.user, version);
-  req.flash({ success: 'Two-factor login is on. Save your recovery codes now: they are shown only once.', recoveryCodes: codes });
-  await saveSession(req);
-  return res.redirect('/profile/2fa');
+  res.locals.flash = { success: 'Two-factor login is on. Save your recovery codes now: they are shown only once.' };
+  return renderSettings(req, res, { enabled: true, recoveryCodes: codes });
+}
+
+// New recovery codes, after the password or a current code. The old ones stop working.
+async function regenerate(req, res) {
+  const back = (message) => {
+    req.flash({ errors: [message] });
+    return res.redirect('/profile/2fa');
+  };
+  if (!req.user.totp_enabled) return back('Turn on two-factor login first.');
+
+  const password = String(req.body.current_password || '');
+  const code = String(req.body.code || '');
+  if (!password && !code) return back('Type your password or a code.');
+  const proved = password
+    ? await bcrypt.compare(password, await userModel.findPasswordHash(req.user.id) || '')
+    : Boolean(await checkSecondFactor(req.user.id, code));
+  if (!proved) return back(password ? 'That password is not correct.' : WRONG_CODE);
+
+  const codes = totp.newRecoveryCodes();
+  await userModel.replaceRecoveryCodes(req.user.id, await Promise.all(codes.map(totp.hashRecoveryCode)));
+  await securityLog.record(EVENTS.recoveryCodesRegenerated, { userId: req.user.id, ip: req.ip });
+  res.locals.flash = { success: 'New recovery codes made. The old ones no longer work.' };
+  return renderSettings(req, res, { enabled: true, recoveryCodes: codes });
 }
 
 async function disable(req, res) {
@@ -138,5 +171,5 @@ async function disable(req, res) {
 }
 
 module.exports = {
-  showLoginCode, verifyLoginCode, show, start, enable, disable, checkSecondFactor,
+  showLoginCode, verifyLoginCode, show, start, enable, regenerate, disable, checkSecondFactor,
 };

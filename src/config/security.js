@@ -9,6 +9,8 @@ module.exports = {
 
   // Passwords: long enough, not a well-known one, not the email. bcrypt only reads 72 bytes.
   PASSWORD_MIN_LENGTH: 10,
+  // warn when this many two-factor recovery codes, or fewer, are left
+  RECOVERY_CODES_LOW: 3,
   PASSWORD_MAX_BYTES: 72,
 
   // After this many failed logins in a row an account is locked, whatever address they come from.

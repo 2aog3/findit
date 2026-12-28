@@ -790,6 +790,13 @@ async function main() {
       const codes = await YS.locator('.recovery-codes code').allInnerTexts();
       assert(codes.length === 10, `${codes.length} recovery codes shown`);
       await shoot(YS, 'two-factor-recovery');
+      await yousefAgain.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+      await YS.click('button:has-text("Copy all")');
+      assert((await YS.evaluate(() => navigator.clipboard.readText())).split('\n').length === 10, 'Copy all did not copy 10 codes');
+      const [download] = await Promise.all([YS.waitForEvent('download'), YS.click('button:has-text("Download as .txt")')]);
+      assert(download.suggestedFilename() === 'findit-recovery-codes.txt', `the file is named ${download.suggestedFilename()}`);
+      const saved = await fs.readFile(await download.path(), 'utf8');
+      assert(saved.includes(`${EMAILS.yousef}@findit.local`) && codes.every((code) => saved.includes(code)), 'the file lacks the email or a code');
 
       // a fresh browser must now be asked for the code
       const other = await browser.newContext({ viewport: DESKTOP });
@@ -803,6 +810,13 @@ async function main() {
       await page.fill('#code', codes[0]);
       await Promise.all([page.waitForURL((url) => url.pathname === '/'), page.click('main form.form button[type=submit]')]);
       await other.close();
+    });
+    await step('new recovery codes replace the old ones, after the password', async () => {
+      await YS.goto(`${BASE}/profile/2fa`);
+      await YS.fill('#codes_password', passwords.student);
+      await YS.click('button:has-text("Generate new recovery codes")');
+      assert(await YS.locator('.recovery-codes code').count() === 10, 'no new codes shown');
+      assert(/old ones no longer work/.test(await flash(YS)), 'no confirmation');
     });
     await step('the admin sees the security log, with failed logins and no passwords', async () => {
       await A.goto(`${BASE}/admin/security`);

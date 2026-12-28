@@ -4,7 +4,7 @@ const { validateNewPassword } = require('../validators/password.validator');
 const { breachedPasswordError } = require('../services/pwned.service');
 const securityLog = require('../services/security-log.service');
 const { startSession, saveSession } = require('../middleware/session-login');
-const { BCRYPT_COST } = require('../config/security');
+const { BCRYPT_COST, RECOVERY_CODES_LOW } = require('../config/security');
 const { validatePhone, splitPhone } = require('../validators/phone.validator');
 const { validateName } = require('../validators/name.validator');
 const { COUNTRIES } = require('../config/phone-countries');
@@ -18,8 +18,12 @@ async function show(req, res) {
   const phoneTyped = typed.phone_country !== undefined;
   const nameTyped = typed.first_name !== undefined;
 
+  const codesLeft = req.user.totp_enabled ? await userModel.countRecoveryCodes(req.user.id) : null;
+
   res.render('profile/index', {
     title: 'Your profile',
+    codesLeft,
+    lowCodes: RECOVERY_CODES_LOW,
     phone,
     editing: !phone || req.valid.query.edit || phoneTyped,
     values: phoneTyped ? typed : splitPhone(phone),

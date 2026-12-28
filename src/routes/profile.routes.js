@@ -19,6 +19,7 @@ router.post('/profile/password', authorize('profile:edit'), passwordLimiter, ver
 router.get('/profile/2fa', authorize('profile:edit'), twoFactorController.show);
 router.post('/profile/2fa/start', authorize('profile:edit'), profileLimiter, verifyCsrf, twoFactorController.start);
 router.post('/profile/2fa/enable', authorize('profile:edit'), twoFactorLimiter, verifyCsrf, twoFactorController.enable);
+router.post('/profile/2fa/codes', authorize('profile:edit'), twoFactorLimiter, verifyCsrf, twoFactorController.regenerate);
 router.post('/profile/2fa/disable', authorize('profile:edit'), twoFactorLimiter, verifyCsrf, twoFactorController.disable);
 
 module.exports = router;

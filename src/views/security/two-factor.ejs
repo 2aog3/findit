@@ -1,21 +1,46 @@
 <%- include('../partials/header', { width: 'form' }) %>
 <h1>Two-factor login</h1>
 <div class="stack">
-<% if (locals.flash && flash.recoveryCodes) { %>
-<section class="panel recovery" aria-label="Recovery codes">
+<% if (recoveryCodes) { %>
+<section class="panel recovery" aria-label="Recovery codes" data-recovery data-email="<%= currentUser.email %>" data-date="<%= formatDate(today) %>">
   <h2>Your recovery codes</h2>
   <p class="panel-intro">Keep these somewhere safe. Each one works once if you lose your phone. This is the only time they are shown.</p>
   <ul class="recovery-codes">
-    <% flash.recoveryCodes.forEach((code) => { %><li><code><%= code %></code></li><% }) %>
+    <% recoveryCodes.forEach((code) => { %><li><code><%= code %></code></li><% }) %>
   </ul>
+  <div class="actions recovery-actions" data-recovery-actions hidden>
+    <button class="button" type="button" data-download>Download as .txt</button>
+    <button class="button button-secondary" type="button" data-copy>Copy all</button>
+  </div>
+  <p class="hint" role="status" data-recovery-status></p>
 </section>
+<script src="/js/recovery-codes.js" defer></script>
 <% } %>
 
-<% if (currentUser.totp_enabled) { %>
+<% if (enabled) { %>
 <section class="panel">
   <h2>Two-factor login is on</h2>
   <p class="panel-intro"><%= remaining %> recovery <%= remaining === 1 ? 'code is' : 'codes are' %> left.</p>
+  <% if (remaining <= lowCodes) { %>
+    <p class="notice">You are running out of recovery codes. Make new ones below, or you could be locked out if you lose your phone.</p>
+  <% } %>
 </section>
+<form class="panel form" method="post" action="/profile/2fa/codes">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <div>
+    <h2>New recovery codes</h2>
+    <p class="panel-intro">The old codes stop working. Type your password, or a code from your app.</p>
+  </div>
+  <div class="field">
+    <label for="codes_password">Password</label>
+    <input id="codes_password" name="current_password" type="password" autocomplete="current-password">
+  </div>
+  <div class="field">
+    <label for="codes_code">Or a code</label>
+    <input id="codes_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20">
+  </div>
+  <button class="button" type="submit">Generate new recovery codes</button>
+</form>
 <% if (required) { %>
 <p class="hint">Admin accounts must keep two-factor login on.</p>
 <% } else { %>

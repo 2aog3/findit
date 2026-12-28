@@ -143,6 +143,24 @@ async function enableTotp(id, encryptedSecret, counter, recoveryHashes, db = poo
   }
 }
 
+// new codes in place of the old ones, all or nothing
+async function replaceRecoveryCodes(id, hashes) {
+  const db = await pool.getConnection();
+  try {
+    await db.beginTransaction();
+    await db.execute('DELETE FROM recovery_codes WHERE user_id = ?', [id]);
+    for (const hash of hashes) {
+      await db.execute('INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)', [id, hash]);
+    }
+    await db.commit();
+  } catch (error) {
+    await db.rollback();
+    throw error;
+  } finally {
+    db.release();
+  }
+}
+
 async function disableTotp(id) {
   await pool.execute('UPDATE users SET totp_secret = NULL, totp_enabled = FALSE, totp_last_counter = NULL WHERE id = ?', [id]);
   await pool.execute('DELETE FROM recovery_codes WHERE user_id = ?', [id]);
@@ -165,7 +183,7 @@ async function countRecoveryCodes(id) {
 }
 
 module.exports = {
-  registerFailedLogin, clearFailedLogins, findPasswordHash, setPassword, bumpSessionVersion, findTotp, saveTotpCounter,
+  replaceRecoveryCodes, registerFailedLogin, clearFailedLogins, findPasswordHash, setPassword, bumpSessionVersion, findTotp, saveTotpCounter,
   enableTotp, disableTotp, findUnusedRecoveryCodes, useRecoveryCode, countRecoveryCodes,
   findByEmail, findById, create, findPhone, updatePhone, updateName, searchForAdmin, setActive,
 };

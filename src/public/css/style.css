@@ -691,6 +691,10 @@ a.stat:hover { border-color: var(--primary); color: var(--ink); }
 /* ---------- Two-factor login ---------- */
 .recovery-codes { list-style: none; padding: 0; margin: var(--gap-block) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; }
 .recovery-codes code, .qr + .hint code { font-size: 1rem; }
+.recovery-actions { margin-top: var(--gap-block); }
+.recovery > .hint:not(:empty) { margin-top: var(--space-3); }
+.panel > .notice { margin: var(--space-4) 0 0; max-width: none; }
+.panel > .notice + .button { margin-top: var(--space-4); }
 .qr { display: block; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); padding: 0.5rem; }
 
 /* Security log */

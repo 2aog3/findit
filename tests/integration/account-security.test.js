@@ -48,14 +48,16 @@ function codeFor(secret, steps = 0) {
   return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate({ timestamp: realNow() + clockOffset });
 }
 
+const codesIn = (res) => [...res.text.matchAll(/<code>([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{2})<\/code>/g)].map((match) => match[1]);
+
 async function setUpTwoFactor(user) {
   const agent = await signedIn(user);
   await post(agent, '/profile/2fa/start', {}, '/profile/2fa');
   const page = await agent.get('/profile/2fa');
   const secret = page.text.match(/<code>([A-Z2-7]{16,})<\/code>/)[1];
   const res = await post(agent, '/profile/2fa/enable', { code: codeFor(secret) }, '/profile/2fa');
-  const shown = await agent.get('/profile/2fa');
-  const recovery = [...shown.text.matchAll(/<code>([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{2})<\/code>/g)].map((match) => match[1]);
+  // the codes are in the answer to the form itself: they are never stored, so no later page has them
+  const recovery = codesIn(res);
   return { agent, secret, recovery, res };
 }
 
@@ -268,6 +270,76 @@ describe('session timeouts', () => {
 
     clockOffset = 8 * 3600 * 1000 + 60000;
     expect((await agent.get('/profile')).headers.location).toBe('/login');
+  });
+});
+
+describe('recovery codes', () => {
+  const codesLeft = async (userId) => (await pool.execute('SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ? AND used_at IS NULL', [userId]))[0][0].n;
+  const newCodes = (agent, fields) => post(agent, '/profile/2fa/codes', fields, '/profile/2fa');
+
+  test('the codes are shown once, not cached, and never written to the session in plain text', async () => {
+    const user = await createUser();
+    const { res, recovery, agent } = await setUpTwoFactor(user);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.text).toContain(`data-email="${user.email}"`);
+    expect(res.text).toContain('Download as .txt');
+    expect(res.text).toContain('Copy all');
+    const [sessions] = await pool.query('SELECT data FROM sessions');
+    for (const code of recovery) expect(sessions.some((row) => row.data.includes(code))).toBe(false);
+    expect(codesIn(await agent.get('/profile/2fa'))).toEqual([]);
+  });
+
+  test.each([['password'], ['code']])('new codes after the %s: the old ones stop working, and it is logged', async (proof) => {
+    const user = await createUser();
+    const { agent, secret, recovery } = await setUpTwoFactor(user);
+    clockOffset = 60 * 1000; // the setup code cannot be used twice
+
+    const res = await newCodes(agent, proof === 'password' ? { current_password: PASSWORD } : { code: codeFor(secret) });
+    const fresh = codesIn(res);
+    expect(res.status).toBe(200);
+    expect(fresh).toHaveLength(10);
+    expect(fresh).not.toContain(recovery[0]);
+    expect(await codesLeft(user.id)).toBe(10);
+    expect(await eventsOf(user.id)).toContain('recovery_codes_regenerated');
+
+    for (const [code, goesTo] of [[recovery[0], '/login/2fa'], [fresh[0], '/']]) {
+      const other = request.agent(app);
+      await loginAs(other, user.email);
+      expect((await post(other, '/login/2fa', { code }, '/login/2fa')).headers.location).toBe(goesTo);
+    }
+  });
+
+  test.each([[{}], [{ current_password: 'not-the-password' }], [{ code: '000000' }]])('refuses %j and keeps the old codes', async (fields) => {
+    const user = await createUser();
+    const { agent, recovery } = await setUpTwoFactor(user);
+    const res = await newCodes(agent, fields);
+
+    expect(res.status).toBe(302);
+    expect(await eventsOf(user.id)).not.toContain('recovery_codes_regenerated');
+    const other = request.agent(app);
+    await loginAs(other, user.email);
+    expect((await post(other, '/login/2fa', { code: recovery[0] }, '/login/2fa')).headers.location).toBe('/');
+  });
+
+  test('needs a CSRF token', async () => {
+    const { agent } = await setUpTwoFactor(await createUser());
+    expect((await agent.post('/profile/2fa/codes').type('form').send({ current_password: PASSWORD })).status).toBe(403);
+  });
+
+  test('warns when 3 or fewer codes are left', async () => {
+    const user = await createUser();
+    const { agent } = await setUpTwoFactor(user);
+    const use = (count) => pool.query('UPDATE recovery_codes SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL LIMIT ?', [user.id, count]);
+
+    await use(6); // 4 left
+    expect((await agent.get('/profile/2fa')).text).not.toContain('running out of recovery codes');
+    expect((await agent.get('/profile')).text).not.toContain('recovery codes are left');
+
+    await use(1); // 3 left
+    expect((await agent.get('/profile/2fa')).text).toContain('running out of recovery codes');
+    expect((await agent.get('/profile')).text).toContain('Only 3 recovery codes are left');
   });
 });
 
