@@ -7,7 +7,7 @@
     <% matches.forEach((match) => { %>
       <li class="card">
         <% if (match.item.photo_path) { %>
-          <img class="photo" src="/items/<%= match.item.id %>/photo" alt="" loading="lazy">
+          <img class="photo" src="/items/<%= match.item.id %>/photo?size=thumb" alt="" loading="lazy" decoding="async">
         <% } else { %>
           <%- include('no-photo', { category: match.item.category }) %>
         <% } %>

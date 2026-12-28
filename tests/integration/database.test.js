@@ -194,7 +194,7 @@ describe('demo data', () => {
   const passwords = { student: 'demo-student-pass', admin: 'demo-admin-pass' };
   const madeUpOnly = { items: [], passwords };
 
-  const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
+  const uploads = async () => (await fs.readdir(UPLOAD_DIR).catch(() => [])).filter((file) => !file.endsWith('.thumb.webp'));
   const cleanUp = async () => {
     await connection.query("DELETE FROM users WHERE email LIKE 'demo%@findit.local'");
     await fs.rm(UPLOAD_DIR, { recursive: true, force: true });
@@ -364,7 +364,7 @@ describe('demo data', () => {
       const files = (await uploads()).sort();
       const expected = [...(await demoRows()), ...claimRows].map((row) => row.photo_path || row.proof_photo_path).filter(Boolean).sort();
       expect(files).toEqual(expected);
-      expect(files.every((file) => /^[0-9a-f]{32}\.png$/.test(file))).toBe(true);
+      expect(files.every((file) => /^[0-9a-f]{32}\.webp$/.test(file))).toBe(true);
     });
 
     test('has notifications of every type, some read and some unread, each for the right student', async () => {

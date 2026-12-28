@@ -6,6 +6,7 @@ node_modules
 !.env.example
 seed-data
 uploads
+uploads-backup
 tests
 docs
 scripts

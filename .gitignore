@@ -4,6 +4,8 @@ coverage/
 .env.test
 uploads/*
 !uploads/.gitkeep
+# originals kept by npm run photos:optimize
+uploads-backup/
 *.log
 
 # Real WhatsApp export used to write demo data. Never commit it.

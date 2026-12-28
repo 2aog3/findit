@@ -30,7 +30,8 @@ async function create(req, res) {
   }
 
   // saved only after everything else passed, and removed if the claim is not stored
-  const photoPath = photo ? await savePhoto(photo) : null;
+  // a proof photo is shown once, at full size, so it gets no thumbnail
+  const photoPath = photo ? await savePhoto({ ...photo, thumb: null }) : null;
   let created = false;
   try {
     created = await claimModel.create(item.id, req.user.id, values.proof, photoPath);

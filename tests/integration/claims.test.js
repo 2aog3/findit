@@ -517,8 +517,8 @@ describe('claim proof photo', () => {
     await claimWithPhoto(claimant, itemId, { buffer: PNG, name: 'my receipt.png' });
     await claimWithPhoto(rival, itemId, { buffer: JPEG, name: '../../evil.jpg' });
     const [first, second] = await claimsOf(itemId);
-    expect(first.proof_photo_path).toMatch(/^[0-9a-f]{32}\.png$/);
-    expect(second.proof_photo_path).toMatch(/^[0-9a-f]{32}\.jpg$/);
+    expect(first.proof_photo_path).toMatch(/^[0-9a-f]{32}\.webp$/);
+    expect(second.proof_photo_path).toMatch(/^[0-9a-f]{32}\.webp$/);
     expect((await uploads()).sort()).toEqual([first.proof_photo_path, second.proof_photo_path].sort());
   });
 
@@ -607,7 +607,7 @@ describe('claim proof photo', () => {
       for (const agent of [claimant, finder, admin]) {
         const res = await agent.get(`/claims/${claimId}/photo`);
         expect(res.status).toBe(200);
-        expect(res.headers['content-type']).toBe('image/png');
+        expect(res.headers['content-type']).toBe('image/webp');
         expect(res.headers['x-content-type-options']).toBe('nosniff');
         expect(res.headers['cache-control']).toContain('private');
       }

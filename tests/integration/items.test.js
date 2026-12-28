@@ -34,7 +34,9 @@ let owner;
 let other;
 let admin;
 
-const uploads = () => fs.readdir(UPLOAD_DIR).catch(() => []);
+// the full-size files; each has a thumbnail beside it, checked on its own below
+const allFiles = () => fs.readdir(UPLOAD_DIR).catch(() => []);
+const uploads = async () => (await allFiles()).filter((file) => !file.endsWith('.thumb.webp'));
 const tokenIn = (res) => res.text.match(/name="_csrf" value="([0-9a-f]+)"/)[1];
 
 async function signIn(name, role = 'student') {
@@ -112,8 +114,8 @@ describe('reporting an item', () => {
     const id = await createItem(owner, {}, [[PNG, '../../evil.php']]);
 
     const item = await findItem(id);
-    expect(item.photo_path).toMatch(/^[0-9a-f]{32}\.png$/);
-    expect(await uploads()).toEqual([item.photo_path]);
+    expect(item.photo_path).toMatch(/^[0-9a-f]{32}\.webp$/);
+    expect((await allFiles()).sort()).toEqual([item.photo_path.replace('.webp', '.thumb.webp'), item.photo_path].sort());
     expect((await owner.get(`/items/${id}`)).text).toContain('Your found item was reported.');
   });
 
@@ -200,7 +202,7 @@ describe('photo metadata', () => {
 
       const saved = await savedFile(id);
       const metadata = await sharp(saved).metadata();
-      expect(metadata.format).toBe(format);
+      expect(metadata.format).toBe('webp');
       expect(metadata.exif).toBeUndefined();
       expect(metadata.xmp).toBeUndefined();
       expect(saved.includes('SecretPhone')).toBe(false);
@@ -334,7 +336,11 @@ describe('who can see what', () => {
     expect((await request(app).get(`/items/${id}/photo`)).status).toBe(404);
     const res = await other.get(`/items/${id}/photo`);
     expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['content-type']).toBe('image/webp');
+    const thumb = await other.get(`/items/${id}/photo?size=thumb`);
+    expect(thumb.status).toBe(200);
+    expect(thumb.headers['content-type']).toBe('image/webp');
+    expect((await request(app).get(`/items/${id}/photo?size=thumb`)).status).toBe(404);
   });
 
   test('the detail page shows the name, not the email', async () => {
@@ -354,6 +360,7 @@ describe('who can see what', () => {
     for (const url of [`/items/${id}`, `/items/${id}/photo`, `/items/${id}/edit`]) {
       expect((await other.get(url)).status).toBe(404);
     }
+    expect((await other.get(`/items/${id}/photo?size=thumb`)).status).toBe(404);
     expect((await other.get('/items?status=any')).text).not.toContain(`/items/${id}"`);
     expect((await owner.get(`/items/${id}`)).text).toContain('Hidden by admin');
     expect((await admin.get(`/items/${id}`)).status).toBe(200);
@@ -391,11 +398,12 @@ describe('editing and deleting', () => {
     await postItem(owner, `/items/${id}`, {}, [[JPEG, 'b.jpg']]);
     const replaced = (await findItem(id)).photo_path;
     expect(await uploads()).toEqual([replaced]);
-    expect(replaced).toMatch(/\.jpg$/);
+    expect(replaced).toMatch(/\.webp$/);
 
     await postItem(owner, `/items/${id}`, { remove_photo: '1' });
     expect((await findItem(id)).photo_path).toBeNull();
-    expect(await uploads()).toEqual([]);
+    // the thumbnail goes too
+    expect(await allFiles()).toEqual([]);
   });
 
   test('a rejected edit keeps the old photo', async () => {

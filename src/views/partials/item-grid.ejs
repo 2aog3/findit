@@ -3,7 +3,7 @@
   <% items.forEach((item) => { %>
     <li class="card">
       <% if (item.photo_path) { %>
-        <img class="photo" src="/items/<%= item.id %>/photo" alt="" loading="lazy">
+        <img class="photo" src="/items/<%= item.id %>/photo?size=thumb" alt="" loading="lazy" decoding="async">
       <% } else { %>
         <%- include('no-photo', { category: item.category }) %>
       <% } %>

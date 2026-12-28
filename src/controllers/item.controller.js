@@ -1,10 +1,12 @@
+const fs = require('fs/promises');
+const path = require('path');
 const { can } = require('../config/permissions');
 const itemModel = require('../models/item.model');
 const claimModel = require('../models/claim.model');
 const reportModel = require('../models/report.model');
 const notifications = require('../services/notification.service');
 const { rankMatches } = require('../services/match.service');
-const { cleanPhoto, savePhoto, removePhoto } = require('../services/photo.service');
+const { cleanPhoto, savePhoto, removePhoto, thumbName } = require('../services/photo.service');
 const { validateItem, today, createBody, removePhotoBody } = require('../validators/item.validator');
 const { UPLOAD_DIR } = require('../config/multer');
 const { capitalize, toDisplayDate } = require('../config/view-helpers');
@@ -222,7 +224,13 @@ async function sendPhoto(req, res, next) {
   if (!item || !item.photo_path || !canSee(item, req.user)) return next(notFoundError());
 
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
-  return res.sendFile(item.photo_path, { root: UPLOAD_DIR, cacheControl: false }, (error) => {
+  // ?size=thumb is the small picture for cards; same checks as above. A photo without one is sent whole.
+  let file = item.photo_path;
+  if (req.query.size === 'thumb') {
+    const thumb = thumbName(item.photo_path);
+    if (await fs.access(path.join(UPLOAD_DIR, thumb)).then(() => true, () => false)) file = thumb;
+  }
+  return res.sendFile(file, { root: UPLOAD_DIR, cacheControl: false }, (error) => {
     if (error && !res.headersSent) next(notFoundError());
   });
 }
