@@ -1,4 +1,5 @@
 const lists = require('./lists');
+const { PASSWORD_MIN_LENGTH: passwordMin } = require('./security');
 const {
   findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail, spotLabel, spotOptionLabel,
   placeText,
@@ -54,6 +55,6 @@ function badgeText(count) {
 }
 
 module.exports = {
-  lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail,
+  passwordMin, lists, formatDate, capitalize, findBuilding, campusLabel, roomPrefix, buildingLabel, buildingName, buildingDetail,
   spotLabel, spotOptionLabel, placeText, whatsappUrl, whatsappMessage, phoneDisplay, badgeText, toDisplayDate, timeAgo, initials,
 };

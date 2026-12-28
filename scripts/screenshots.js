@@ -95,6 +95,45 @@ function watch(page, who) {
   });
 }
 
+// follows every link and picture reachable from `start` and returns those that fail
+async function crawl(page, start) {
+  const seen = new Set();
+  const queue = [...start];
+  const broken = [];
+  while (queue.length > 0 && seen.size < 600) {
+    const url = queue.shift();
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const response = await page.request.get(`${BASE}${url}`);
+    if (response.status() >= 400) { broken.push(`${response.status()} ${url}`); continue; }
+    if (!(response.headers()['content-type'] || '').includes('html')) continue;
+    for (const [, href] of (await response.text()).matchAll(/(?:href|src)="(\/[^"#]*)"/g)) queue.push(href.replace(/&amp;/g, '&'));
+  }
+  return { count: seen.size, broken };
+}
+
+// pages that scroll sideways on the narrowest phone, or wrap a button label
+async function narrowProblems(page, urls) {
+  const found = [];
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const url of urls) {
+    await page.goto(`${BASE}${url}`);
+    const result = await page.evaluate(() => {
+      const wrapped = [...document.querySelectorAll('.button, .nav-links a')].filter((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const tops = [...range.getClientRects()].filter((box) => box.width > 1 && box.height > 8).map((box) => box.top + box.height / 2);
+        return tops.length > 0 && Math.max(...tops) - Math.min(...tops) > 14;
+      }).map((el) => el.textContent.trim());
+      return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, wrapped };
+    });
+    if (result.overflow > 0) found.push(`${url} scrolls sideways by ${result.overflow}px`);
+    if (result.wrapped.length > 0) found.push(`${url} wraps: ${result.wrapped.join(', ')}`);
+  }
+  await page.setViewportSize(DESKTOP);
+  return found;
+}
+
 // desktop and phone screenshots of the page as it is
 async function shoot(page, name, { full = true } = {}) {
   for (const [label, size] of [['desktop', DESKTOP], ['phone', PHONE]]) {
@@ -232,7 +271,7 @@ async function main() {
     await step('home shows the two report buttons and recent items', async () => {
       await L.goto(BASE);
       const page = await text(L);
-      assert(/Report Lost/.test(page) && /Report Found/.test(page), 'report buttons missing');
+      assert(/Report lost/.test(page) && /Report found/.test(page), 'report buttons missing');
       assert(await L.locator('.card-grid a').count() >= 4, 'no recent items');
       await shoot(L, 'home');
     });
@@ -528,6 +567,26 @@ async function main() {
       assert(browse.status() === 200 && !/Knitted beanie/.test(await text(admin.page)), 'a hidden item is listed in browse');
       await admin.context.close();
     });
+    await step('the owner edits an item, then deletes it', async () => {
+      await openItem(O, 'Blue water bottle', 'found');
+      await Promise.all([O.waitForURL(/\/edit$/), O.getByRole('link', { name: 'Edit item' }).click()]);
+      await O.fill('#title', 'Blue steel water bottle');
+      await Promise.all([O.waitForURL(/\/items\/\d+$/), O.getByRole('button', { name: 'Save changes' }).click()]);
+      assert(/Changes saved/.test(await flash(O)), 'no confirmation of the edit');
+      await O.locator('.delete-box summary').click();
+      await Promise.all([O.waitForURL(/\/items\/mine$/), O.getByRole('button', { name: 'Delete item' }).click()]);
+      assert(/Item deleted/.test(await flash(O)), 'no confirmation of the delete');
+    });
+    await step('a claimed item: only the approved claimant can report a handover problem', async () => {
+      await openItem(L, 'Toyota car key', 'found');
+      assert(/Report a problem with the handover/.test(await text(L)), 'the claimant has no handover link');
+      await L.locator('.report-box summary').click();
+      await L.fill('.report-box textarea', 'The finder has not answered my messages for three days.');
+      await L.locator('.report-box form button[type=submit]').click();
+      assert(/look into the handover/.test(await flash(L)), `no confirmation: ${await flash(L)}`);
+      await openItem(D, 'Toyota car key', 'found');
+      assert(await D.locator('.report-box').count() === 0, 'another student is offered a report link');
+    });
     await step('log out ends the session', async () => {
       await Y.goto(BASE);
       await Promise.all([Y.waitForLoadState('load'), Y.locator('form[action="/logout"] button').click()]);
@@ -752,6 +811,53 @@ async function main() {
       assert(!page.includes(passwords.student) && !page.includes(passwords.admin), 'a password is in the log');
       await shoot(A, 'admin-security-log');
     });
+    // ------------------------------------------------------------ every link, the phone menu, 320px
+    console.log('Links and phones');
+    const roles = [
+      ['visitor', null, ['/', '/login', '/register', '/privacy']],
+      ['student', L, ['/', '/items', '/items?status=any', '/items/mine', '/notifications', '/profile', '/profile/2fa', '/privacy', '/items/new?type=lost', '/items/new?type=found']],
+      ['admin', A, ['/', '/admin', '/admin/users', '/admin/items', '/admin/reports?status=all', '/admin/security', '/items?status=any']],
+    ];
+    const guestContext = await browser.newContext();
+    const guestPage = await guestContext.newPage();
+    for (const [role, page, start] of roles) {
+      await step(`${role}: no broken link or picture`, async () => {
+        const { count, broken } = await crawl(page || guestPage, start);
+        assert(broken.length === 0, `${broken.length} of ${count} are broken: ${broken.slice(0, 5).join('; ')}`);
+      });
+      await step(`${role}: no sideways scrolling or wrapped buttons at 320px`, async () => {
+        const own = (await (page || guestPage).request.get(`${BASE}/items`)).url().endsWith('/login') ? [] : [`/items/${await idOf('Toyota car key')}`, `/items/${await idOf('Black Samsung phone')}`];
+        const found = await narrowProblems(page || guestPage, [...start, ...own]);
+        assert(found.length === 0, found.join('; '));
+      });
+    }
+    await step('the phone menu: every link and the bell work', async () => {
+      await A.setViewportSize(PHONE);
+      await A.goto(BASE);
+      for (const [name, path_] of [['Browse', '/items'], ['My items', '/items/mine'], ['Report lost', '/items/new'], ['Report found', '/items/new'], ['Admin', '/admin']]) {
+        await Promise.all([A.waitForNavigation(), A.locator('.nav-links a', { hasText: name }).click()]);
+        assert(new URL(A.url()).pathname === path_, `${name} went to ${A.url()}`);
+      }
+      await Promise.all([A.waitForNavigation(), A.locator('a.bell').click()]);
+      assert(A.url().endsWith('/notifications'), 'the bell does not open notifications');
+      await Promise.all([A.waitForNavigation(), A.locator('.brand').click()]);
+      await Promise.all([A.waitForNavigation(), A.locator('.site-footer a').click()]);
+      assert(A.url().endsWith('/privacy'), 'the footer link does not open the privacy page');
+      await A.setViewportSize(DESKTOP);
+    });
+    await step('keyboard: Tab shows a visible focus outline on every control of the home page', async () => {
+      await L.goto(BASE);
+      for (let index = 0; index < 14; index += 1) {
+        await L.keyboard.press('Tab');
+        const visible = await L.evaluate(() => {
+          const el = document.activeElement;
+          const target = el.closest('.card') || el;
+          return getComputedStyle(target).outlineStyle !== 'none' || el.classList.contains('skip-link');
+        });
+        assert(visible, `no outline on tab stop ${index + 1}`);
+      }
+    });
+    await guestContext.close();
     await adminSession.context.close();
 
     for (const session of [layla, dana, omar, rana, yousef, yousefAgain]) await session.context.close();

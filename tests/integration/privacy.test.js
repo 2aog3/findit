@@ -51,6 +51,12 @@ describe('the privacy page, footer and link previews', () => {
     expect(full).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
 
+  it('tells people the same password length the server enforces', async () => {
+    const page = (await request(app).get('/register')).text;
+    expect(page).toContain('at least 10 characters');
+    expect(page).toContain('minlength="10"');
+  });
+
   it('says what went wrong on a missing page', async () => {
     const res = await request(app).get('/no-such-page');
     expect(res.status).toBe(404);

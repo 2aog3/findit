@@ -32,7 +32,7 @@
   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
   <div>
     <h2>Password</h2>
-    <p class="panel-intro">At least 10 characters, and not a common password. Changing it logs you out on your other devices.</p>
+    <p class="panel-intro">At least <%= passwordMin %> characters, and not a common password. Changing it logs you out on your other devices.</p>
   </div>
   <div class="field">
     <label for="current_password">Current password</label>
@@ -40,11 +40,11 @@
   </div>
   <div class="field">
     <label for="new_password">New password</label>
-    <input id="new_password" name="password" type="password" minlength="10" autocomplete="new-password" required>
+    <input id="new_password" name="password" type="password" minlength="<%= passwordMin %>" autocomplete="new-password" required>
   </div>
   <div class="field">
     <label for="confirm_new_password">Repeat the new password</label>
-    <input id="confirm_new_password" name="confirm_password" type="password" minlength="10" autocomplete="new-password" required>
+    <input id="confirm_new_password" name="confirm_password" type="password" minlength="<%= passwordMin %>" autocomplete="new-password" required>
   </div>
   <button class="button" type="submit">Change password</button>
 </form>

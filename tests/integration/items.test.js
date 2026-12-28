@@ -613,8 +613,8 @@ describe('home page', () => {
     const { text } = await other.get('/');
 
     expect(text).toContain('Black backpack');
-    expect(text).toContain('Report Lost');
-    expect(text).toContain('Report Found');
+    expect(text).toContain('Report lost');
+    expect(text).toContain('Report found');
   });
 
   test('shows visitors the landing section and no items', async () => {
